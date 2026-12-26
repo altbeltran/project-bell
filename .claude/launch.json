@@ -1,0 +1,25 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "game",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "scripts/dev.ts"
+      ],
+      "port": 5173
+    },
+    {
+      "name": "game-built",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "scripts/dev.ts",
+        "--built"
+      ],
+      "port": 5174,
+      "env": {
+        "PORT": "5174"
+      }
+    }
+  ]
+}

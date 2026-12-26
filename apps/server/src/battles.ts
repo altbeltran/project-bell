@@ -1,0 +1,210 @@
+import { createHash, randomInt } from "node:crypto";
+import { sql } from "kysely";
+import type { Selectable } from "kysely";
+import { CONTENT_VERSION, PLAYER_ID, encounterById, setupEncounter } from "@bell/content";
+import type { BattleView, StartBattle, TakeTurn, TurnResult } from "@bell/contracts";
+import { ENGINE_VERSION, IllegalAction, applyAction, chooseAction, createBattle, setupOf } from "@bell/engine";
+import type { Action, BattleEvent, BattleSetup, BattleState, Rng } from "@bell/engine";
+import type { Player } from "./accounts.ts";
+import { battleRng, newSeed } from "./battle-rng.ts";
+import type { BattleResult, Database, Db, Tx } from "./db.ts";
+import { ApiError } from "./errors.ts";
+import { post } from "./ledger.ts";
+
+/** How long an unfinished solo fight waits for the player to come back. */
+const RESUME_HOURS = 24;
+
+type BattleRow = Selectable<Database["battles"]>;
+
+interface Recorded {
+  action: Action;
+  hash: Buffer;
+}
+
+/** JSON with sorted keys, because PostgreSQL does not keep the order of keys in jsonb. */
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+  if (value !== null && typeof value === "object") {
+    return `{${Object.entries(value).filter(([, v]) => v !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `${JSON.stringify(k)}:${canonical(v)}`).join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+export const stateHash = (state: BattleState): Buffer => createHash("sha256").update(canonical(state)).digest();
+
+const inOneDay = () => sql<Date>`now() + make_interval(hours => ${RESUME_HOURS})` as unknown as Date;
+
+/** Never includes the seed: with it, a player could predict every roll still to come. */
+const view = (row: Pick<BattleRow, "id" | "encounter_def" | "setup" | "state" | "version" | "result">): BattleView => ({
+  id: row.id,
+  encounter: row.encounter_def ?? "",
+  turn: row.version,
+  status: row.result ? "finished" : "active",
+  setup: row.setup,
+  state: row.state,
+  result: row.result,
+});
+
+/** Plays every AI turn until a player has to choose or the fight ends. */
+function runAi(setup: BattleSetup, state: BattleState, rng: Rng, events: BattleEvent[], log: Recorded[]): BattleState {
+  while (state.active !== null && setupOf(setup, state.active).controller === "ai") {
+    const action = chooseAction(setup, state, rng);
+    const step = applyAction(setup, state, action, rng);
+    state = step.state;
+    events.push(...step.events);
+    log.push({ action, hash: stateHash(state) });
+  }
+  return state;
+}
+
+async function record(tx: Tx, battleId: string, from: number, log: Recorded[]): Promise<void> {
+  if (log.length === 0) return;
+  await tx.insertInto("battle_actions")
+    .values(log.map(({ action, hash }, i) => ({ battle_id: battleId, seq: from + i + 1, actor: action.actor, action: JSON.stringify(action), state_hash: hash })))
+    .execute();
+}
+
+/** Closes the fight and pays the winner in the same transaction, so neither can happen alone. */
+async function finish(
+  tx: Tx, player: Player, row: BattleRow, end: { state: BattleState; version: number; winner: 0 | 1; reason: BattleResult["reason"] },
+): Promise<BattleView> {
+  const { state, version, winner, reason } = end;
+  const reward = winner === 0 ? (encounterById(row.encounter_def ?? "")?.reward ?? 0) : 0;
+  if (reward > 0) {
+    await post(tx, {
+      key: `battle:${row.id}:reward`, reason: "battle_reward", ref: { battle: row.id }, currency: "mon",
+      from: { kind: "system", key: "mint:battle" }, to: { kind: "character", id: player.characterId }, amount: reward,
+    });
+  }
+  await release(tx, player);
+  const result: BattleResult = { winner, reason, reward };
+  await tx.updateTable("battles")
+    .set({ state: JSON.stringify(state), version, status: "finished", result: JSON.stringify(result), finished_at: sql<Date>`now()` as unknown as Date, turn_deadline: null })
+    .where("id", "=", row.id).execute();
+  return view({ ...row, state, version, result });
+}
+
+const release = (tx: Tx, player: Player) =>
+  tx.updateTable("characters").set({ active_battle_id: null }).where("id", "=", player.characterId).execute();
+
+/** Locks the character, so that everything one player does with fights happens one at a time. */
+const lockCharacter = (tx: Tx, player: Player) =>
+  tx.selectFrom("characters").select(["name", "active_battle_id"]).where("id", "=", player.characterId).forUpdate().executeTakeFirstOrThrow();
+
+/** Loads the unfinished fight, clearing it away if it has expired or was started by an older engine. */
+async function openBattle(tx: Tx, player: Player, battleId: string | null): Promise<BattleRow | null> {
+  if (!battleId) return null;
+  const row = await tx.selectFrom("battles").selectAll().where("id", "=", battleId).where("status", "=", "active").forUpdate().executeTakeFirst();
+  if (!row) return null;
+  const expired = row.turn_deadline !== null && row.turn_deadline.getTime() < Date.now();
+  if (!expired && row.engine_version === ENGINE_VERSION) return row;
+  await tx.updateTable("battles").set({ status: expired ? "expired" : "void" }).where("id", "=", row.id).execute();
+  await release(tx, player);
+  return null;
+}
+
+export async function currentBattle(db: Db, player: Player): Promise<BattleView | null> {
+  return db.transaction().execute(async (tx) => {
+    const row = await openBattle(tx, player, (await lockCharacter(tx, player)).active_battle_id);
+    return row && view(row);
+  });
+}
+
+export async function startBattle(db: Db, player: Player, request: StartBattle): Promise<TurnResult> {
+  const encounter = encounterById(request.encounter);
+  if (!encounter) throw new ApiError(404, "not_found", "That fight does not exist.");
+  return db.transaction().execute(async (tx) => {
+    const character = await lockCharacter(tx, player);
+    const open = await openBattle(tx, player, character.active_battle_id);
+    if (open) throw new ApiError(409, "already_fighting", "Finish your current fight first.", view(open));
+
+    const [element_1, element_2] = request.elements;
+    const setup = setupEncounter(encounter, request, character.name, (n) => randomInt(n));
+    const seed = newSeed(), rng = battleRng(seed);
+    const opening = createBattle(setup, rng);
+    const events = [...opening.events], log: Recorded[] = [];
+    const state = runAi(setup, opening.state, rng, events, log);
+    const row = await tx.insertInto("battles").values({
+      mode: encounter.mode === "ranked" ? "shadow" : setup.fighters.some((f) => f.boss) ? "boss" : "story",
+      encounter_def: encounter.id, engine_version: ENGINE_VERSION, content_version: CONTENT_VERSION, seed,
+      setup: JSON.stringify(setup), state: JSON.stringify(state), version: log.length, result: null, turn_deadline: inOneDay(), finished_at: null,
+    }).returningAll().executeTakeFirstOrThrow();
+    await tx.insertInto("battle_participants").values({ battle_id: row.id, character_id: player.characterId, side: 0 }).execute();
+    await record(tx, row.id, 0, log);
+    await tx.updateTable("characters").set({ discipline: request.discipline, element_1, element_2, active_battle_id: row.id }).where("id", "=", player.characterId).execute();
+    if (state.winner === null) return { battle: view(row), events };
+    return { battle: await finish(tx, player, row, { state, version: log.length, winner: state.winner, reason: "fought" }), events };
+  });
+}
+
+/** Loads a fight only if this player takes part in it. Anyone else is told it does not exist. */
+async function ownBattle(tx: Tx, player: Player, battleId: string): Promise<BattleRow> {
+  const row = await tx.selectFrom("battles as b").selectAll("b")
+    .innerJoin("battle_participants as p", "p.battle_id", "b.id")
+    .where("b.id", "=", battleId).where("p.character_id", "=", player.characterId)
+    .forUpdate("b").executeTakeFirst();
+  if (!row) throw new ApiError(404, "not_found", "That fight does not exist.");
+  return row;
+}
+
+export async function takeTurn(db: Db, player: Player, battleId: string, request: TakeTurn): Promise<TurnResult> {
+  return db.transaction().execute(async (tx) => {
+    await lockCharacter(tx, player);
+    const row = await ownBattle(tx, player, battleId);
+    // A double click, a retry after a lost reply, or a second tab: show where the fight is now
+    if (row.status !== "active" || row.version !== request.turn) throw new ApiError(409, "turn_passed", "That turn has already been played.", view(row));
+    if (!(await openBattle(tx, player, row.id))) throw new ApiError(409, "turn_passed", "This fight has expired.");
+
+    const rng = battleRng(row.seed), log: Recorded[] = [];
+    let step;
+    try {
+      const action = { actor: PLAYER_ID, action: request.action, target: request.target };
+      step = applyAction(row.setup, row.state, action, rng);
+      log.push({ action, hash: stateHash(step.state) });
+    } catch (error) {
+      if (error instanceof IllegalAction) throw new ApiError(400, "illegal_action", "You cannot do that now.");
+      throw error;
+    }
+    const events = [...step.events];
+    const state = runAi(row.setup, step.state, rng, events, log);
+    const version = row.version + log.length;
+    await record(tx, row.id, row.version, log);
+
+    if (state.winner !== null) {
+      return { battle: await finish(tx, player, row, { state, version, winner: state.winner, reason: "fought" }), events };
+    }
+    await tx.updateTable("battles").set({ state: JSON.stringify(state), version, turn_deadline: inOneDay() }).where("id", "=", row.id).execute();
+    return { battle: view({ ...row, state, version }), events };
+  });
+}
+
+export async function forfeit(db: Db, player: Player, battleId: string): Promise<BattleView> {
+  return db.transaction().execute(async (tx) => {
+    await lockCharacter(tx, player);
+    const row = await ownBattle(tx, player, battleId);
+    if (row.status !== "active") throw new ApiError(409, "turn_passed", "That fight is already over.", view(row));
+    return finish(tx, player, row, { state: row.state, version: row.version, winner: 1, reason: "forfeit" });
+  });
+}
+
+/**
+ * Plays a recorded fight again from its seed and compares every step. Used to investigate reports,
+ * and in tests to prove that fights are exactly reproducible.
+ */
+export async function verifyReplay(db: Db, battleId: string): Promise<{ ok: true; actions: number } | { ok: false; at: number; reason: string }> {
+  const row = await db.selectFrom("battles").selectAll().where("id", "=", battleId).executeTakeFirstOrThrow();
+  if (row.engine_version !== ENGINE_VERSION) return { ok: false, at: 0, reason: `recorded by engine ${row.engine_version}` };
+  const actions = await db.selectFrom("battle_actions").select(["seq", "action", "state_hash"]).where("battle_id", "=", battleId).orderBy("seq").execute();
+  const rng = battleRng(row.seed);
+  let { state } = createBattle(row.setup, rng);
+  for (const [i, a] of actions.entries()) {
+    if (a.seq !== i + 1) return { ok: false, at: i + 1, reason: "an action is missing" };
+    try {
+      state = applyAction(row.setup, state, a.action, rng).state;
+    } catch (error) {
+      return { ok: false, at: a.seq, reason: (error as Error).message };
+    }
+    if (!stateHash(state).equals(a.state_hash)) return { ok: false, at: a.seq, reason: "the result differs from the record" };
+  }
+  if (actions.length !== row.version || !stateHash(state).equals(stateHash(row.state))) return { ok: false, at: actions.length, reason: "the final state differs from the record" };
+  return { ok: true, actions: actions.length };
+}

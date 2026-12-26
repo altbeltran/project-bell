@@ -1,0 +1,42 @@
+{
+  "name": "project-bell",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev.ts",
+    "preview": "node scripts/dev.ts --built",
+    "build": "npm run build -w @bell/web",
+    "start": "node apps/server/src/main.ts",
+    "migrate": "node apps/server/src/migrate.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p apps/web/tsconfig.json --noEmit",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm run check:imports && npm test && npm run fuzz && npm run balance",
+    "test:rules": "vitest run --project rules",
+    "test:server": "vitest run --project server",
+    "check:imports": "node scripts/check-imports.ts",
+    "fuzz": "node scripts/fuzz.ts",
+    "balance": "node scripts/balance.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@types/pg": "^8.23.1",
+    "embedded-postgres": "^19.0.0-beta.20",
+    "fast-check": "^5.0.1",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  },
+  "allowScripts": {
+    "@embedded-postgres/darwin-arm64@19.0.0-beta.20": true,
+    "@embedded-postgres/darwin-x64@19.0.0-beta.20": true,
+    "@embedded-postgres/linux-arm64@19.0.0-beta.20": true,
+    "@embedded-postgres/linux-x64@19.0.0-beta.20": true,
+    "@embedded-postgres/windows-x64@19.0.0-beta.20": true
+  }
+}

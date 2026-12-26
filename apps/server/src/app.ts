@@ -1,0 +1,103 @@
+import { existsSync } from "node:fs";
+import cookie from "@fastify/cookie";
+import helmet from "@fastify/helmet";
+import rateLimit from "@fastify/rate-limit";
+import fastifyStatic from "@fastify/static";
+import Fastify from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import { sql } from "kysely";
+import { z } from "zod";
+import { StartBattle, TakeTurn } from "@bell/contracts";
+import type { ApiErrorBody } from "@bell/contracts";
+import { SESSION_DAYS, createGuest, describePlayer, findPlayer } from "./accounts.ts";
+import type { Player } from "./accounts.ts";
+import { currentBattle, forfeit, startBattle, takeTurn } from "./battles.ts";
+import type { Db } from "./db.ts";
+import { ApiError } from "./errors.ts";
+
+const COOKIE = "session";
+
+export interface AppOptions {
+  db: Db;
+  production: boolean;
+  /** Set only when a load balancer sits in front. Otherwise visitors could fake their address. */
+  behindProxy?: boolean;
+  webRoot?: string;
+  log?: boolean;
+  /** Per minute, from one address. New accounts are limited more tightly. */
+  limits?: { requests: number; sessions: number };
+}
+
+export async function buildApp({ db, production, behindProxy = false, webRoot, log = true, limits = { requests: 300, sessions: 20 } }: AppOptions): Promise<FastifyInstance> {
+  const app = Fastify({
+    logger: log && { level: "info", redact: ["req.headers.cookie", "req.headers.authorization"] },
+    bodyLimit: 16 * 1024,
+    trustProxy: behindProxy ? (_address: string, hop: number) => hop === 0 : false,
+  });
+  // Only JSON is accepted, which other sites cannot send without the browser asking us first
+  app.removeContentTypeParser("text/plain");
+
+  await app.register(helmet, {
+    contentSecurityPolicy: {
+      useDefaults: false,
+      directives: {
+        defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'"], fontSrc: ["'self'"], connectSrc: ["'self'"],
+        imgSrc: ["'self'", "data:", "blob:"], workerSrc: ["'self'", "blob:"], objectSrc: ["'none'"], baseUri: ["'none'"], formAction: ["'self'"], frameAncestors: ["'none'"],
+      },
+    },
+    hsts: production,
+  });
+  await app.register(cookie);
+  await app.register(rateLimit, { max: limits.requests, timeWindow: "1 minute" });
+
+  app.addHook("onRequest", async (request) => {
+    const { origin, host } = request.headers;
+    if (request.method !== "GET" && origin && URL.parse(origin)?.host !== host) throw new ApiError(400, "bad_request", "Request came from another site.");
+  });
+
+  app.setErrorHandler((error: Error & { statusCode?: number }, request, reply) => {
+    const send = (status: number, body: ApiErrorBody) => reply.status(status).send(body);
+    if (error instanceof ApiError) return send(error.status, { error: error.code, message: error.message, ...(error.battle && { battle: error.battle }) });
+    if (error instanceof z.ZodError) return send(400, { error: "bad_request", message: "That request is not valid." });
+    if (error.statusCode === 429) return send(429, { error: "too_many_requests", message: "Too many requests. Wait a moment and try again." });
+    if (error.statusCode && error.statusCode < 500) return send(error.statusCode, { error: "bad_request", message: "That request is not valid." });
+    request.log.error(error);
+    return send(500, { error: "server_error", message: "Something went wrong on our side. Try again." });
+  });
+
+  const playerOf = async (request: FastifyRequest): Promise<Player> => {
+    const player = await findPlayer(db, request.cookies[COOKIE]);
+    if (!player) throw new ApiError(401, "signed_out", "Your session has ended.");
+    return player;
+  };
+  const battleId = (request: FastifyRequest) => z.object({ id: z.uuid() }).parse(request.params).id;
+
+  app.get("/healthz", async () => {
+    await sql`select 1`.execute(db);
+    return { ok: true };
+  });
+
+  /** Continues the visitor's session, or starts a guest account. */
+  app.post("/api/session", { config: { rateLimit: { max: limits.sessions, timeWindow: "1 minute" } } }, async (request, reply) => {
+    let player = await findPlayer(db, request.cookies[COOKIE]);
+    if (!player) {
+      const token = await createGuest(db);
+      reply.setCookie(COOKIE, token, { path: "/", httpOnly: true, sameSite: "lax", secure: production, maxAge: SESSION_DAYS * 86_400 });
+      player = await findPlayer(db, token);
+    }
+    return describePlayer(db, player!);
+  });
+
+  app.get("/api/me", async (request) => describePlayer(db, await playerOf(request)));
+  app.get("/api/battles/current", async (request) => ({ battle: await currentBattle(db, await playerOf(request)) }));
+  app.post("/api/battles", async (request) => startBattle(db, await playerOf(request), StartBattle.parse(request.body)));
+  app.post("/api/battles/:id/turns", async (request) => takeTurn(db, await playerOf(request), battleId(request), TakeTurn.parse(request.body)));
+  app.post("/api/battles/:id/forfeit", async (request) => forfeit(db, await playerOf(request), battleId(request)));
+
+  if (webRoot && existsSync(webRoot)) {
+    // Built files carry a content hash in their name, so browsers may keep them for good
+    await app.register(fastifyStatic, { root: webRoot, setHeaders: (res, path) => { res.header("cache-control", path.includes("assets") ? "public, max-age=31536000, immutable" : "no-cache"); } });
+  }
+  app.setNotFoundHandler((_request, reply) => reply.status(404).send({ error: "not_found", message: "Not found." } satisfies ApiErrorBody));
+  return app;
+}
