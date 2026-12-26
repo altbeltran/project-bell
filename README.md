@@ -1,6 +1,6 @@
 # Project Bell
 
-Code name for an original browser ninja RPG. Built so far: the foundation and a playable combat prototype with placeholder art. You pick a discipline and two elements, then fight in short turn-based battles, on a phone or a computer. The server decides every result.
+Code name for an original browser ninja RPG. Built so far: the foundation and a playable combat prototype with placeholder art. You pick a discipline and two elements, then fight in short turn-based battles, on a phone held sideways or on a computer. The server decides every result.
 
 ## Run it
 

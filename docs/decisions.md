@@ -4,6 +4,7 @@ Technical decisions, newest first.
 
 | Date | Decision | Why | Revisit when |
 | --- | --- | --- | --- |
+| 2026-12-27 | The game is played in landscape, on phones too. A phone held upright is asked to turn | Fighters face each other across a wide scene, as players of the genre expect, and one layout serves every screen. The cost: no one-handed play, and an extra step for people who open a link on their phone | Play-tests: count who leaves at the request to turn |
 | 2026-12-27 | An unfinished fight from an older engine version is set aside with no loss, instead of shipping two engines | Fights last minutes, and there is one engine so far | Before public launch |
 | 2026-12-27 | One 24-hour limit for every unfinished fight, and starting a second is refused | One fight at a time makes double rewards and lost fights much easier to rule out | Live duels |
 | 2026-12-27 | Development and tests use a real PostgreSQL installed through npm (`embedded-postgres`) | No Docker on the machine, and simultaneous requests can only be tested on a real server. The package is a beta, so production does not use it | A stable release, or if it breaks |

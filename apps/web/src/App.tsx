@@ -5,6 +5,7 @@ import { RequestFailed, api } from "./api.ts";
 import { sound } from "./audio/sound.ts";
 import { Battle } from "./ui/Battle.tsx";
 import { Home } from "./ui/Home.tsx";
+import { Turn } from "./ui/Turn.tsx";
 
 interface Fight {
   battle: BattleView;
@@ -53,8 +54,11 @@ export function App() {
     setFight(null);
   };
 
-  if (error) return <main className="notice"><h1>Project Bell</h1><p role="alert">{error}</p><button className="primary" onClick={load}>Try again</button></main>;
-  if (!me) return <main className="notice"><p>Lighting the lanterns…</p></main>;
-  if (fight) return <Battle key={fight.battle.id} start={fight.battle} opening={fight.opening} resumed={fight.resumed} onAgain={start} onLeave={leave} />;
-  return <Home me={me} onStart={start} />;
+  const screen = () => {
+    if (error) return <main className="notice"><h1>Project Bell</h1><p role="alert">{error}</p><button className="primary" onClick={load}>Try again</button></main>;
+    if (!me) return <main className="notice"><p>Lighting the lanterns…</p></main>;
+    if (fight) return <Battle key={fight.battle.id} start={fight.battle} opening={fight.opening} resumed={fight.resumed} onAgain={start} onLeave={leave} />;
+    return <Home me={me} onStart={start} />;
+  };
+  return <>{screen()}<Turn /></>;
 }

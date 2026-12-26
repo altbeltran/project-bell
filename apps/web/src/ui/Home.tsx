@@ -35,7 +35,7 @@ export function Home({ me, onStart }: { me: Me; onStart: (request: StartBattle) 
       <StageView cast={[{ id: "you", look: discipline, side: 0, elements }]}>
         <header>
           <h1>Project Bell</h1>
-          <p>Combat prototype. The characters are placeholders.</p>
+          <p>Combat prototype, placeholder art</p>
         </header>
         <p className="purse">{me.name}<b>{me.mon} mon</b></p>
       </StageView>

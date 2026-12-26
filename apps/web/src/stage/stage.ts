@@ -21,12 +21,15 @@ export interface Cast {
 
 interface Actor extends Cast {
   figure: Figure;
-  home: { x: number; y: number; scale: number };
+  /** `clear` is how far down the scene is covered above this fighter. Words stay between `left` and `right`. */
+  home: { x: number; y: number; scale: number; clear: number; left: number; right: number };
   /** Rings, shields and target marks. Drawn over the figure and not flipped. */
   marks: Graphics;
   ring: Element | null;
   shield: number;
   bracing: boolean;
+  /** Words floating over this fighter right now. */
+  labels: Set<{ start: number; size: number }>;
   charging: boolean;
   down: boolean;
 }
@@ -65,8 +68,8 @@ export class Stage {
   /** Follows the system setting. Removes shaking and flashes and keeps movement short. */
   calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   onPick: (id: string) => void = () => {};
-  /** Height covered by the panels at the top, so that nobody and no text hides behind them. */
-  headroom: () => number = () => 0;
+  /** What the panels at the top cover: the free space lies below `height`, and between `left` and `right`. */
+  covered: () => { height: number; left: number; right: number } | null = () => null;
 
   static async create(host: HTMLElement): Promise<Stage> {
     const app = new Application();
@@ -119,7 +122,7 @@ export class Stage {
         figure.root.cursor = "pointer";
         figure.root.on("pointertap", () => this.onPick(c.id));
       }
-      return { ...c, figure, marks, home: { x: 0, y: 0, scale: 1 }, ring: null, shield: 0, bracing: false, charging: false, down: false };
+      return { ...c, figure, marks, home: { x: 0, y: 0, scale: 1, clear: 0, left: 0, right: 0 }, ring: null, shield: 0, bracing: false, labels: new Set(), charging: false, down: false };
     });
     this.layout();
   }
@@ -142,15 +145,33 @@ export class Stage {
     if (!w || !h) return;
     this.app.renderer.resize(w, h);
     this.shade.clear().rect(-60, -60, w + 120, h + 120).fill(0x07060d);
-    this.paintBackdrop(w, h);
-    const ground = h * 0.86, tall = this.actors.some((a) => a.look === "kiln-mother") ? 290 : 235;
-    const scale = Math.min((ground - Math.min(this.headroom(), h * 0.28)) / tall, (h * 0.8) / tall, w / 470, 1.7);
+    const ground = h * 0.86;
     const sides = [0, 1].map((s) => this.actors.filter((a) => a.side === s));
     const alone = sides[1]!.length === 0;
+    // On the start screen the title is at the top, so the moon hangs lower
+    if (alone) this.paintBackdrop(w, h, w * 0.8, h * 0.34); else this.paintBackdrop(w, h, w * 0.62, h * 0.22);
+    const size = (n: number) => (n > 2 ? 0.8 : n > 1 ? 0.92 : 1);
+    const covered = this.covered() ?? { height: h * 0.2, left: 0, right: w }, free = covered.right - covered.left;
+    /** The largest scale at which these fighters fit under what covers the top of the scene. */
+    const fit = (team: Actor[], top: number) => Math.min(...team.map((a) => (ground - Math.min(top, h * 0.3) - h * 0.03) / ((a.figure.height + 22) * size(team.length))));
+    // Half the room a face needs, and the distance of each duellist from the middle, at scale 1
+    const FACE = 32, APART = 140;
+    // A single fighter may stand between the panels, which leaves more height. Groups stand below them.
+    const below = Math.min(...sides.filter((t) => t.length).map((t) => fit(t, covered.height)));
+    const duel = sides.every((t) => t.length === 1), between = Math.min(fit(sides[0]!, 0), duel ? Math.min(fit(sides[1]!, 0), free / 2 / (FACE + APART)) : below);
+    const beside = !alone && (duel ? between > below : free > between * FACE * 2);
+    const scale = Math.min(w / 470, 1.9, beside ? between : below), face = FACE * scale;
+    const apart = Math.min(free / 2 - face, Math.max(w * 0.13, APART * scale));
+    const middle = Math.max(covered.left + face + apart, Math.min(w * 0.5, covered.right - face - apart));
     for (const team of sides) team.forEach((a, i) => {
-      const n = team.length, spread = Math.min(w * 0.17, 130 * scale);
-      const x = alone ? w * 0.5 : a.side === 0 ? w * 0.23 - i * spread : w * (n < 3 ? 0.76 : 0.71) + (i - (n - 1) / 2) * spread;
-      a.home = { x, y: ground - (n > 1 ? (i % 2) * 26 * scale : 0), scale: scale * (n > 2 ? 0.8 : n > 1 ? 0.92 : 1) };
+      const n = team.length, spread = Math.min(w * 0.17, 130 * scale), inside = beside && n === 1;
+      let x = w * 0.5;
+      if (a.side === 1) x = inside ? middle + apart : w * (n < 3 ? 0.76 : 0.71) + (i - (n - 1) / 2) * spread;
+      else if (!alone) x = !inside ? w * 0.23 : duel ? middle - apart : Math.max(covered.left + face, Math.min(w * 0.36, covered.right - face));
+      a.home = {
+        x, y: ground - (n > 1 ? (i % 2) * 26 * scale : 0), scale: scale * size(n), clear: inside ? 0 : covered.height,
+        left: inside ? covered.left : 0, right: inside ? covered.right : w,
+      };
       a.figure.root.position.set(a.home.x, a.home.y);
       a.figure.root.scale.set(a.home.scale * (a.side === 0 ? 1 : -1), a.home.scale);
       a.figure.root.zIndex = a.home.y;
@@ -158,14 +179,14 @@ export class Stage {
   }
 
   /** Kagaribi at night: a caldera rim, kiln chimneys with lit windows, and a low red glow. */
-  private paintBackdrop(w: number, h: number) {
+  private paintBackdrop(w: number, h: number, moonX: number, moonY: number) {
     this.backdrop.removeChildren().forEach((c) => c.destroy());
     const sky = new FillGradient({ type: "linear", start: { x: 0, y: 0 }, end: { x: 0, y: 1 }, colorStops: [{ offset: 0, color: 0x14122a }, { offset: 0.5, color: 0x3a2145 }, { offset: 0.8, color: 0x9a4335 }, { offset: 1, color: 0xd9743d }] });
     const g = new Graphics().rect(-60, -60, w + 120, h * 0.8 + 60).fill(sky);
     const u = Math.min(w / 900, 1.3), moon = Math.min(w, h) * 0.11;
-    g.circle(w * 0.62, h * 0.22, moon * 1.5).fill({ color: 0xffe2b0, alpha: 0.06 });
-    g.moveTo(w * 0.62 + moon * 0.5, h * 0.22 - moon * 0.866).arc(w * 0.62, h * 0.22, moon, -Math.PI / 3, Math.PI / 6, true)
-      .quadraticCurveTo(w * 0.62 - moon * 0.55, h * 0.22 + moon * 0.35, w * 0.62 + moon * 0.5, h * 0.22 - moon * 0.866).closePath().fill(0xf6deb0);
+    g.circle(moonX, moonY, moon * 1.5).fill({ color: 0xffe2b0, alpha: 0.06 });
+    g.moveTo(moonX + moon * 0.5, moonY - moon * 0.866).arc(moonX, moonY, moon, -Math.PI / 3, Math.PI / 6, true)
+      .quadraticCurveTo(moonX - moon * 0.55, moonY + moon * 0.35, moonX + moon * 0.5, moonY - moon * 0.866).closePath().fill(0xf6deb0);
     const ridge = (base: number, height: number, color: number, seed: number) => {
       g.moveTo(-60, h);
       for (let i = 0; i <= 16; i++) g.lineTo(-60 + ((w + 120) * i) / 16, h * base - Math.abs(Math.sin(i * 1.7 + seed) * 0.6 + Math.sin(i * 0.9 + seed * 2) * 0.4) * h * height);
@@ -188,6 +209,8 @@ export class Stage {
   // ───────────── Every frame ─────────────
 
   private frame(ms: number) {
+    // Out of sight while the player is asked to turn the phone: everything waits
+    if (!this.host.clientWidth) return;
     this.time += ms / 1000;
     for (const a of this.actors) if (!a.down) a.figure.idle(this.time + a.home.x * 0.01);
     this.drawMarks();
@@ -223,7 +246,11 @@ export class Stage {
         g.ellipse(x, mid, (40 + k * 46) * s, (52 + k * 50) * s).stroke({ width: 3.5 * (1 - k) + 0.5, color: COLOR[a.ring], alpha: 1 - k });
       }
       if (a.shield > 0) g.ellipse(x, mid, 72 * s, 0.62 * a.figure.height * s).fill({ color: 0x9fd4ff, alpha: 0.1 }).stroke({ width: 3, color: 0xcfe8ff, alpha: 0.55 + Math.sin(this.time * 3) * 0.15 });
-      if (a.bracing) g.arc(x + (a.side === 0 ? 34 : -34) * s, mid, 58 * s, a.side === 0 ? -0.9 : Math.PI - 0.9, a.side === 0 ? 0.9 : Math.PI + 0.9).stroke({ width: 5, color: 0xd9a441, alpha: 0.8 });
+      if (a.bracing) {
+        // Without moveTo, the arc would be joined to whatever was drawn before it
+        const cx = x + (a.side === 0 ? 34 : -34) * s, r = 58 * s, from = a.side === 0 ? -0.9 : Math.PI - 0.9;
+        g.moveTo(cx + Math.cos(from) * r, mid + Math.sin(from) * r).arc(cx, mid, r, from, from + 1.8).stroke({ width: 5, color: 0xd9a441, alpha: 0.8 });
+      }
       if (a.charging) for (let i = 0; i < 3; i++) {
         const k = 1 - ((this.time * 1.1 + i / 3) % 1);
         g.ellipse(x, mid, (30 + k * 100) * s, (40 + k * 110) * s).stroke({ width: 3, color: 0xff5a1f, alpha: 0.7 * (1 - k) });
@@ -547,19 +574,27 @@ export class Stage {
 
   /** Floating text above a fighter. Positive `below` starts lower, so two labels do not overlap. */
   private label(a: Actor, text: string, color: number, size: number, below = 0) {
-    const w = this.host.clientWidth, fit = Math.max(0.62, Math.min(1, w / 640));
+    const fit = Math.max(0.62, Math.min(1, this.host.clientWidth / 640, this.host.clientHeight / 300)), { left, right } = a.home;
     const t = new Text({ text, style: { fontFamily: "Shippori Mincho", fontWeight: "700", fontSize: size * fit, fill: color, stroke: { color: 0x0d0b15, width: 5, join: "round" } } });
     t.anchor.set(0.5);
-    const half = t.width / 2 + 6, top = a.home.y - a.figure.height * a.home.scale * 0.96 + below * fit;
-    const highest = this.headroom() + size * fit * 0.6;
-    t.position.set(Math.min(w - half, Math.max(half, a.home.x)), Math.max(highest + 26 * fit, top));
-    const y = t.y;
+    const half = Math.min(t.width / 2 + 6, (right - left) / 2), top = a.home.y - a.figure.height * a.home.scale * 0.96, highest = a.home.clear + size * fit * 0.6;
+    const rise = Math.min(44 * fit, Math.max(26 * fit, top - highest));
+    let y = Math.max(highest + rise, top + below * fit);
+    // Words that would touch line up below each other. All rise equally far, so comparing where they start is enough,
+    // except that one placed above an older one also needs room for the older one to rise
+    for (const other of [...a.labels].sort((p, q) => p.start - q.start)) {
+      const gap = (other.size + size) * fit * 0.55;
+      if (y > other.start - gap - rise && y < other.start + gap) y = other.start + gap;
+    }
+    const label = { start: y, size };
+    t.position.set(Math.min(right - half, Math.max(left + half, a.home.x)), y);
+    a.labels.add(label);
     this.effects.addChild(t);
     void this.tween(950, (k) => {
-      t.y = Math.max(highest, y - ease.out(k) * 44 * fit);
+      t.y = y - ease.out(k) * rise;
       t.alpha = k < 0.65 ? 1 : 1 - (k - 0.65) / 0.35;
       if (!this.calm) t.scale.set(k < 0.12 ? lerp(1.5, 1, k / 0.12) : 1);
-    }).then(() => t.destroy());
+    }).then(() => { a.labels.delete(label); t.destroy(); });
   }
 
   private name(a: Actor, def: Pick<ActionDef, "name">) { this.label(a, def.name, 0xf1e7d2, 24, -14); }

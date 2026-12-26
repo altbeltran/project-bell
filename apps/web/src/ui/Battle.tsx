@@ -56,7 +56,7 @@ export function Battle({ start, opening, resumed, onAgain, onLeave }: Props) {
   const [spoken, setSpoken] = useState("");
   const [fast, setFast] = useState(() => localStorage.getItem("speed") === "fast");
   const [audible, setAudible] = useState(sound.enabled);
-  const stage = useRef<Stage | null>(null), gone = useRef(false), leaving = useRef<HTMLDialogElement>(null), panels = useRef<HTMLDivElement>(null);
+  const stage = useRef<Stage | null>(null), gone = useRef(false), leaving = useRef<HTMLDialogElement>(null), panels = useRef<HTMLDivElement>(null), vitals = useRef<HTMLElement>(null);
 
   const { state } = battle;
   const alive = enemies.filter((e) => (shown.find((f) => f.id === e.id)?.hp ?? 0) > 0);
@@ -113,7 +113,10 @@ export function Battle({ start, opening, resumed, onAgain, onLeave }: Props) {
   const onReady = (s: Stage | null) => {
     stage.current = s;
     if (s) {
-      s.headroom = () => panels.current?.getBoundingClientRect().height ?? 0;
+      s.covered = () => {
+        const foes = panels.current?.getBoundingClientRect(), mine = vitals.current?.getBoundingClientRect(), scene = panels.current?.parentElement?.getBoundingClientRect();
+        return foes && mine && scene ? { height: foes.height, left: mine.right - scene.left, right: foes.left - scene.left } : null;
+      };
       s.show(cast, setup);
       s.speed = fast ? 1.8 : 1;
       s.onPick = setAim;
@@ -122,6 +125,12 @@ export function Battle({ start, opening, resumed, onAgain, onLeave }: Props) {
     if (opening.length) void show(opening, start);
     else settle(start);
   };
+  // Notices clear by themselves, because on a phone they lie over the scene
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 6000);
+    return () => clearTimeout(timer);
+  }, [notice]);
   useEffect(() => { stage.current?.setTarget(choosing && enemies.length > 1 ? target : null); }, [target, choosing]);
 
   // ───────────── Acting ─────────────
@@ -160,6 +169,8 @@ export function Battle({ start, opening, resumed, onAgain, onLeave }: Props) {
 
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   keys.current = (e) => {
+    // Nothing may happen unseen while the player is asked to turn the phone
+    if (panels.current?.offsetParent === null) return;
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || over || leaving.current?.open) return;
     const a = actions[KEYS.indexOf(e.key.toLowerCase())];
     if (a) {
@@ -207,17 +218,17 @@ export function Battle({ start, opening, resumed, onAgain, onLeave }: Props) {
         {notice && <p className="toast" role="status">{notice}</p>}
       </StageView>
 
-      <section className="you" aria-label="You">
+      <section className="you" ref={vitals} aria-label="You">
         <div className="vital"><span>Health</span><b>{me.hp}<small> / {you.stats.hp}</small></b><Bar kind="hp" value={me.hp} max={you.stats.hp} extra={me.shield} label="Your health" /></div>
         <div className="vital"><span>Chakra</span><b>{me.chakra}</b><Bar kind="chakra" value={me.chakra} max={RULES.chakraMax} ghost={selected && choosing ? Math.max(0, Math.min(selected.chakra, me.chakra)) : 0} label="Your chakra" /></div>
         <Conditions fighter={me} />
       </section>
 
-      <section className="detail" aria-live="off" style={tint(selected?.element ?? null)}>
+      <section className={`detail${selected || choosing ? "" : " quiet"}`} aria-live="off" style={tint(selected?.element ?? null)}>
         {selected ? (
           <>
             <h2>{selected.element && <ElementMark element={selected.element} />} {selected.name}<small>{selected.chakra > 0 ? `${selected.chakra} chakra, ` : ""}{pace(selected.time).toLowerCase()}</small></h2>
-            <p>{describe(selected)}</p>
+            <p className="rule">{describe(selected)}</p>
             <p className="forecast">
               {!usable(selected) ? choosing ? obstacle(stateOf(state, PLAYER_ID), selected) : "Wait for your turn"
                 : expected ? <>
