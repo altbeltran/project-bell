@@ -1,6 +1,6 @@
 // The identity of SHINOBI REALMS. The letters are drawn here, not set in a font.
 
-const GOLD = "#e2a740", PALE = "#ffe3a3", DEEP = "#9c6420", RED = "#d2432f", NIGHT = "#0e0c18", PAPER = "#f3e9d5";
+const GOLD = "#f2b33d", PALE = "#fff0b8", DEEP = "#ee7a2c", RED = "#d8402a", NIGHT = "#2b1628", PAPER = "#fff6e2";
 
 /**
  * Letters on a grid 100 high. Every stroke ends in the same slanted cut, as if made with one blow.
@@ -38,8 +38,8 @@ const mark = (gold: string, red: string, dark: string) => `
 <path d="M88 152H112L100 168Z" fill="${gold}"/><path d="M100 60C84 64 78 80 78 104" fill="none" stroke="${dark}" stroke-width="4" opacity=".35"/>`;
 
 const open = (w: number, h: number, inner: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}"><defs>${gradient}</defs>${inner}</svg>\n`;
-/** A fine dark edge keeps the letters readable on any picture. */
-const edge = ` stroke="${NIGHT}" stroke-width="7" stroke-linejoin="round" paint-order="stroke"`;
+/** A thick dark edge keeps the letters readable on any picture. */
+const edge = ` stroke="${NIGHT}" stroke-width="15" stroke-linejoin="round" paint-order="stroke"`;
 
 function wordmark(x: number, y: number): { svg: string; width: number } {
   const top = word("SHINOBI", x, y, 120, 13, "url(#gold)", edge), plain = word("REALMS", 0, 0, 52, 0, PAPER).width;
@@ -58,26 +58,30 @@ export const BRAND: Record<string, () => string> = {
 };
 
 // ───────────── Frames for panels and buttons ─────────────
-// Used as border images: the corners stay as drawn and the middle stretches. One blow has cut two corners off.
+// Used as border images: the corners stay as drawn and the middle stretches. Wood, brass and paper, with the same
+// ink line as the people and places. One blow has cut two corners off.
 
+const INK = "#2b1628";
 const frame = (w: number, h: number, inner: string, defs = "") => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><defs>${defs}</defs>${inner}</svg>\n`;
 const cut = (inset: number, size: number, c: number) => `M${inset} ${inset}H${size - inset - c}L${size - inset} ${inset + c}V${size - inset}H${inset + c}L${inset} ${size - inset - c}Z`;
 const shades = (id: string, top: string, bottom: string, alpha = 1) => `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}" stop-opacity="${alpha}"/><stop offset="1" stop-color="${bottom}" stop-opacity="${alpha}"/></linearGradient>`;
-/** The cut-off corner itself, still falling. */
-const chip = (size: number, c: number, color: string) => `<path d="M${size - c + 5} 1H${size - 1}V${c - 5}Z" fill="${color}"/>`;
 
-const panel = (top: string, bottom: string, line: string, alpha: number, corner: string) =>
-  frame(96, 96, `<path d="${cut(1, 96, 18)}" fill="url(#f)" stroke="${line}" stroke-width="1.6"/><path d="${cut(5, 96, 16)}" fill="none" stroke="${line}" stroke-width=".8" opacity=".45"/>${chip(96, 18, corner)}`, shades("f", top, bottom, alpha));
-const button = (top: string, bottom: string, line: string, shine: string) =>
-  frame(60, 60, `<path d="${cut(1, 60, 11)}" fill="url(#f)" stroke="${line}" stroke-width="1.6"/><path d="M4 4H47" stroke="${shine}" stroke-width="1.4" opacity=".7"/>${chip(60, 11, line)}`, shades("f", top, bottom));
+/** A sheet on a wooden frame, with a brass stud in the two whole corners. */
+const panel = (paper: readonly [string, string], wood: readonly [string, string, string], alpha = 1) =>
+  frame(96, 96, `<path d="${cut(2, 96, 17)}" fill="url(#w)" stroke="${INK}" stroke-width="3.4" stroke-linejoin="round"/><path d="M5 5.500H77L90.500 19" fill="none" stroke="${wood[2]}" stroke-width="2.4" stroke-linecap="round"/>
+<path d="${cut(11, 96, 13)}" fill="url(#p)" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/><path d="M14 14.500H71" stroke="#fff" stroke-width="2" opacity=".45"/>
+${[[8, 8], [88, 88]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5.200" fill="${GOLD}" stroke="${INK}" stroke-width="2"/><circle cx="${x! + 1.3}" cy="${y! - 1.5}" r="1.500" fill="#fff6d8"/>`).join("")}`, shades("w", wood[0], wood[1]) + shades("p", paper[0], paper[1], alpha));
+/** Thick at the foot, so that it looks as if it could be pressed. */
+const button = (top: string, bottom: string, lip: string, shine: string) =>
+  frame(60, 60, `<path d="${cut(2, 60, 10)}" fill="${lip}" stroke="${INK}" stroke-width="3.6" stroke-linejoin="round"/><path d="M3.800 3.800H47.300L56.200 12.700V50.500H11.500L3.800 42.800Z" fill="url(#f)"/><path d="M6.500 7H46" stroke="${shine}" stroke-width="3" stroke-linecap="round" opacity=".85"/>`, shades("f", top, bottom));
 
+const WOOD = ["#b9743f", "#7c4526", "#e3a367"] as const, DARK_WOOD = ["#8a5230", "#55301f", "#b97c4c"] as const;
 export const FRAMES: Record<string, () => string> = {
-  panel: () => panel("#1f1933", "#120e20", "#8a6a45", 0.93, GOLD),
-  card: () => panel("#282040", "#1b152e", "#57466a", 0.96, "#57466a"),
-  "card-on": () => panel("#3a2d4e", "#251b3b", GOLD, 0.98, GOLD),
-  button: () => button("#3a3158", "#231c3a", "#7a6488", "#a494c4"),
-  "button-on": () => button("#50406e", "#33284f", GOLD, PALE),
-  gold: () => button("#ffd684", "#c98a2c", "#ffe9b8", "#ffffff"),
-  "gold-on": () => button("#ffe6ae", "#dfa040", "#ffffff", "#ffffff"),
-  red: () => button("#a83242", "#6a1c2c", "#e4708a", "#ffb0bc"),
+  panel: () => panel(["#fff3d2", "#f3daa6"], WOOD),
+  night: () => panel(["#4a2a2c", "#2f1a24"], DARK_WOOD, 0.95),
+  button: () => button("#c98a50", "#99592f", "#5f3420", "#f0bd84"),
+  "button-on": () => button("#e0a363", "#ad693a", "#6b3b23", "#ffdba6"),
+  gold: () => button("#ffb03a", "#f0732a", "#a63c18", "#ffe59a"),
+  "gold-on": () => button("#ffc75a", "#ff8a3a", "#b5451c", "#fff3c4"),
+  red: () => button("#e25a45", "#b22f34", "#6e1a2c", "#ffa98c"),
 };

@@ -1,11 +1,12 @@
 import { Container, Graphics, Sprite, Texture } from "pixi.js";
-import { CREATURES, HEARTH } from "../art/creatures.ts";
+import { CREATURES, CREATURE_SIZE, HEARTH } from "../art/creatures.ts";
 import type { CreatureId, Motion } from "../art/creatures.ts";
+import { faceOf } from "../art/cast.ts";
 import type { Body } from "../art/cast.ts";
 import { GRID, dataUrl, svg } from "../art/pen.ts";
 import type { Point } from "../art/pen.ts";
 import { LAYERS, PIVOT, drawPerson } from "../art/person.ts";
-import type { Layer, PersonLook } from "../art/person.ts";
+import type { Layer, Mood, PersonLook } from "../art/person.ts";
 
 // Drawn layers become sprites that turn around fixed points. Every figure stands with its feet at (0, 0) and faces right.
 
@@ -22,9 +23,15 @@ export interface Figure {
   lean: number;
   /** The striking arm, wing or jaw. Lifting it is negative. */
   swing: number;
+  /** Legs apart, for a step or a leap. Positive when the far leg leads. */
+  stride: number;
   /** Called every frame with seconds since the start. */
   idle(t: number): void;
   setHeat(level: number): void;
+  /** A passing expression. Creatures keep the face they have. */
+  setMood(mood: Mood | null): void;
+  /** Pictures that are not on the stage right now, and would be forgotten when it closes. */
+  spare: Texture[];
 }
 
 /** Turns a layer into a texture that is sharp at the size it will be shown. */
@@ -54,19 +61,22 @@ function piece(texture: Texture, turn: Point, origin: Point, unit: number): Spri
 const shadow = (width: number, alpha = 0.42) => new Graphics().ellipse(0, 0, width, width * 0.16).fill({ color: 0x07050f, alpha }).ellipse(0, 0, width * 0.68, width * 0.1).fill({ color: 0x07050f, alpha });
 
 async function person(look: PersonLook, zoom: number): Promise<Figure> {
+  const moods = look.traits?.includes("mouthless") ? [] : (["hurt", "shout", "joy"] as const);
+  const faces = Object.fromEntries(await Promise.all(moods.map(async (mood) => [mood, await raster(drawPerson({ ...look, mood }).head, zoom)]))) as Partial<Record<Mood, Texture>>;
   const art = drawPerson(look), texture = Object.fromEntries(await Promise.all(LAYERS.filter((k) => art[k]).map(async (k) => [k, await raster(art[k], zoom)]))) as Partial<Record<Layer, Texture>>;
   const root = new Container(), body = new Container(), behind = new Container(), front = new Container();
   for (const c of [behind, front]) c.position.set((HIP[0] - FEET[0]) * UNIT, (HIP[1] - FEET[1]) * UNIT);
   const put = (to: Container, k: Layer, origin: Point) => { const t = texture[k]; if (!t) return null; const s = piece(t, PIVOT[k], origin, UNIT); to.addChild(s); return s; };
   const back = put(behind, "back", HIP), farArm = put(behind, "farArm", HIP);
   body.addChild(behind);
-  put(body, "legs", FEET);
+  const farLeg = put(body, "farLeg", FEET), nearLeg = put(body, "nearLeg", FEET);
   const torso = put(front, "torso", HIP), head = put(front, "head", HIP), arm = put(front, "arm", HIP), float = put(front, "float", HIP);
   body.addChild(front);
   root.addChild(shadow(58), body);
   const headY = head?.y ?? 0, floatY = float?.y ?? 0, size = torso?.scale.y ?? 1;
   const figure: Figure = {
-    root, body, height: 205, lean: 0, swing: 0, setHeat: () => {},
+    root, body, height: 205, lean: 0, swing: 0, stride: 0, spare: [...Object.values(faces), ...(texture.head ? [texture.head] : [])], setHeat: () => {},
+    setMood(mood) { const t = mood ? faces[mood] : texture.head; if (head && t) head.texture = t; },
     idle(t) {
       const breath = Math.sin(t * 2.1);
       behind.rotation = front.rotation = figure.lean + breath * 0.008;
@@ -74,6 +84,8 @@ async function person(look: PersonLook, zoom: number): Promise<Figure> {
       if (head) { head.y = headY + breath * 1.1; head.rotation = -figure.lean * 0.5 + Math.sin(t * 1.3) * 0.012; }
       if (arm) arm.rotation = figure.swing + breath * 0.022;
       if (farArm) farArm.rotation = -figure.swing * 0.3 - breath * 0.02;
+      if (farLeg) farLeg.rotation = -figure.stride;
+      if (nearLeg) nearLeg.rotation = figure.stride;
       // Hair and scarves follow late
       if (back) back.rotation = Math.sin(t * 2.6 - 0.8) * 0.035 - figure.lean * 0.35;
       if (float) { float.y = floatY + Math.sin(t * 1.4) * 5; float.rotation = Math.sin(t * 0.9) * 0.05 + figure.swing * 0.2; }
@@ -82,11 +94,9 @@ async function person(look: PersonLook, zoom: number): Promise<Figure> {
   return figure;
 }
 
-const SIZE: Record<CreatureId, number> = { hound: 1.28, moth: 1.05, sentinel: 1, "kiln-mother": 1.42 };
-
 async function creature(id: CreatureId, zoom: number): Promise<Figure> {
-  const { parts, height } = CREATURES[id](), unit = UNIT * SIZE[id];
-  const textures = await Promise.all(parts.map((p) => raster(p.art, zoom * SIZE[id])));
+  const { parts, height } = CREATURES[id](), unit = UNIT * CREATURE_SIZE[id];
+  const textures = await Promise.all(parts.map((p) => raster(p.art, zoom * CREATURE_SIZE[id])));
   const root = new Container(), body = new Container(), aura = new Graphics(), fire = new Graphics(), steam = new Graphics();
   const boss = id === "kiln-mother", flying = id === "moth", phase = Math.random() * 6;
   body.addChild(aura);
@@ -102,7 +112,7 @@ async function creature(id: CreatureId, zoom: number): Promise<Figure> {
   let heat = 0;
   const tall = height * unit;
   const figure: Figure = {
-    root, body, height: tall, lean: 0, swing: 0,
+    root, body, height: tall, lean: 0, swing: 0, stride: 0, spare: [], setMood: () => {},
     setHeat(level) { heat = level; },
     idle(t) {
       const breath = Math.sin(t * (boss ? 1.6 : 2.6) + phase);
@@ -139,3 +149,14 @@ export const createFigure = (look: Body, scale: number): Promise<Figure> => {
   const zoom = Math.max(0.35, Math.min(2, UNIT * scale));
   return "person" in look ? person(look.person, zoom) : creature(look.creature, zoom);
 };
+
+/** A shouting face for the moment before a great jutsu. */
+export async function createPortrait(look: Body, size: number): Promise<Texture> {
+  const image = new Image();
+  image.src = faceOf("person" in look ? { person: { ...look.person, mood: "shout" } } : look);
+  await image.decode();
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = Math.ceil(size);
+  canvas.getContext("2d")!.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return Texture.from(canvas, true);
+}

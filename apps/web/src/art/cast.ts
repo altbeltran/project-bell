@@ -1,6 +1,6 @@
 import { DEFAULT_APPEARANCE } from "@bell/content";
 import type { Discipline, PersonId } from "@bell/content";
-import { CREATURES } from "./creatures.ts";
+import { CREATURES, CREATURE_SIZE } from "./creatures.ts";
 import type { CreatureId } from "./creatures.ts";
 import { ELEMENT_COLOR } from "./palette.ts";
 import { dataUrl, svg } from "./pen.ts";
@@ -22,6 +22,12 @@ export const HUMAN_FOES = {
   bandit: who({ skin: "sand", eyes: "ash", face: "fierce", outfit: "pathfinder", cloth: "forest", tool: "dagger", traits: ["hood", "bandit-mask"], colors: ["#7a5a3c", "#5a4434"] }),
   smith: who({ frame: "broad", skin: "copper", face: "fierce", eyes: "amber", hair: "topknot", hairColor: "copper", outfit: "sentinel", cloth: "slate", tool: "hammer", traits: ["beard", "apron"], colors: ["#cdb595", "#8c4a2f"] }),
   acolyte: who({ outfit: "mystic", cloth: "slate", tool: "mute-bell", traits: ["mouthless", "hood", "robe"], colors: [ELEMENT_COLOR.storm, "#6a5a8a"] }),
+} satisfies Record<string, PersonLook>;
+
+/** People who only pass by. */
+export const TOWNSFOLK = {
+  porter: who({ frame: "broad", skin: "honey", hair: "cropped", hairColor: "chestnut", face: "calm", eyes: "ash", outfit: "pathfinder", cloth: "teal", headband: "cloth", colors: ["#e9d3a2", "#8c4a2f"] }),
+  student: who({ skin: "sand", hair: "braid", hairColor: "copper", face: "bright", eyes: "jade", outfit: "mystic", cloth: "vermilion", accessory: "scarf", colors: ["#f7c95a", "#3a8492"] }),
 } satisfies Record<string, PersonLook>;
 
 const RIVAL = who({ hair: "bob", hairColor: "indigo", skin: "honey", eyes: "crimson", face: "calm", outfit: "sentinel", cloth: "plum", headband: "cloth", tier: 2 });
@@ -54,6 +60,15 @@ export const faceOf = (body: Body): string => kept(JSON.stringify(body), () => {
   const c = CREATURES[body.creature]();
   return svg(c.parts.map((p) => p.art).join(""), c.face);
 });
+/** Somebody from head to foot, in one piece. `size` is how tall the picture should be beside that of a person. */
+export function figureOf(body: Body): { src: string; size: number } {
+  const src = kept(`whole ${JSON.stringify(body)}`, () => {
+    if ("creature" in body) return svg(CREATURES[body.creature]().parts.map((p) => p.art).join(""));
+    const l = drawPerson(body.person);
+    return svg(LAYERS.map((k) => l[k]).join(""));
+  });
+  return { src, size: "creature" in body ? CREATURE_SIZE[body.creature] : 1 };
+}
 /** Clothes without a tool in front of them, from the neck to the knees. */
 export const outfitOf = (look: PersonLook): string => kept(`outfit ${JSON.stringify(look)}`, () => {
   const l = drawPerson({ ...look, tool: "none" });

@@ -29,7 +29,7 @@ export function Training({ game }: { game: Game }) {
     <form className="training-room" onSubmit={(e) => { e.preventDefault(); void run(() => game.fight(() => api.start({ encounter, discipline, elements }))); }}>
       <section className="hero" aria-label="Practice style">
         <Person look={heroLook(me, hero, { discipline, elements })} />
-        <div className="plate"><b>{DISCIPLINE_INFO[discipline].name}</b><small>{elements.map((e) => <ElementMark key={e} element={e} label />)}</small></div>
+        <div className="panel dark plate"><b>{DISCIPLINE_INFO[discipline].name}</b><small>{elements.map((e) => <ElementMark key={e} element={e} label />)}</small></div>
       </section>
       <div className="panel folder">
         <div className="scroll">
@@ -40,7 +40,7 @@ export function Training({ game }: { game: Game }) {
               {ENCOUNTERS.map((e) => (
                 <label key={e.id} className="option card fight">
                   <input type="radio" name="encounter" checked={encounter === e.id} onChange={() => { setEncounter(e.id); sound.press(); }} />
-                  <img src={`/art/scenes/${e.place}.svg`} alt="" /><b>{e.name}</b><span>{e.brief}</span><small>{PLACES[e.place]}</small>
+                  <img loading="lazy" src={`/art/scenes/${e.place}.svg`} alt="" /><b>{e.name}</b><span>{e.brief}</span><small>{PLACES[e.place]}</small>
                 </label>
               ))}
             </div>

@@ -1,11 +1,12 @@
 import { useEffect, useRef } from "react";
-import { CATEGORY_NAMES, MISSIONS, PEOPLE, PLACES, REPLAY_PERCENT, STORY, itemById, lockedBy, missionById, payOf, rewardItem } from "@bell/content";
-import type { Character, MissionDef } from "@bell/content";
+import { CATEGORY_NAMES, MISSIONS, PEOPLE, PLACES, REPLAY_PERCENT, STORY, itemById, lineOf, lockedBy, missionById, payOf, rewardItem } from "@bell/content";
+import type { Category, Character, MissionDef } from "@bell/content";
 import type { Me } from "@bell/contracts";
 import { api } from "../api.ts";
 import { VILLAGERS, foeBody } from "../art/cast.ts";
+import type { SignId } from "../art/icons.ts";
 import { sound } from "../audio/sound.ts";
-import { Face, Failure, Gold, ItemPicture, Scene, Xp, useTask } from "./pieces.tsx";
+import { Face, Failure, Foe, Gold, ItemPicture, PayPicture, Person, Scene, Xp, rarityOf, useTask } from "./pieces.tsx";
 import type { Game } from "./pieces.tsx";
 import { Sign } from "./Sign.tsx";
 
@@ -23,6 +24,7 @@ export function statusOf(me: Me, hero: Character, m: MissionDef): MissionStatus 
   return { state: progress && m.repeat === "story" ? "done" : "open" };
 }
 
+export const CATEGORY_SIGN: Record<Category, SignId> = { story: "bell", boss: "boss", daily: "daily", hunting: "hunting", escort: "escort", training: "training" };
 const SIDE = MISSIONS.filter((m) => !STORY.includes(m));
 const WORD: Record<MissionStatus["state"], string> = { active: "Accepted", locked: "Locked", rested: "Done today", done: "Done", open: "Open" };
 
@@ -37,7 +39,8 @@ export function Missions({ game, chosen }: { game: Game; chosen: string | undefi
       <li key={m.id}>
         <a className={`mission-row ${state}`} href={`#/missions/${m.id}`} aria-current={m === mission ? "true" : undefined} onClick={() => sound.press()}>
           <span className={`rank ${m.rank}`}><span className="sr-only">Rank </span>{m.rank}</span>
-          <span className="title"><b>{m.name}</b><small>{CATEGORY_NAMES[m.category]}, level {m.level}</small></span>
+          <img className="glimpse" loading="lazy" src={`/art/scenes/${m.stages[0]!.place}.svg`} alt="" />
+          <span className="title"><b>{m.name}</b><small><Sign id={CATEGORY_SIGN[m.category]} />{CATEGORY_NAMES[m.category]}, level {m.level}</small></span>
           {state === "open" ? null : <span className="state">{state === "active" ? "Accepted" : <Sign id={state === "locked" ? "lock" : "done"} />}{state !== "active" && <span className="sr-only">{WORD[state]}</span>}</span>}
         </a>
       </li>
@@ -45,7 +48,11 @@ export function Missions({ game, chosen }: { game: Game; chosen: string | undefi
   };
   return (
     <div className="missions-room">
-      <div className="panel board" ref={board}>
+      <aside className="clerk" aria-label={PEOPLE.sae.name}>
+        <Person look={VILLAGERS.sae} />
+        <p className="panel"><b>{PEOPLE.sae.name}</b> {lineOf("sae", (id) => (me.missions[id]?.times ?? 0) > 0)}</p>
+      </aside>
+      <div className="panel dark board" ref={board}>
         <div className="scroll">
           <h2>The Bell That Rang Backwards</h2>
           <ul>{STORY.map(Row)}</ul>
@@ -58,6 +65,15 @@ export function Missions({ game, chosen }: { game: Game; chosen: string | undefi
   );
 }
 
+/** What a mission pays, laid out on the table. */
+export const Rewards = ({ xp, gold, item }: { xp: number; gold: number; item: string | null }) => (
+  <ul className="rewards">
+    <li><PayPicture kind="xp" /><Xp>{xp}</Xp></li>
+    <li><PayPicture kind="gold" /><Gold>{gold}</Gold></li>
+    {item && <li><ItemPicture id={item} /><span><b>{itemById(item)!.name}</b><small className={`rarity ${itemById(item)!.rarity}`}>{rarityOf(item)}</small></span></li>}
+  </ul>
+);
+
 function Briefing({ game, mission: m }: { game: Game; mission: MissionDef }) {
   const { me, hero } = game, { busy, error, run } = useTask(), leaving = useRef<HTMLDialogElement>(null);
   const { state, why } = statusOf(me, hero, m), done = (me.missions[m.id]?.times ?? 0) > 0, repeated = done && m.repeat === "story";
@@ -66,9 +82,11 @@ function Briefing({ game, mission: m }: { game: Game; mission: MissionDef }) {
   return (
     <article className="panel briefing" aria-labelledby="mission">
       <div className="scroll">
-        <header><Scene name={m.stages[0]!.place} />
+        <header className={`poster ${m.category}`}><Scene name={m.stages[at]!.place} />
+          <div className="lineup" aria-hidden="true">{m.stages[at]!.foes().map((f) => <Foe key={f.id} of={foeBody(f.id)} />)}</div>
+          <p className="ribbon"><Sign id={CATEGORY_SIGN[m.category]} />{CATEGORY_NAMES[m.category]}</p>
           <h2 id="mission">{m.name}</h2>
-          <p><span className={`rank ${m.rank}`}>{m.rank}</span> {CATEGORY_NAMES[m.category]} <span className={hero.level < m.level ? "warn" : ""}>Level {m.level} recommended</span>
+          <p><span className={`rank ${m.rank}`}><span className="sr-only">Rank </span>{m.rank}</span> <span className={hero.level < m.level ? "warn" : ""}>Level {m.level} recommended</span>
             <span className="difficulty" role="img" aria-label={`Difficulty ${m.difficulty} of 5`}>{Array.from({ length: 5 }, (_, i) => <i key={i} className={i < m.difficulty ? "on" : ""} />)}</span></p>
         </header>
         <blockquote><Face of={{ person: VILLAGERS[m.from] }} /><p>{m.brief}<cite>{PEOPLE[m.from].name}</cite></p></blockquote>
@@ -77,14 +95,14 @@ function Briefing({ game, mission: m }: { game: Game; mission: MissionDef }) {
         <ol className="stages">
           {m.stages.map((s, i) => (
             <li key={s.name} className={state === "active" ? (i < at ? "past" : i === at ? "now" : "") : ""}>
-              <span className="foes">{s.foes().map((f) => <Face key={f.id} of={foeBody(f.id)} />)}</span>
+                <span className="foes">{s.foes().map((f) => <Face key={f.id} of={foeBody(f.id)} />)}</span>
               <span><b>{s.name}</b><small>{PLACES[s.place]}: {s.foes().map((f) => f.name).join(", ")}</small></span>
               {state === "active" && i < at && <Sign id="done" />}
             </li>
           ))}
         </ol>
         <h3>Reward</h3>
-        <p className="rewards"><Xp>{pay.xp}</Xp><Gold>{pay.gold}</Gold>{prize && <span className="prize"><ItemPicture id={prize} />{itemById(prize)!.name}</span>}</p>
+        <Rewards xp={pay.xp} gold={pay.gold} item={prize} />
         {(repeated || pay.rested) && <p className="hint">{repeated && `A mission you have done before pays ${REPLAY_PERCENT}%. `}{pay.rested && "Double pay is included."}</p>}
       </div>
       <footer>

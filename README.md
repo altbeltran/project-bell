@@ -4,9 +4,11 @@
 
 *Forge Your Legacy. Master Your Destiny.*
 
+![The village of Kagaribi, before and after the visual overhaul](docs/images/village.webp)
+
 An original online ninja RPG for the browser, on a phone held sideways or on a computer. Create a ninja, take missions from the village of Kagaribi, win short turn-based fights, and grow stronger for the next one. The server decides every result.
 
-**Playable today:** character creation, the village, 14 missions with a first story chapter and a boss, levels, attributes, jutsu that unlock, gear that can be strengthened, and a training yard. **Not there yet:** a login (your ninja lives in one browser), shops, a world map, clans and duels. See the [roadmap](docs/01-audit-and-roadmap.md#5-roadmap).
+**Playable today:** character creation, a village to walk into, a world map, 14 missions with a first story chapter and a boss, levels, attributes, a jutsu library, gear that can be strengthened, and a training yard. **Not there yet:** a login (your ninja lives in one browser), shops, clans and duels. See the [roadmap](docs/01-audit-and-roadmap.md#5-roadmap).
 
 ## Run it
 
@@ -44,7 +46,7 @@ Open http://localhost:5173. Your progress is kept in `.data/`; delete that folde
 
 The packages are called `@bell/...` after the project's first code name. Players never see it.
 
-Changing something? Read the [combat rules](docs/combat-rules.md), [how to add a jutsu](docs/adding-a-jutsu.md) and the [decision log](docs/decisions.md). For the bigger picture, see the [audit and roadmap](docs/01-audit-and-roadmap.md), [art direction](docs/02-art-direction.md), [architecture](docs/05-architecture.md) and [database design](docs/06-database-design.md).
+Changing something? Read the [combat rules](docs/combat-rules.md), [how to add a jutsu](docs/adding-a-jutsu.md) and the [decision log](docs/decisions.md). For the bigger picture, see the [audit and roadmap](docs/01-audit-and-roadmap.md), [art direction](docs/02-art-direction.md), [visual audit](docs/visual-audit.md), [architecture](docs/05-architecture.md) and [database design](docs/06-database-design.md).
 
 ## Run it on a server
 

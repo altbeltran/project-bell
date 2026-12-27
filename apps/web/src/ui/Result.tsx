@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { MISSIONS, PEOPLE, PLAYER_ID, POINTS_PER_LEVEL, SECOND_ELEMENT_LEVEL, encounterById, itemById, jutsuPath, lockedBy, missionById, rankOf, xpToNext } from "@bell/content";
+import { MISSIONS, PEOPLE, PLAYER_ID, POINTS_PER_LEVEL, SECOND_ELEMENT_LEVEL, encounterById, jutsuPath, lockedBy, missionById, rankOf, xpToNext } from "@bell/content";
 import type { BattleView, Standing } from "@bell/contracts";
-import { stateOf } from "@bell/engine";
+import { setupOf, stateOf } from "@bell/engine";
 import { api } from "../api.ts";
 import { VILLAGERS } from "../art/cast.ts";
 import { sound } from "../audio/sound.ts";
-import { sameAgain } from "../playback.ts";
+import { disciplineOf, sameAgain } from "../playback.ts";
 import { Bar } from "./bits.tsx";
-import { Face, Failure, Gold, ItemPicture, Xp, pointsLeft, useTask } from "./pieces.tsx";
+import { Rewards } from "./Missions.tsx";
+import { Face, Failure, Leaves, Person, heroLook, pointsLeft, useTask } from "./pieces.tsx";
 import type { Game } from "./pieces.tsx";
 import { JutsuSign, Sign } from "./Sign.tsx";
 
@@ -20,17 +21,19 @@ export function Result({ battle, game, onLeave }: { battle: BattleView; game: Ga
   useEffect(() => { panel.current?.showModal(); panel.current?.querySelector("h2")?.focus(); }, []);
 
   const again = () => run(() => game.fight(mission ? api.setOut : () => api.start(sameAgain(battle.encounter, battle.setup))));
-  const n = stateOf(battle.state, PLAYER_ID).turns, turns = n === 1 ? "1 turn" : `${n} turns`;
+  const you = setupOf(battle.setup, PLAYER_ID), n = stateOf(battle.state, PLAYER_ID).turns, turns = n === 1 ? "1 turn" : `${n} turns`;
   const story = mission && won && part!.done, forward = !!next || !won || !mission;
   return (
     <dialog ref={panel} className={`result ${won ? "won" : "lost"}`} aria-labelledby="outcome" onCancel={(e) => e.preventDefault()}>
+      {won && <Leaves />}
+      <div className="champion"><Person look={{ ...heroLook(game.me, hero, { discipline: disciplineOf(you) ?? hero.discipline, elements: you.elements }), mood: won ? "joy" : "hurt" }} /></div>
       <h2 id="outcome" tabIndex={-1}>{won ? "Victory" : "Defeat"}</h2>
       <p className="eyebrow">{mission ? mission.name + (mission.stages.length > 1 ? `, stage ${part!.stage + 1} of ${mission.stages.length}` : "") : `Practice: ${encounterById(battle.encounter)?.name ?? "sparring"}`}</p>
       <div className="spoils">
         {story ? <>
           <blockquote><Face of={{ person: VILLAGERS[mission.from] }} /><p>{mission.after}<cite>{PEOPLE[mission.from].name}</cite></p></blockquote>
           {reward && <>
-            <p className="rewards"><Xp>{reward.xp}</Xp><Gold>{reward.gold}</Gold>{reward.item && <span className="prize"><ItemPicture id={reward.item} />{itemById(reward.item)?.name}</span>}</p>
+            <Rewards xp={reward.xp} gold={reward.gold} item={reward.item} />
             {reward.rested && <p className="hint">Double pay for this mission.</p>}
             <Growth from={reward.from} to={reward.to} />
             <News game={game} mission={mission.id} from={reward.from.level} to={reward.to.level} />
@@ -77,5 +80,5 @@ function Growth({ from, to }: { from: Standing; to: Standing }) {
     return () => clearTimeout(timer);
   }, [at]);
   const most = xpToNext(now.level);
-  return <div className="growth"><b>Level {now.level}</b><Bar key={now.level} kind="xp" value={most ? now.xp : 1} max={most || 1} label={`Experience, level ${now.level}`} /><small>{most ? `${now.xp} of ${most}` : "Highest level"}</small></div>;
+  return <div className={`growth${now.level > from.level ? " grown" : ""}`}><b key={`level ${now.level}`}>{now.level > from.level ? "Level up! " : ""}Level {now.level}</b><Bar key={now.level} kind="xp" value={most ? now.xp : 1} max={most || 1} label={`Experience, level ${now.level}`} /><small>{most ? `${now.xp} of ${most}` : "Highest level"}</small></div>;
 }

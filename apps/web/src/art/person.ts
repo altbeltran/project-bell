@@ -1,7 +1,7 @@
 import type { Appearance, Discipline } from "@bell/content";
 import type { Element } from "@bell/engine";
 import { CLOTH, ELEMENT_COLOR, EYES, HAIR, SKIN } from "./palette.ts";
-import { GOLD, INK, PAPER, Pen, dark, light, mix, svg, tube } from "./pen.ts";
+import { GOLD, INK, PAPER, Pen, dark, light, limb, mix, svg } from "./pen.ts";
 import type { Point } from "./pen.ts";
 
 // Everyone with two arms and two legs. Drawn on a 480 × 720 grid, feet at y = 700, facing right, in layers
@@ -9,6 +9,8 @@ import type { Point } from "./pen.ts";
 
 export type Trait = "beard" | "white-beard" | "bald" | "scar" | "hood" | "mouthless" | "bandit-mask" | "apron" | "robe" | "patch" | "old" | "captain";
 export type Tool = Discipline | "dagger" | "hammer" | "mute-bell" | "cane" | "none";
+/** Passing expressions in a fight. Without one, the face is the player's own. */
+export type Mood = "hurt" | "shout" | "joy";
 
 export interface PersonLook extends Appearance {
   tool: Tool;
@@ -16,313 +18,405 @@ export interface PersonLook extends Appearance {
   tier: number;
   colors: readonly [string, string];
   traits?: readonly Trait[];
+  mood?: Mood;
 }
 
-export const LAYERS = ["back", "farArm", "legs", "torso", "head", "arm", "float"] as const;
+export const LAYERS = ["back", "farArm", "farLeg", "nearLeg", "torso", "head", "arm", "float"] as const;
 export type Layer = (typeof LAYERS)[number];
 export type Layers = Record<Layer, string>;
 
 /** Where each layer turns. */
-export const PIVOT: Record<Layer, Point> = { back: [240, 236], farArm: [290, 254], legs: [248, 400], torso: [248, 420], head: [248, 222], arm: [206, 256], float: [250, 320] };
+export const PIVOT: Record<Layer, Point> = { back: [240, 236], farArm: [294, 256], farLeg: [274, 408], nearLeg: [222, 410], torso: [246, 420], head: [248, 222], arm: [202, 258], float: [250, 320] };
 
 export const playerLook = (appearance: Appearance, discipline: Discipline, elements: readonly Element[], tier = 1): PersonLook =>
   ({ ...appearance, tool: discipline, tier, colors: [ELEMENT_COLOR[elements[0] ?? "ember"], ELEMENT_COLOR[elements[1] ?? elements[0] ?? "ember"]] });
 
+/** Men and women differ in shoulders, waist and hips. Half widths, measured from the middle of the body. */
+interface Build { shoulder: number; waist: number; hip: number; arm: number; leg: number }
+const BUILD: Record<Appearance["frame"], Build> = { lithe: { shoulder: 53, waist: 31, hip: 45, arm: 0.86, leg: 0.92 }, broad: { shoulder: 70, waist: 44, hip: 48, arm: 1.12, leg: 1.08 } };
+const MID = 247;
+
 // ───────────── Hair: behind the head, and in front of it ─────────────
+// Heads are drawn small and then enlarged around the neck.
+
+const HEAD_SIZE = 1.24;
+const HEAD = `translate(248 214) scale(${HEAD_SIZE}) translate(-248 -214)`;
 
 const HAIR_BACK: Record<Appearance["hair"], string> = {
-  windswept: "M214 200L190 214L194 190L160 196L184 168L148 158L184 144L156 116L196 118L190 82L222 98L236 66L258 92L286 74L286 102L308 108L296 130L292 170L250 206Z",
-  topknot: "M208 176C196 130 214 96 254 94C288 94 300 118 294 152L250 190Z M232 100C210 88 204 62 224 48C246 36 268 50 266 72C264 90 254 100 246 102Z",
-  long: "M206 130C200 96 226 82 254 84C288 86 304 108 300 150C300 200 306 250 298 296L282 268L270 330C250 360 214 372 176 366L192 340L156 344C184 300 196 240 200 190Z",
-  bob: "M200 214C188 180 188 120 214 98C240 78 286 84 300 116C308 146 304 190 296 218L280 204L250 214L220 206Z",
+  windswept: "M214 204L184 220L192 194L150 204L180 172L136 160L182 146L146 112L194 118L182 74L222 94L236 54L258 86L292 64L288 98L316 104L298 130L292 170L250 206Z",
+  topknot: "M208 176C196 130 214 96 254 94C288 94 300 118 294 152L250 190Z M230 100C196 96 182 70 194 44C206 60 214 62 220 60C214 44 224 30 240 28C238 40 244 46 252 46C262 38 276 42 284 54C272 56 270 64 268 74C264 90 254 100 246 102Z",
+  long: "M206 130C200 96 226 80 254 82C290 84 306 108 302 150C302 200 312 252 300 300L284 272L274 336C252 366 214 380 168 372L188 344L146 350C180 304 196 240 200 190Z",
+  bob: "M196 218C182 180 186 118 214 96C240 76 288 84 302 116C312 146 306 194 298 224L282 208L250 218L218 212Z",
   braid: "M208 184C194 140 208 96 252 92C290 92 302 122 296 160L250 200Z",
-  cropped: "M210 168C202 124 220 98 252 96C284 96 298 116 294 146L250 180Z",
+  cropped: "M206 172C194 124 214 96 252 92C288 92 302 116 296 148L250 180Z",
   undercut: "M212 168C206 128 220 100 252 96C284 94 300 116 296 148L250 180Z",
-  "twin-tails": "M206 170C192 128 212 94 252 92C290 92 304 120 298 156L250 190Z M214 128C176 118 146 152 150 204C152 250 132 286 112 310C150 310 190 280 192 232C194 196 208 170 222 156Z M294 124C326 122 340 156 334 200C332 236 346 262 362 278C330 284 302 256 304 214C304 184 296 160 288 148Z",
+  "twin-tails": "M206 170C192 128 212 94 252 92C290 92 304 120 298 156L250 190Z M212 122C168 104 128 142 134 200C138 248 118 284 92 306C138 312 184 284 190 236C194 200 208 172 224 156Z M294 122C334 114 352 152 344 200C340 236 356 264 378 282C340 292 304 260 304 216C304 184 296 160 288 148Z",
 };
 
 const HAIR_FRONT: Record<Appearance["hair"], { shape: string; strands: string }> = {
-  windswept: { shape: "M206 172C196 126 214 92 252 90C290 88 306 116 298 150L290 134L287 154L276 126L268 150L256 122L246 156L236 128L226 158L220 142L214 178Z", strands: "M236 96C224 106 218 118 217 134M256 94C252 104 250 112 251 122M276 98C278 106 280 114 281 124" },
-  topknot: { shape: "M207 170C198 128 218 92 254 91C290 92 302 118 296 148C290 128 278 118 262 116C244 116 226 124 220 144L216 176L211 178Z", strands: "M222 130C228 114 238 104 246 98M242 118C246 108 250 102 252 98M268 116C268 108 264 102 262 98" },
-  long: { shape: "M206 236C196 200 194 128 220 102C244 82 286 86 298 116C302 140 300 170 298 196L290 178C292 160 290 146 284 134C276 128 268 122 264 112C256 132 236 142 226 148C220 168 222 206 214 240Z", strands: "M264 112C258 122 246 130 234 134M214 142C210 164 210 190 212 214M264 112C272 120 282 124 290 130" },
-  bob: { shape: "M200 208C190 168 194 118 218 100C244 80 290 86 300 118C306 140 304 168 300 190L291 184C293 164 291 152 288 146L214 148C216 170 218 192 212 212Z", strands: "M232 104C224 116 222 130 222 146M252 98C248 112 246 130 247 146M274 102C274 116 272 130 272 146" },
-  braid: { shape: "M206 176C196 130 214 92 252 90C292 90 304 120 298 160L290 146C286 132 276 122 260 114C246 130 228 138 222 146L216 184Z", strands: "M260 114C250 124 238 130 228 134M240 98C228 106 220 118 216 130" },
-  cropped: { shape: "M208 164C202 122 220 96 252 94C286 94 300 116 295 144L286 128L276 132L268 122L256 130L246 122L236 132L226 128L220 146L214 166Z", strands: "M232 106L228 116M250 102L249 112M268 104L271 114M220 124L216 134" },
-  undercut: { shape: "M228 130C212 108 228 84 262 84C300 84 314 112 300 152C296 138 288 130 278 126C262 130 244 130 228 130Z", strands: "M240 104C256 96 276 98 290 114M236 118C254 110 274 112 290 128" },
-  "twin-tails": { shape: "M206 178C196 130 212 92 252 90C292 90 306 118 299 156L291 146C288 136 284 130 278 128L272 144L262 122L252 146L242 124L230 148L222 142L216 186Z", strands: "M252 92L252 120M230 100C222 112 218 124 217 138M276 98C284 108 288 118 289 130" },
+  windswept: { shape: "M204 178C190 126 212 88 252 86C294 84 312 116 300 152L291 132L288 158L276 124L267 154L256 120L244 162L235 126L224 164L219 140L213 184Z", strands: "M236 94C224 106 218 118 217 134M256 92C252 104 250 112 251 122M276 96C278 106 280 114 281 124" },
+  topknot: { shape: "M207 172C196 126 216 90 254 89C292 90 304 118 297 150C291 128 278 116 262 114C244 114 226 124 220 146L216 178L210 180Z", strands: "M222 130C228 114 238 104 246 98M242 118C246 108 250 102 252 98M268 116C268 108 264 102 262 98" },
+  long: { shape: "M206 244C194 200 192 126 219 99C244 79 288 83 300 115C304 142 302 176 300 206L291 180C293 160 291 146 285 133C277 126 268 120 264 109C256 132 236 142 225 149C219 170 222 212 214 250Z", strands: "M264 112C258 122 246 130 234 134M214 142C210 164 210 190 212 214M264 112C272 120 282 124 290 130" },
+  bob: { shape: "M198 216C186 168 192 114 218 97C245 77 292 83 302 117C308 142 306 174 302 198L291 188C293 166 291 152 288 146L262 150L250 144L240 152L228 145L214 152C216 172 218 198 212 222Z", strands: "M232 104C224 116 222 130 222 146M252 98C248 112 246 130 247 146M274 102C274 116 272 130 272 146" },
+  braid: { shape: "M205 180C193 128 212 89 252 87C294 87 306 119 299 164L290 146C286 132 276 122 260 112C246 130 228 138 222 148L216 188Z", strands: "M260 114C250 124 238 130 228 134M240 98C228 106 220 118 216 130" },
+  cropped: { shape: "M206 168C198 120 210 104 214 96L222 100L230 82L240 92L252 76L262 90L278 80L282 94L296 98C304 118 302 134 296 148L286 128L276 134L268 122L256 132L246 122L236 134L226 128L220 148L213 170Z", strands: "M232 106L228 116M250 102L249 112M268 104L271 114M220 124L216 134" },
+  undercut: { shape: "M226 134C206 106 224 78 264 78C306 78 322 112 302 158C298 140 288 130 278 126C262 132 244 134 226 134Z", strands: "M240 104C256 96 276 98 290 114M236 118C254 110 274 112 290 128" },
+  "twin-tails": { shape: "M205 182C192 128 210 89 252 87C294 89 308 117 300 160L291 146C288 136 284 130 278 128L272 148L262 122L252 150L242 124L230 152L222 142L215 190Z", strands: "M252 92L252 120M230 100C222 112 218 124 217 138M276 98C284 108 288 118 289 130" },
 };
+/** Where the sun meets the hair: a few strokes that end in a point. Cut to the shape of each hairstyle. */
+const SHINE = "M196 146C200 124 214 110 234 103C222 114 214 128 211 150C206 142 202 142 196 146Z M240 103C250 98 262 98 272 102C262 106 256 114 253 128C249 118 246 110 240 103Z M279 104C292 110 300 120 303 136C296 126 290 122 283 122C284 116 283 110 279 104Z";
 
 function drawHead(p: Pen, look: PersonLook, has: (t: Trait) => boolean) {
-  const skin = SKIN[look.skin], hair = HAIR[look.hairColor], shade = dark(skin, 0.3), covered = has("mouthless") || has("hood"), bald = has("bald");
-  // Ear, then face
-  p.shape("M214 160C202 154 199 170 206 180C210 188 216 188 218 184Z", skin, [["M210 164C206 168 208 178 214 180", shade]], 3);
-  p.shape("M210 136C207 160 211 182 224 196C236 208 250 217 260 217C271 214 283 199 288 181C292 165 292 150 289 134C284 100 214 98 210 136Z", bald ? skin : skin, [
-    ["M206 130L222 130C220 160 224 186 262 220L240 224C216 206 204 180 206 130Z", shade, 0.75],
-    // The shadow the hair casts on the forehead
-    ...(bald ? [] : [["M204 96H296V146C286 136 276 134 268 138C252 132 236 140 222 156L206 164Z", shade, 0.7] as const]),
-  ]);
-  if (bald) p.line("M232 112C240 104 256 102 268 106", 3, light(skin, 0.5), 0.7);
+  const skin = SKIN[look.skin], hair = HAIR[look.hairColor], shade = mix(dark(skin, 0.24), "#c0503c", 0.16), covered = has("mouthless") || has("hood"), bald = has("bald"), man = look.frame === "broad";
+  p.shape("M214 158C200 150 196 168 204 180C209 190 216 189 218 184Z", skin, [["M210 164C205 168 207 178 214 181", shade]], 2.6);
+  // Women have a finer chin, men a wider jaw
+  p.shape(man ? "M209 136C206 160 209 180 221 194C232 208 248 217 260 217C273 214 285 200 290 182C293 165 293 150 290 134C284 98 213 96 209 136Z" : "M209 136C205 160 210 178 224 194C238 208 252 218 262 218C272 214 283 198 288 180C292 164 293 150 290 134C284 98 213 96 209 136Z", skin, [
+    ["M204 130L220 130C218 160 224 188 264 222L238 226C214 208 202 180 204 130Z", shade, 0.8],
+    ...(bald ? [] : [["M202 96H298V150C288 140 278 137 268 142C252 135 236 144 222 160L204 168Z", shade, 0.75] as const]),
+  ], 3);
+  if (bald) p.shape("M209 142C204 98 232 80 256 82C284 84 296 108 291 140C284 112 262 104 246 106C226 108 214 122 209 142Z", mix(skin, "#fff2dc", 0.12), [], 0).line("M232 104C242 96 258 95 270 100", 5, "#fff3de", 0.75);
 
   if (!has("mouthless")) {
+    p.line("M218 190C224 193 231 193 235 191M279 188L285 186", 7, "#f0604a", look.skin === "ebony" ? 0.14 : 0.26);
     drawEyes(p, look, has);
-    p.line("M271 172C274 178 275 182 270 184", 2, dark(skin, 0.55));
-    const mouth = { calm: "M255 198C260 200 266 199 270 197", fierce: "M253 199C259 195 266 195 271 198", bright: "M252 195C258 204 268 203 272 194Z" }[look.face];
-    if (look.face === "bright") p.shape(mouth, "#8c2f36", [["M250 194H274V197H250Z", "#fff6ea"]], 2.2); else p.line(mouth, 2.6, dark(skin, 0.65));
-    p.line("M222 186C226 188 230 188 232 187M280 186L284 185", 5, "#e8705a", 0.22);
+    p.line("M273 172L277 182L271 184", 2, mix(dark(skin, 0.5), "#7a2a20", 0.3));
+    drawMouth(p, look, skin);
   }
-  if (has("old")) p.line("M228 180C232 186 234 190 233 196M278 178C278 184 277 188 275 190M226 142C232 139 240 139 246 141M228 176L222 180", 1.8, dark(skin, 0.45));
-  if (has("scar")) p.line("M238 140L250 184", 3, "#b4584c").line("M240 152L247 150M243 166L251 163", 2, "#b4584c");
-
-  if (look.accessory === "face-paint") p.shape("M224 178L238 176L226 188Z M282 176L289 174L284 186Z", look.colors[0], [], 0).line("M254 122L254 134M260 121L261 135", 3, look.colors[0]);
+  if (has("old")) p.line("M226 184C230 190 232 194 231 200M281 181C281 188 280 192 278 194M224 136C232 132 242 132 248 135M226 142C234 139 241 139 247 141M224 180L217 184", 1.8, dark(skin, 0.45));
+  if (has("scar")) p.line("M236 134L250 192", 3.4, "#b4584c").line("M239 148L247 146M243 176L251 173", 2, "#b4584c");
+  if (look.accessory === "face-paint") p.shape("M222 186L238 183L225 199Z M281 183L290 180L284 195Z", look.colors[0], [], 0).line("M253 118L253 133M260 117L261 134", 3.4, look.colors[0]);
   if (has("beard") || has("white-beard")) {
-    const b = has("white-beard") ? "#e4e1ea" : hair, long = has("white-beard") ? "M212 176C214 216 226 250 254 268C276 246 288 214 288 178C280 188 272 192 262 190C246 194 226 190 212 176Z" : "M212 174C214 206 232 230 258 234C278 226 287 202 288 178C282 190 272 192 262 190C246 194 226 190 212 174Z";
-    p.shape(long, b, [["M210 170L232 196C240 220 250 240 254 270L226 250Z", dark(b, 0.3)]]).line("M252 199C258 201 266 200 270 198", 2.6, INK).line("M244 206C248 220 252 230 256 238M264 204C266 214 266 224 264 232", 1.8, dark(b, 0.4));
+    const b = has("white-beard") ? "#eceaf0" : hair, long = has("white-beard") ? "M209 176C210 222 222 272 256 300C286 266 296 220 291 178C282 192 272 195 262 193C246 197 224 192 209 176Z" : "M210 176C211 212 230 238 260 242C282 230 292 204 291 178C284 194 272 195 262 193C246 197 224 192 210 176Z";
+    p.shape(long, b, [["M206 172L230 200C238 226 248 256 256 304L218 262Z", dark(b, 0.26)]]).line("M252 202C258 205 266 204 271 201", 2.8, INK).line("M240 212C244 232 250 250 256 264M268 208C271 224 270 240 266 254M228 206C230 222 236 238 242 250", 1.8, dark(b, 0.4));
+    if (has("white-beard")) p.shape("M236 196C246 188 258 190 263 196C268 190 278 189 285 194C278 203 268 203 263 199C256 205 244 204 236 196Z", b, [], 2.2);
   }
   if (look.accessory === "half-mask" || has("bandit-mask")) {
-    const c = has("bandit-mask") ? "#4a3b44" : dark(CLOTH[look.cloth], 0.25);
-    p.shape("M211 172C228 184 258 184 290 170C290 190 276 214 260 220C240 220 214 206 211 172Z", c, [["M206 170L232 184C236 202 246 214 258 222H220Z", dark(c, 0.35)]]).line("M270 178L275 190M240 184C244 194 250 200 256 204", 1.8, dark(c, 0.5));
+    const c = has("bandit-mask") ? "#5a4038" : dark(CLOTH[look.cloth], 0.2);
+    p.shape("M208 178C226 190 258 190 292 176C292 196 280 218 262 226C238 224 212 210 208 178Z", c, [["M204 174L230 190C234 208 246 220 262 228H214Z", dark(c, 0.35)]], 3).line("M271 184L277 198M238 190C242 202 250 210 256 214M226 200C230 208 236 214 242 218", 1.8, dark(c, 0.5));
   }
   if (has("mouthless")) {
-    p.shape("M208 134C204 176 222 214 258 222C284 210 296 172 291 132C280 98 216 98 208 134Z", "#ece7e6", [["M202 120L228 128C222 170 234 204 262 226H214Z", "#b5a9c4"]], 3.6);
-    p.shape("M228 160C236 152 248 154 252 162C244 168 234 168 228 160Z M270 160C275 154 284 155 287 161C282 167 274 167 270 160Z", INK, [], 0);
-    p.line("M262 112L258 132L264 146L259 160", 2.4, "#6a5a7a").line("M240 172L238 196M281 172L280 190", 3, "#b9a0ff", 0.9);
+    p.shape("M205 134C200 180 220 218 260 226C288 214 300 174 294 132C282 94 214 94 205 134Z", "#f1ebe6", [["M198 118L226 126C220 172 234 208 264 230H208Z", "#bcadc6"]], 3.8);
+    p.shape("M224 160C234 148 250 152 256 164C246 173 232 172 224 160Z M271 163C276 152 287 152 291 161C286 172 276 172 271 163Z", INK, [], 0).dot(243, 163, 4, "#c69cff").dot(282, 163, 3.4, "#c69cff").dot(244, 162, 1.6, "#fff").dot(283, 162, 1.4, "#fff");
+    p.line("M262 108L257 132L265 148L258 164", 2.6, "#6a5a7a").line("M240 176L237 206M282 176L281 198", 3.6, "#a98be8", 0.95).line("M248 206C256 209 268 209 275 205", 2.2, "#8f7f9c", 0.7);
   }
   if (!bald && !has("hood")) {
-    const h = HAIR_FRONT[look.hair], deep = dark(hair, 0.4);
-    if (look.hair === "undercut") p.shape("M210 160C206 126 216 108 232 104L236 128C224 134 220 144 217 164Z", mix(skin, hair, 0.55), [], 2.6);
-    p.shape(h.shape, hair, [["M196 90H222C212 120 210 150 214 190H196Z", deep, 0.8]]);
-    p.line(h.strands, 2, deep).line("M226 112C240 101 264 99 282 108", 5, light(hair, 0.45), 0.55);
+    const h = HAIR_FRONT[look.hair], deep = mix(dark(hair, 0.42), "#2a1a5a", 0.12), glint = light(hair, look.hairColor === "ink" ? 0.42 : 0.55);
+    if (look.hair === "undercut") p.shape("M208 162C202 124 212 104 230 98L236 130C224 134 220 146 217 168Z", mix(skin, hair, 0.55), [], 2.6);
+    p.shape(h.shape, hair, [["M180 80H222C210 116 208 150 214 252H180Z", deep, 0.85], ["M200 140L236 122L250 128L262 120L300 134V260H200Z", deep, 0.42], [SHINE, glint, 0.62]], 3.4);
+    p.line(h.strands, 2.2, deep);
   }
-  if (look.accessory === "earrings" && !covered) p.line("M210 186L209 194", 2, GOLD).shape("M203 194H215L213 206H205Z", GOLD, [], 2);
+  if (look.accessory === "earrings" && !covered) p.line("M208 188L207 196", 2, GOLD).shape("M200 196H214L212 211H202Z", GOLD, [], 2);
   drawHeadband(p, look, covered || bald);
   if (has("hood")) {
-    const c = dark(CLOTH[look.cloth], 0.15);
-    p.shape("M196 236C176 180 184 96 246 76C300 74 316 122 306 176C304 200 300 214 292 226C298 190 298 154 286 134C262 116 226 120 216 142C208 172 214 206 226 236Z", c, [["M190 240C172 170 186 100 246 76L236 96C204 120 202 180 214 240Z", dark(c, 0.35)]], 3.6).line("M216 142C226 120 262 116 286 134", 3, light(c, 0.3), 0.6);
+    const c = dark(CLOTH[look.cloth], 0.1);
+    p.shape("M190 244C164 180 176 90 246 66C308 66 326 122 312 180C308 206 302 222 292 236C300 194 300 156 287 132C262 112 224 118 213 142C205 172 212 212 226 244Z", c, [["M180 250C160 170 176 94 246 66L236 92C200 118 198 184 214 250Z", dark(c, 0.38)], ["M246 66C308 66 326 122 312 180L306 176C312 128 296 88 246 80Z", light(c, 0.25), 0.8]], 3.8).line("M213 142C224 118 262 112 287 132", 3.4, light(c, 0.35), 0.7).line("M216 92C204 110 198 140 200 176", 2, dark(c, 0.5));
   }
-  if (has("patch")) p.shape("M224 156L254 154L250 178L232 180Z", INK).line("M210 144L226 158M253 156L292 146", 3);
+  if (has("patch")) p.shape("M220 152L256 150L252 180L230 183Z", INK).line("M207 140L224 156M255 152L294 142", 3);
 }
 
+function drawMouth(p: Pen, look: PersonLook, skin: string) {
+  const red = "#8c2730", lip = mix(dark(skin, 0.6), "#7a1f24", 0.35);
+  const teeth = ["M238 190H282V199H238Z", "#fff8ee"] as const;
+  if (look.mood === "shout") p.shape("M250 194C258 190 272 190 277 193C278 206 270 214 262 213C254 212 249 204 250 194Z", red, [teeth, ["M252 208C260 202 270 203 274 208L268 216H254Z", "#e8706a"]], 2.4);
+  else if (look.mood === "hurt") p.shape("M252 197L276 195L274 205L255 206Z", "#fff8ee", [["M250 200.500H280V201.800H250Z", INK], ["M259 194H260.500V208H259ZM266 194H267.500V208H266Z", INK]], 2.4);
+  else if (look.mood === "joy" || look.face === "bright") p.shape("M249 194C257 198 270 197 276 192C276 204 269 211 262 211C254 210 250 203 249 194Z", red, [teeth, ["M254 207C260 203 268 203 272 206L266 214H256Z", "#e8706a"]], 2.3);
+  else p.line(look.face === "fierce" ? "M252 200C258 195 268 195 275 200" : "M254 199C260 202 268 201 273 198", 2.8, lip).line("M259 206H267", 1.8, lip, 0.45);
+}
+
+/** Large eyes that carry the expression. The nearer one is wider. */
 function drawEyes(p: Pen, look: PersonLook, has: (t: Trait) => boolean) {
-  const iris = EYES[look.eyes], fierce = look.face === "fierce", bright = look.face === "bright", hair = HAIR[look.hairColor];
-  const brow = has("white-beard") ? "#dcd8e4" : has("bald") ? "#3a2c30" : dark(hair, 0.35);
-  // Narrower when fierce, taller when bright
-  const lid = fierce ? 5 : bright ? -1.5 : 1.5, y = 166;
-  const eye = (l: number, r: number, inner: 1 | -1) => {
-    const w = r - l, c = (l + r) / 2, top = y - 12 + lid, slant = fierce ? 3.5 * inner : 0;
-    const white = `M${l} ${y + 1 - slant * 0.6}Q${l + w * 0.18} ${top - slant} ${c + 1} ${top}Q${r - w * 0.1} ${top + slant} ${r} ${y - 1 + slant * 0.6}Q${r - w * 0.16} ${y + 10} ${c} ${y + 10.5}Q${l + w * 0.14} ${y + 9} ${l} ${y + 1 - slant * 0.6}Z`;
-    const rx = w * 0.31, x = c + 1.5, e = (cx: number, cy: number, a: number, b: number) => `M${cx - a} ${cy}a${a} ${b} 0 1 0 ${a * 2} 0a${a} ${b} 0 1 0 ${-a * 2} 0Z`;
-    p.shape(white, "#fffaf2", [
-      [e(x, y, rx, 11), iris], [`M${x - 14} ${y - 14}H${x + 14}V${y - 2}Q${x} ${y + 2} ${x - 14} ${y - 2}Z`, dark(iris, 0.6), 0.85],
-      [e(x, y + 0.5, rx * 0.42, 5), INK], [e(x, y + 6.5, rx * 0.6, 2.6), light(iris, 0.6), 0.9], [e(x - rx * 0.4, y - 4.5, rx * 0.36, 2.9), "#ffffff"],
+  const iris = EYES[look.eyes], hair = HAIR[look.hairColor], man = look.frame === "broad", mood = look.mood;
+  const fierce = mood ? mood === "shout" : look.face === "fierce", wide = mood === "shout" || (!mood && look.face === "bright");
+  const brow = has("white-beard") ? "#e2dee8" : has("bald") ? "#33262c" : dark(hair, 0.3), y = 168;
+  const eye = (l: number, w: number, near: boolean) => {
+    const X = (t: number) => (l + w * t).toFixed(1), Y = (d: number) => (y + d).toFixed(1);
+    if (mood === "hurt") { p.line(near ? `M${X(0.04)} ${Y(-8)}L${X(0.96)} ${Y(2)}L${X(0.1)} ${Y(9)}` : `M${X(0.96)} ${Y(-8)}L${X(0.06)} ${Y(2)}L${X(0.9)} ${Y(9)}`, 4.4, INK); return; }
+    if (mood === "joy") { p.line(`M${X(0)} ${Y(5)}Q${X(0.5)} ${Y(-13)} ${X(1)} ${Y(4)}`, 4.8, INK); return; }
+    // The lid falls towards the nose when fierce
+    const top = fierce ? -9 : wide ? -17 : -13, outer = near ? (fierce ? -5 : 0) : fierce ? 5 : 0, inner = near ? (fierce ? 5 : 0) : fierce ? -5 : 0;
+    const white = `M${X(0)} ${Y(4 + outer * 0.5)}C${X(0.04)} ${Y(top * 0.72 + outer)} ${X(0.26)} ${Y(top + outer * 0.6)} ${X(0.54)} ${Y(top)}C${X(0.82)} ${Y(top + inner * 0.7)} ${X(0.97)} ${Y(-5 + inner)} ${X(1)} ${Y(3 + inner * 0.4)}C${X(0.95)} ${Y(13)} ${X(0.72)} ${Y(16)} ${X(0.48)} ${Y(16)}C${X(0.24)} ${Y(16)} ${X(0.07)} ${Y(13)} ${X(0)} ${Y(4 + outer * 0.5)}Z`;
+    const cx = l + w * 0.54, cy = y + 1.5, rx = w * 0.34, ry = 13.5, e = (x: number, yy: number, a: number, b: number) => `M${(x - a).toFixed(1)} ${yy.toFixed(1)}a${a.toFixed(1)} ${b.toFixed(1)} 0 1 0 ${(a * 2).toFixed(1)} 0a${a.toFixed(1)} ${b.toFixed(1)} 0 1 0 ${(-a * 2).toFixed(1)} 0Z`;
+    p.shape(white, "#fffdf8", [
+      [`M${l - 2} ${y - 20}H${l + w + 2}V${y - 7}Q${cx} ${y - 3} ${l - 2} ${y - 7}Z`, "#b9a6c4", 0.75],
+      [e(cx, cy, rx + 1.3, ry + 1.3), dark(iris, 0.72)], [e(cx, cy, rx, ry), iris], [`M${cx - rx - 2} ${cy - ry - 2}H${cx + rx + 2}V${cy - 1}Q${cx} ${cy + 3} ${cx - rx - 2} ${cy - 1}Z`, dark(iris, 0.55), 0.9],
+      [e(cx, cy + 0.5, rx * 0.44, 5.6), "#1c0f22"], [e(cx + rx * 0.12, cy + 8, rx * 0.6, 3.6), light(iris, 0.72), 0.95],
+      [e(cx - rx * 0.36, cy - 6, rx * 0.42, 4.2), "#ffffff"], [e(cx + rx * 0.42, cy + 4.5, rx * 0.2, 1.9), "#ffffff"],
     ], 0);
-    p.line(`M${l - 1.5} ${y + 2 - slant * 0.6}Q${l + w * 0.18} ${top - 1.5 - slant} ${c + 1} ${top - 1}Q${r - w * 0.1} ${top - 0.5 + slant} ${r + 1} ${y - 1 + slant * 0.6}`, 4, INK);
-    p.line(`M${l + w * 0.3} ${y + 11}Q${c} ${y + 12} ${r - w * 0.24} ${y + 10}`, 1.6, INK, 0.7);
+    // The upper lid is a shape of its own: thin at the nose, heavy at the outer corner
+    const out = near ? -1 : 1, a = near ? 0 : 1, b = 1 - a, oy = 4 + (near ? outer : outer) * 0.5;
+    p.add(`<path d="M${X(b)} ${Y(1 + inner * 0.5)}C${X(near ? 0.9 : 0.1)} ${Y(top * 0.62 + inner * 0.7)} ${X(near ? 0.76 : 0.24)} ${Y(top - 1.5)} ${X(0.52)} ${Y(top - 3)}C${X(near ? 0.24 : 0.76)} ${Y(top - 3.5 + outer * 0.4)} ${X(near ? 0.03 : 0.97)} ${Y(top * 0.5 + outer)} ${(l + w * a + out * (near ? 4 : 1.5)).toFixed(1)} ${Y(oy - 2)}L${(l + w * a + out * (man || !near ? 1 : 3)).toFixed(1)} ${Y(oy + 3)}C${X(near ? 0.1 : 0.9)} ${Y(top * 0.5 + outer)} ${X(near ? 0.3 : 0.7)} ${Y(top + 2 + outer * 0.3)} ${X(0.52)} ${Y(top + 1.6)}C${X(near ? 0.76 : 0.24)} ${Y(top + 2.4)} ${X(near ? 0.9 : 0.1)} ${Y(top * 0.55 + inner * 0.7 + 1.5)} ${X(b)} ${Y(1 + inner * 0.5)}Z" fill="${INK}"/>`);
+    if (!man) p.line(`M${(l + w * a).toFixed(1)} ${Y(oy - 5)}l${out * (near ? 8 : 3)} ${near ? -5 : -3.5}M${(l + w * a + out * 0.5).toFixed(1)} ${Y(oy - 1)}l${out * (near ? 8.5 : 2.5)} -1.5`, 2.6, INK);
+    p.line(`M${X(0.26)} ${Y(17)}Q${X(0.5)} ${Y(18.5)} ${X(0.76)} ${Y(16.5)}`, 1.7, INK, 0.65);
   };
-  eye(228, 254, -1);
-  eye(271, 289, 1);
-  const lift = bright ? -4 : 0;
-  p.line(fierce ? "M224 142Q238 144 254 153" : `M224 ${147 + lift}Q236 ${139 + lift} 253 ${144 + lift}`, 4.6, brow);
-  p.line(fierce ? "M271 153Q280 146 289 143" : `M271 ${144 + lift}Q280 ${139 + lift} 289 ${144 + lift}`, 4.2, brow);
+  eye(221, 34, true);
+  eye(268, 23, false);
+  const lift = mood === "joy" || wide ? -5 : 0, thick = man ? 6 : 3.8;
+  if (mood === "hurt") p.line("M221 150Q236 140 252 143M270 144Q281 143 291 151", thick, brow);
+  else if (fierce) p.line("M218 141Q236 142 256 155M268 155Q280 145 293 142", thick, brow);
+  else p.line(`M218 ${146 + lift}Q234 ${136 + lift} 254 ${143 + lift}M268 ${143 + lift}Q280 ${136 + lift} 292 ${144 + lift}`, thick, brow);
 }
 
 function drawHeadband(p: Pen, look: PersonLook, hidden: boolean) {
   if (hidden || look.headband === "none") return;
-  const [main] = look.colors, band = "M207 140C230 128 272 124 296 132L297 146C272 138 232 142 208 154Z";
-  if (look.headband === "cloth") p.shape(band, main, [["M200 146C230 134 272 132 300 140V150H200Z", dark(main, 0.35)]], 2.8);
+  const [main] = look.colors, band = "M202 140C228 126 274 121 300 131L301 149C274 138 230 143 203 158Z";
+  if (look.headband === "cloth") p.shape(band, main, [["M196 150C230 136 274 132 304 142V156H196Z", dark(main, 0.35)]], 3).line("M214 142L222 150M236 135L244 143M260 131L268 140M282 131L289 140", 2, dark(main, 0.45));
   if (look.headband === "cord") {
-    p.line("M207 146C232 134 272 130 296 137", 8, INK).line("M207 146C232 134 272 130 296 137", 4.4, PAPER).line("M216 141L220 145M230 137L234 141M246 134L250 138M280 132L283 136", 2, "#b13a33");
-    p.line("M266 136L266 142", 2, GOLD).shape("M260 142C260 136 272 136 272 142L274 152H258Z", GOLD, [], 2.2).dot(266, 153, 2, INK);
+    p.line("M204 148C230 134 274 129 300 138", 10, INK).line("M204 148C230 134 274 129 300 138", 6, PAPER).line("M213 142L218 148M228 137L233 143M245 134L250 140M282 132L286 138", 2.4, "#c2402f");
+    p.line("M267 138L267 146", 2, GOLD).shape("M260 146C260 139 274 139 274 146L277 158H257Z", GOLD, [], 2.4).dot(267, 159, 2.4, INK);
   }
   if (look.headband === "crest") {
-    p.line("M207 147C232 135 272 131 296 138", 9, INK).line("M207 147C232 135 272 131 296 138", 5, dark(main, 0.15));
+    p.shape(band, dark(main, 0.1), [["M196 150C230 136 274 132 304 142V156H196Z", dark(main, 0.42)]], 3);
     // A crescent of forged brass, open at the top like the ring between the realms
-    p.shape("M250 138C238 124 238 106 248 92C247 112 256 122 267 123C279 121 287 111 286 93C295 105 295 122 284 137L267 147Z", GOLD, [["M236 90H256C250 112 256 126 267 132V148H240Z", dark(GOLD, 0.4)], ["M267 123C279 121 287 111 286 93L290 100C292 116 284 128 268 130Z", light(GOLD, 0.6)]], 2.6).dot(267, 135, 4, main, 4, 2);
+    p.shape("M248 142C232 124 232 104 245 88C244 110 254 122 267 123C281 121 290 110 289 89C300 104 300 124 286 141L267 153Z", GOLD, [["M230 84H254C248 110 256 126 267 133V156H234Z", dark(GOLD, 0.36)], ["M267 123C281 121 290 110 289 89L295 98C297 117 286 131 268 133Z", light(GOLD, 0.75)]], 3).dot(267, 138, 5, main, 5, 2.4).dot(268.500, 136.500, 1.6, "#fff");
   }
+}
+
+// ───────────── Legs ─────────────
+
+/** How somebody stands says how they fight: low and wide, light on their feet, or simply upright. Knee and ankle. */
+const WIDE = { far: [[330, 506], [322, 640]], near: [[182, 522], [140, 648]] } as const, UPRIGHT = { far: [[300, 510], [292, 642]], near: [[208, 526], [182, 650]] } as const;
+const STANCES: Record<Tool, { far: readonly [Point, Point]; near: readonly [Point, Point] }> = {
+  edge: WIDE, dagger: { far: [[326, 500], [338, 640]], near: [[190, 516], [158, 648]] }, hammer: { far: [[326, 512], [330, 642]], near: [[178, 526], [146, 648]] },
+  weaver: { far: [[304, 508], [300, 642]], near: [[202, 526], [170, 650]] }, veil: { far: [[318, 500], [330, 640]], near: [[212, 526], [196, 650]] },
+  warden: { far: [[340, 502], [338, 640]], near: [[170, 516], [128, 648]] }, "mute-bell": UPRIGHT, cane: UPRIGHT, none: UPRIGHT,
+};
+
+function drawLeg(p: Pen, look: PersonLook, far: boolean, has: (t: Trait) => boolean) {
+  const cloth = CLOTH[look.cloth], b = BUILD[look.frame], k = b.leg, base = look.outfit === "mystic" ? mix(cloth, "#2a1a3c", 0.5) : look.outfit === "sentinel" ? mix(cloth, "#33263a", 0.74) : mix(cloth, "#2c2038", 0.6);
+  const t = far ? dark(base, 0.28) : base, w0 = has("captain") ? "#5a4a5e" : "#e4d3b2", w = far ? dark(w0, 0.34) : w0, boot = far ? "#2c1c26" : "#43303a", sole = "#a98a5e";
+  const [hip, knee, ankle]: [Point, Point, Point] = far ? [[272, 404], ...STANCES[look.tool].far] : [[222, 406], ...STANCES[look.tool].near];
+  const [ax, ay] = ankle, tilt = far ? 0 : 9, between = (q: Point, r: Point, s: number): Point => [q[0] + (r[0] - q[0]) * s, q[1] + (r[1] - q[1]) * s];
+  p.group(`rotate(${tilt} ${ax} ${ay})`, () => {
+    p.shape(`M${ax - 20} ${ay - 18}L${ax + 20} ${ay - 18}C${ax + 21} ${ay + 6} ${ax + 34} ${ay + 16} ${ax + 58} ${ay + 26}Q${ax + 74} ${ay + 34} ${ax + 70} ${ay + 50}L${ax - 24} ${ay + 50}Q${ax - 30} ${ay + 14} ${ax - 20} ${ay - 18}Z`, boot, [[`M${ax - 32} ${ay + 40}H${ax + 78}V${ay + 52}H${ax - 32}Z`, sole], [`M${ax + 6} ${ay - 18}L${ax + 20} ${ay - 18}C${ax + 21} ${ay + 6} ${ax + 34} ${ay + 16} ${ax + 58} ${ay + 26}L${ax + 40} ${ay + 26}C${ax + 18} ${ay + 16} ${ax + 8} ${ay + 6} ${ax + 6} ${ay - 18}Z`, light(boot, 0.3), 0.7]], 3.4);
+    // The split toe of a tabi, and its strap
+    p.line(`M${ax + 48} ${ay + 24}Q${ax + 50} ${ay + 34} ${ax + 44} ${ay + 41}`, 2.4).line(`M${ax - 22} ${ay + 6}Q${ax} ${ay + 16} ${ax + 27} ${ay + 8}`, 6, INK).line(`M${ax - 22} ${ay + 6}Q${ax} ${ay + 16} ${ax + 27} ${ay + 8}`, 3, look.colors[0]);
+  });
+  const calf = between(knee, ankle, 0.42);
+  p.shape(limb([between(knee, ankle, 0.08), [calf[0] - 5, calf[1]], [ax, ay - 2]], [46 * k, 52 * k, 33 * k]), w, [[limb([between(knee, ankle, 0.08), [calf[0] - 5, calf[1]], [ax, ay - 2]].map(([x, y]) => [x! - 18 * k, y!] as Point), [34 * k, 34 * k, 22 * k]), dark(w, 0.32), 0.85]], 3.2);
+  for (let i = 0; i < 5; i++) { const [x, y] = between(knee, ankle, 0.3 + i * 0.155), h = (27 - i * 2) * k; p.line(`M${x - h} ${y - 5}Q${x - 2} ${y + 9} ${x + h - 3} ${y - 9}`, 2, dark(w, 0.55)); }
+  if (look.outfit === "sentinel") { const s = between(knee, ankle, 0.5), c = far ? "#6d6680" : "#938ba6"; p.shape(limb([between(knee, ankle, 0.06).map((v, i) => (i ? v : v + 9)) as unknown as Point, [s[0] + 9, s[1]], between(knee, ankle, 0.9)], [34 * k, 36 * k, 22 * k]), c, [[limb([[knee[0] - 6, knee[1]], [s[0] - 8, s[1]], [ax - 9, ay]], [16, 16, 12]), dark(c, 0.4)]], 3); }
+  // Trousers are wide at the knee and gathered below it
+  const seat: Point = [hip[0] + (far ? 6 : -4), hip[1] - 8], mid = between(hip, knee, 0.55), cuff = between(knee, ankle, 0.24);
+  p.shape(limb([seat, [mid[0] + (far ? 8 : -8), mid[1]], [knee[0] + (far ? 6 : -5), knee[1] + 2], cuff], [66 * k, 78 * k, 80 * k, 44 * k]), t, [
+    [limb([[seat[0] - 30, seat[1]], [mid[0] - 34, mid[1]], [knee[0] - 34, knee[1]], [cuff[0] - 18, cuff[1]]], [44, 42, 40, 26]), dark(t, 0.42), 0.8],
+    [limb([[seat[0] + 26, seat[1]], [mid[0] + 40, mid[1]], [knee[0] + 38, knee[1] - 4], [cuff[0] + 24, cuff[1]]], [10, 14, 14, 6]), light(t, 0.3), 0.6],
+  ], 3.4);
+  p.line(`M${cuff[0] - 14} ${cuff[1] - 6}Q${knee[0] - 10} ${knee[1] + 14} ${knee[0] - 20} ${knee[1] - 8}M${cuff[0] + 6} ${cuff[1] - 8}Q${knee[0] + 10} ${knee[1] + 10} ${knee[0] + 14} ${knee[1] - 16}M${hip[0]} ${hip[1] + 40}Q${mid[0] + 4} ${mid[1]} ${mid[0] + 24} ${mid[1] + 16}`, 2.4, dark(t, 0.6));
+  p.line(`M${cuff[0] - 21 * k} ${cuff[1] - 6}Q${cuff[0]} ${cuff[1] + 7} ${cuff[0] + 21 * k} ${cuff[1] - 4}`, 8, INK).line(`M${cuff[0] - 21 * k} ${cuff[1] - 6}Q${cuff[0]} ${cuff[1] + 7} ${cuff[0] + 21 * k} ${cuff[1] - 4}`, 4.4, look.colors[0]);
 }
 
 // ───────────── Body ─────────────
 
-function drawLegs(p: Pen, look: PersonLook, has: (t: Trait) => boolean) {
-  const cloth = CLOTH[look.cloth], trousers = look.outfit === "mystic" ? mix(cloth, "#20183a", 0.55) : mix(cloth, "#2a2440", 0.68), wrap = has("captain") ? "#3a3146" : "#b7a88e";
-  const leg = (hip: Point, knee: Point, ankle: Point, far: boolean) => {
-    const t = far ? dark(trousers, 0.35) : trousers, w = far ? dark(wrap, 0.45) : wrap, [ax, ay] = ankle;
-    p.shape(`M${ax - 17} ${ay - 22}L${ax + 16} ${ay - 22}L${ax + 17} ${ay + 10}Q${ax + 50} ${ay + 18} ${ax + 58} ${ay + 40}L${ax - 24} ${ay + 40}Q${ax - 24} ${ay + 10} ${ax - 17} ${ay - 22}Z`, far ? "#1d1728" : "#2b2238", [[`M${ax - 26} ${ay + 32}H${ax + 60}V${ay + 41}H${ax - 26}Z`, "#6b5a48"], [`M${ax - 24} ${ay - 8}H${ax + 20}V${ay}H${ax - 24}Z`, "#6b5a48", 0.8]]);
-    p.shape(tube([[knee[0] - 3, knee[1] - 24], [(knee[0] + ax) / 2 - 4, (knee[1] + ay) / 2], ankle], [40, 38, 27]), w, [[tube([[knee[0] - 19, knee[1] - 20], [(knee[0] + ax) / 2 - 20, (knee[1] + ay) / 2], [ax - 14, ay]], [20, 20, 14]), dark(w, 0.35), 0.8]]);
-    for (let i = 0; i < 5; i++) { const k = 0.24 + i * 0.17, x = knee[0] + (ax - knee[0]) * k - 3, y = knee[1] + (ay - knee[1]) * k; p.line(`M${x - 18 + i * 1.2} ${y - 5}Q${x} ${y + 7} ${x + 17 - i} ${y - 8}`, 1.8, dark(w, 0.5)); }
-    p.shape(tube([hip, [(hip[0] + knee[0]) / 2 - (far ? -8 : 8), (hip[1] + knee[1]) / 2], [knee[0], knee[1] + 8]], [66, 64, 52]), t, [[tube([[hip[0] - 26, hip[1]], [(hip[0] + knee[0]) / 2 - 32, (hip[1] + knee[1]) / 2], [knee[0] - 20, knee[1] + 8]], [34, 30, 24]), dark(t, 0.4), 0.8]]);
-    p.line(`M${knee[0] - 14} ${knee[1] - 16}Q${knee[0] + 2} ${knee[1] - 8} ${knee[0] + 18} ${knee[1] - 20}M${hip[0] - 4} ${hip[1] + 40}Q${hip[0] + 10} ${hip[1] + 56} ${hip[0] + 20} ${hip[1] + 58}`, 2, dark(t, 0.55));
-  };
-  leg([278, 398], [308, 520], [322, 660], true);
-  leg([226, 398], [200, 526], [178, 660], false);
-}
-
 function drawTorso(p: Pen, look: PersonLook, has: (t: Trait) => boolean) {
-  const cloth = CLOTH[look.cloth], deep = dark(cloth, 0.42), skin = SKIN[look.skin], [main, second] = look.colors, { outfit } = look;
-  // Neck and the skin or undershirt behind the collar
-  p.shape("M226 194L272 196L276 240L250 262L214 240Z", skin, [["M210 190H280V210C262 226 240 226 222 212Z", dark(skin, 0.4)]], 2.8);
-  const body = "M188 252C196 236 214 230 230 228L250 256L270 228C286 230 300 236 308 250C306 290 296 322 288 352L292 408H206L210 352C200 322 190 290 188 252Z";
-  if (outfit === "sentinel") p.shape(body, "#37304a", [["M180 230H222C214 290 222 350 222 410H180Z", "#211a33"]]);
-  else p.shape(body, cloth, [["M180 230H224C212 290 222 352 220 410H180Z", deep], ["M300 240L262 300L284 330L292 300Z", light(cloth, 0.18), 0.6]]);
+  const cloth = CLOTH[look.cloth], deep = mix(dark(cloth, 0.42), "#2a1a5a", 0.1), pale = light(cloth, 0.32), skin = SKIN[look.skin], [main, second] = look.colors, { outfit } = look;
+  const { shoulder: s, waist: w, hip: h } = BUILD[look.frame], c = MID, L = c - s, R = c + s;
+  // Neck, and the mesh that every shinobi wears underneath
+  p.shape("M228 196L272 198L278 244L250 262L214 244Z", skin, [["M210 190H282V214C262 230 240 230 222 216Z", dark(skin, 0.38)]], 3);
+  const body = `M${L} 258Q${L + 6} 236 ${c - 24} 228L${c + 26} 228Q${R - 6} 236 ${R} 258C${R - 2} 296 ${c + w + 8} 328 ${c + w} 366L${c + h} 418H${c - h}L${c - w} 366C${c - w - 8} 328 ${L + 2} 296 ${L} 258Z`;
+  const side = `M${L - 10} 226H${c - 16}C${c - 30} 290 ${c - 14} 350 ${c - 20} 422H${L - 10}Z`, glow = `M${R + 6} 236L${R - 18} 246C${R - 22} 300 ${c + w - 12} 330 ${c + w - 14} 372L${c + h + 6} 418L${R + 10} 300Z`;
+
+  if (outfit === "sentinel") p.shape(body, "#43364e", [[side, "#291d36"]], 3.4);
+  else if (outfit === "duellist") {
+    p.shape(body, "#4b3e58", [[side, "#2c2138"]], 3.4);
+    p.line(`M${c - 2} 262C${c + 12} 300 ${c + 12} 340 ${c + 6} 372M${c - 26} 300C${c} 312 ${c + 24} 310 ${c + 34} 302M${c - 24} 334C${c} 346 ${c + 20} 344 ${c + 32} 336`, 2, "#241930");
+  } else p.shape(body, cloth, [[side, deep], [glow, pale, 0.55]], 3.4);
 
   if (outfit === "pathfinder") {
-    p.shape("M206 398C200 420 196 440 190 462L232 470L250 420L270 466L306 454C302 434 298 414 292 398Z", cloth, [["M190 398H226C220 430 214 450 210 470H186Z", deep], ["M250 420L232 470L240 472L252 440Z", deep]]);
-    p.shape("M224 228L234 226L254 268L286 354L268 360L236 280Z M276 226L268 226L246 270L222 344L238 352L262 290Z", PAPER, [["M262 290L238 352H222L246 270Z", "#c9b9b4"]], 2.8);
-    // Strap across the chest with a pouch
-    p.shape("M294 246L304 254L222 372L210 362Z", "#5a4434", [], 2.6).shape("M214 340L244 350L236 384L206 374Z", "#73573f", [["M206 366L240 376L236 386L204 376Z", "#4a3728"]], 2.6).dot(226, 362, 3, GOLD);
+    p.shape(`M${c - 24} 228L${c + 4} 286L${c + 28} 228Z`, "#3a2c40", [], 2.6).line(`M${c - 14} 234L${c + 14} 262M${c - 2} 230L${c + 20} 250M${c + 18} 232L${c - 8} 262M${c + 6} 230L${c - 16} 252`, 1.4, "#8d7c94");
+    // Jacket fronts cross, left over right
+    p.shape(`M${c + 24} 226L${c + 40} 232L${c + 12} 292L${c - 26} 372L${c - 42} 366L${c - 8} 286Z`, PAPER, [[`M${c - 8} 286L${c - 42} 366L${c - 34} 370L${c + 2} 290Z`, "#c9ab8e"]], 3);
+    p.shape(`M${c - 26} 226L${c - 42} 232L${c - 8} 296L${c + 34} 368L${c + 44} 356L${c + 10} 288Z`, PAPER, [[`M${c - 42} 232L${c - 8} 296L${c + 34} 368L${c + 28} 372L${c - 20} 296Z`, "#c9ab8e"]], 3);
+    p.line(`M${L + 14} 292C${L + 26} 306 ${L + 34} 312 ${L + 46} 314M${R - 12} 290C${R - 20} 304 ${R - 26} 310 ${R - 36} 312`, 2.4, dark(cloth, 0.55));
+    p.shape(`M${R - 26} 238L${R - 8} 246L${c - w + 4} 366L${c - w - 6} 350Z`, "#7a4a2c", [[`M${R - 26} 238L${c - w - 6} 350L${c - w - 2} 358L${R - 18} 242Z`, "#a86d40"]], 3).shape(`M${c - 36} 316L${c - 4} 330L${c - 14} 366L${c - 46} 352Z`, "#8f5a34", [[`M${c - 50} 344L${c - 8} 362L${c - 14} 370H${c - 52}Z`, "#5c351f"], [`M${c - 36} 316L${c - 4} 330L${c - 7} 340L${c - 39} 326Z`, "#b57845"]], 3).dot(c - 24, 336, 4, GOLD, 4, 2);
+    p.shape(`M${c - h - 4} 404C${c - h - 10} 440 ${c - h - 24} 470 ${c - h - 36} 500L${c - 14} 486L${c - 2} 440L${c + 20} 484L${c + h + 22} 470C${c + h + 14} 446 ${c + h + 8} 424 ${c + h + 4} 404Z`, cloth, [[`M${c - h - 40} 400H${c - 20}C${c - 24} 440 ${c - 30} 470 ${c - 34} 504H${c - h - 44}Z`, deep], [`M${c - 2} 440L${c + 20} 484L${c + 30} 482L${c + 6} 436Z`, deep], [`M${c - h - 36} 500L${c - 14} 486L${c - 12} 476L${c - h - 32} 490ZM${c + 20} 484L${c + h + 22} 470L${c + h + 19} 460L${c + 16} 474Z`, main]], 3.4);
   } else if (outfit === "duellist") {
-    p.shape("M204 396C196 450 176 510 150 560L206 572L246 430L262 432L300 540L336 524C320 480 304 440 294 396Z", cloth, [["M190 396H232C224 460 200 520 190 574H140Z", deep], ["M262 432L300 540L312 536L282 440Z", light(cloth, 0.15), 0.6]]);
-    p.shape("M212 232C204 214 208 200 218 194L250 262L276 194C288 202 292 216 288 232L254 306Z", dark(cloth, 0.2), [["M206 190L250 262L250 306L210 240Z", dark(cloth, 0.55)]]);
-    p.line("M254 306L250 396M196 268C204 300 212 330 214 352", 2.4, INK).dot(262, 324, 4, GOLD, 4, 2).dot(262, 346, 4, GOLD, 4, 2).dot(261, 368, 4, GOLD, 4, 2);
-    p.line("M150 560L206 572M300 540L336 524", 5, main, 0.9);
+    // A coat with a high collar, open in front
+    p.shape(`M${c - 22} 222C${c - 34} 230 ${L + 4} 236 ${L - 2} 258C${L} 300 ${c - w - 8} 336 ${c - w - 3} 372L${c - h - 6} 420L${c - 16} 420C${c - 20} 360 ${c - 26} 290 ${c - 8} 256Z`, cloth, [[side, deep], [`M${c - 22} 222L${c - 8} 256C${c - 26} 290 ${c - 20} 360 ${c - 16} 420H${c - 26}C${c - 32} 350 ${c - 36} 290 ${c - 22} 254Z`, pale, 0.8]], 3.4);
+    p.shape(`M${c + 28} 222C${c + 40} 230 ${R - 4} 236 ${R + 2} 258C${R} 300 ${c + w + 8} 336 ${c + w + 3} 372L${c + h + 6} 420L${c + 26} 420C${c + 32} 360 ${c + 36} 296 ${c + 18} 258Z`, cloth, [[glow, pale, 0.6], [`M${c + 28} 222L${c + 18} 258C${c + 36} 296 ${c + 32} 360 ${c + 26} 420H${c + 34}C${c + 40} 356 ${c + 44} 296 ${c + 28} 258Z`, deep]], 3.4);
+    p.shape(`M${c - 34} 246C${c - 42} 222 ${c - 40} 200 ${c - 30} 188L${c - 6} 258Z`, dark(cloth, 0.1), [[`M${c - 44} 250L${c - 38} 196L${c - 20} 250Z`, deep]], 3.2).shape(`M${c + 36} 246C${c + 46} 222 ${c + 46} 204 ${c + 38} 192L${c + 14} 258Z`, light(cloth, 0.14), [], 3.2);
+    p.shape(`M${c - h - 6} 414C${c - h - 14} 480 ${c - h - 40} 548 ${c - h - 74} 604L${c - 40} 612L${c - 8} 430L${c + 22} 430L${c + 54} 560L${c + h + 48} 538C${c + h + 30} 494 ${c + h + 12} 450 ${c + h + 6} 414Z`, cloth, [[`M${c - h - 90} 400H${c - 26}C${c - 34} 480 ${c - 50} 560 ${c - 66} 620H${c - h - 90}Z`, deep], [`M${c + 22} 430L${c + 54} 560L${c + 66} 556L${c + 34} 426Z`, deep], [`M${c - h - 74} 604L${c - 40} 612L${c - 38} 598L${c - h - 66} 590ZM${c + 54} 560L${c + h + 48} 538L${c + h + 43} 526L${c + 51} 546Z`, main]], 3.6);
+    p.line(`M${c - h - 30} 540C${c - h - 10} 500 ${c - h + 2} 470 ${c - h + 4} 440M${c + 60} 500C${c + 50} 470 ${c + 44} 450 ${c + 42} 436`, 2.4, dark(cloth, 0.55));
   } else if (outfit === "mystic") {
-    p.shape("M206 392C200 470 188 560 176 628L236 640L250 500L268 636L318 620C312 550 300 460 292 392Z", cloth, [["M190 392H228C222 480 214 560 206 640H166Z", deep], ["M250 440L236 640H252L256 480Z", dark(cloth, 0.6)]]);
-    p.shape("M222 228L236 226L252 262L272 226L282 230L262 300L258 630L240 632L242 300Z", light(cloth, 0.62), [["M236 226L252 262L250 640H236Z", light(cloth, 0.3)]], 2.8);
-    p.line("M249 330L249 350M244 340H254M249 440L249 470M243 450H255M244 462H254M249 540V566M243 552H255", 3, main);
-    p.line("M176 628L236 640M268 636L318 620", 5, main, 0.9);
+    p.shape(`M${c - h - 4} 396C${c - h - 14} 470 ${c - h - 50} 560 ${c - h - 66} 634L${c - 34} 652L${c} 500L${c + 40} 648L${c + h + 58} 624C${c + h + 44} 550 ${c + h + 16} 470 ${c + h + 4} 396Z`, cloth, [[`M${c - h - 80} 390H${c - 24}C${c - 30} 480 ${c - 60} 570 ${c - 70} 656H${c - h - 80}Z`, deep], [`M${c} 500L${c + 40} 648L${c + 56} 644L${c + 12} 480Z`, deep], [`M${c - h - 66} 634L${c - 34} 652L${c - 31} 636L${c - h - 62} 618ZM${c + 40} 648L${c + h + 58} 624L${c + h + 54} 608L${c + 36} 632Z`, main]], 3.6);
+    p.shape(`M${c - 26} 226L${c - 6} 240L${c + 2} 268L${c + 10} 240L${c + 28} 226L${c + 36} 234L${c + 26} 300L${c + 30} 604L${c + 4} 632L${c - 26} 606L${c - 20} 300L${c - 38} 234Z`, mix(cloth, PAPER, 0.82), [[`M${c - 38} 226L${c - 6} 240L${c + 2} 268V640H${c - 30}Z`, mix(cloth, "#cdb9a4", 0.7)], [`M${c - 30} 590L${c + 4} 616L${c + 34} 588V640H${c - 30}Z`, main]], 3.2);
+    // The bell, stitched in the element's colour
+    p.shape(`M${c - 14} 498C${c - 8} 490 ${c - 9} 480 ${c - 8} 472C${c - 7} 456 ${c + 13} 456 ${c + 14} 472C${c + 15} 480 ${c + 14} 490 ${c + 20} 498Z`, main, [], 0).dot(c + 3, 503, 4, main).line(`M${c + 2} 304V340M${c - 7} 318H${c + 11}M${c + 2} 430V446M${c - 6} 536H${c + 12}M${c + 3} 522V560M${c - 4} 550H${c + 10}`, 4, main);
+    p.shape(`M${L - 6} 262C${L + 2} 232 ${c - 34} 222 ${c - 24} 224L${c - 6} 258C${c - 36} 288 ${L + 26} 296 ${L + 4} 292Z M${R + 6} 262C${R - 2} 232 ${c + 38} 222 ${c + 28} 224L${c + 12} 258C${c + 40} 286 ${R - 22} 294 ${R - 2} 290Z`, dark(cloth, 0.12), [[`M${L - 10} 226H${c - 40}V300H${L - 10}Z`, deep]], 3.4).line(`M${L + 4} 288C${L + 28} 290 ${c - 38} 282 ${c - 12} 256M${R - 2} 286C${R - 24} 288 ${c + 42} 280 ${c + 18} 256`, 3, main);
   } else {
-    p.shape("M206 398L196 452L224 446L228 462L252 450L274 462L280 444L304 448L292 398Z", "#4b4562", [["M190 398H222V470H190Z", "#2d2744"]]);
-    // Layered plates in the player's colour
-    p.shape("M194 256C210 244 226 240 238 238L250 258L264 238C278 240 292 246 302 256L292 316L250 330L206 316Z", cloth, [["M188 250H224L218 322L204 318Z", deep], ["M194 286H304V296H194Z", dark(cloth, 0.3)], ["M250 258L300 256L296 270L252 276Z", light(cloth, 0.25), 0.7]], 3.4);
-    p.shape("M208 324L250 338L290 324L288 350L250 364L210 350Z", dark(cloth, 0.15), [["M200 320H224V366H200Z", dark(cloth, 0.55)]]).line("M216 262L212 306M286 262L282 306", 3, GOLD, 0.9);
-    p.shape("M184 238C176 252 174 272 178 290L218 282C220 264 218 248 212 236Z", dark(cloth, 0.1), [["M172 270L218 262V292H172Z", dark(cloth, 0.5)]], 3.2).line("M180 262L216 256", 2.6, GOLD);
+    // Skirt of plates, breastplate and shoulder guard, laced with cord
+    for (const [x, y, wide, turn, far] of [[c + 34, 402, 46, -12, true], [c - 2, 408, 52, -1, false], [c - 40, 404, 48, 12, false]] as const) p.group(`translate(${x} ${y}) rotate(${turn})`, () => {
+      const plate = far ? dark(cloth, 0.2) : cloth;
+      for (let i = 2; i >= 0; i--) p.shape(`M${-wide / 2 - i * 2} ${i * 24}H${wide / 2 + i * 2}V${i * 24 + 28}Q0 ${i * 24 + 36} ${-wide / 2 - i * 2} ${i * 24 + 28}Z`, plate, [[`M${-wide} ${i * 24 - 4}H${-wide * 0.18}V${i * 24 + 40}H${-wide}Z`, dark(plate, 0.42)], [`M${-wide} ${i * 24 + 22}H${wide}V${i * 24 + 25.500}H${-wide}Z`, GOLD]], 2.8);
+    });
+    p.shape(`M${L + 8} 254C${L + 22} 240 ${c - 26} 236 ${c - 16} 236Q${c + 2} 252 ${c + 20} 236C${c + 36} 238 ${R - 18} 244 ${R - 6} 254L${c + w + 6} 330L${c + w + 4} 372Q${c} 392 ${c - w - 4} 372L${c - w - 6} 330Z`, cloth, [[side, deep], [glow, pale, 0.8], [`M${L} 324Q${c} 346 ${R} 322V334Q${c} 358 ${L} 336Z`, dark(cloth, 0.62)], [`M${L} 352Q${c} 374 ${R} 350V358Q${c} 382 ${L} 360Z`, dark(cloth, 0.62)], [`M${c - 24} 268C${c - 12} 284 ${c + 18} 284 ${c + 32} 266L${c + 26} 298Q${c + 4} 314 ${c - 18} 298Z`, light(cloth, 0.24), 0.8]], 3.6);
+    p.shape(`M${c - 9} 312C${c - 4} 306 ${c - 5} 299 ${c - 4} 293C${c - 3} 281 ${c + 13} 281 ${c + 14} 293C${c + 15} 299 ${c + 14} 306 ${c + 19} 312Z`, GOLD, [], 2.2).dot(c + 5, 316, 3.4, GOLD, 3.4, 1.8);
+    p.line(`M${L + 24} 262L${c - w + 6} 326M${R - 18} 262L${c + w - 4} 326`, 4, GOLD);
+    for (let i = 2; i >= 0; i--) p.shape(`M${L + 24} ${238 + i * 20}C${L} ${232 + i * 20} ${L - 20} ${244 + i * 22} ${L - 24} ${264 + i * 24}L${L - 20} ${280 + i * 23}C${L - 4} ${268 + i * 20} ${L + 12} ${268 + i * 20} ${L + 30} ${272 + i * 18}Z`, light(cloth, 0.08), [[`M${L - 30} ${256 + i * 24}L${L + 34} ${258 + i * 19}V${300 + i * 20}H${L - 30}Z`, dark(cloth, 0.4)]], 3).line(`M${L - 18} ${275 + i * 23}C${L - 4} ${263 + i * 20} ${L + 12} ${263 + i * 20} ${L + 28} ${267 + i * 18}`, 3, GOLD);
   }
-  if (outfit !== "sentinel" || !has("apron")) {
+
+  if (outfit !== "sentinel" || has("apron")) {
     // Sash with the small bell that every shinobi of these realms carries
-    p.shape("M204 372C230 384 268 384 294 372L296 402C268 412 230 412 202 402Z", main, [["M198 390C230 402 268 400 300 388V414H198Z", dark(main, 0.4)]]);
-    p.shape("M276 392L292 390L300 452L286 462L280 448Z", main, [["M276 392L284 392L288 460L280 450Z", dark(main, 0.4)]], 2.8);
-    p.line("M232 402L228 420", 2.2, second).shape("M220 420C220 410 236 410 236 420L240 438H216Z", GOLD, [["M214 418H224V440H214Z", dark(GOLD, 0.4)]], 2.4).dot(228, 440, 3, INK);
+    p.shape(`M${c - w - 8} 366C${c - 20} 380 ${c + 20} 380 ${c + w + 8} 366L${c + w + 14} 402C${c + 22} 418 ${c - 24} 418 ${c - w - 14} 402Z`, main, [[`M${c - w - 16} 390C${c - 20} 404 ${c + 20} 404 ${c + w + 16} 388V420H${c - w - 16}Z`, dark(main, 0.36)], [`M${c - w - 16} 360H${c - 22}V420H${c - w - 16}Z`, dark(main, 0.36), 0.8]], 3.2).line(`M${c - w - 8} 382C${c - 20} 394 ${c + 18} 394 ${c + w + 10} 380`, 2, dark(main, 0.5));
+    p.shape(`M${c + 18} 384C${c + 30} 376 ${c + 44} 380 ${c + 44} 394C${c + 40} 406 ${c + 26} 408 ${c + 18} 400Z`, light(main, 0.12), [], 2.8).shape(`M${c + 26} 402L${c + 44} 398L${c + 60} 470L${c + 40} 480L${c + 34} 460Z M${c + 22} 402L${c + 34} 404L${c + 32} 456L${c + 12} 458Z`, main, [[`M${c + 22} 402H${c + 28}L${c + 24} 460H${c + 10}Z`, dark(main, 0.4)]], 3);
+    p.line(`M${c - 24} 406L${c - 28} 426`, 3, second).shape(`M${c - 40} 428C${c - 40} 414 ${c - 18} 414 ${c - 18} 428L${c - 13} 450H${c - 45}Z`, GOLD, [[`M${c - 50} 410H${c - 32}V456H${c - 50}Z`, dark(GOLD, 0.4)], [`M${c - 26} 416H${c - 22}V450H${c - 24}Z`, "#fff0c0"]], 2.6).dot(c - 29, 453, 4, INK);
   }
-  if (has("apron")) p.shape("M218 280L282 280L300 520L196 524Z", "#6b4630", [["M196 280H232L222 524H190Z", "#432a20"]]).line("M218 280L206 240M282 280L296 240", 5, "#432a20").line("M236 420L268 418M238 440L258 440", 3, "#2e1c16");
-  if (has("captain")) p.shape("M178 244C196 228 214 226 226 226L232 262L196 288C182 284 176 262 178 244Z M274 226C292 228 308 234 318 248C318 262 312 276 302 284L272 262Z", "#efe6dc", [["M176 262L230 250V292H176Z", "#a99cb4"], ["M272 252L320 262V290H272Z", "#c3b6bd"]]).line("M184 270L226 254M276 256L312 268", 3, GOLD);
+  if (has("apron")) p.shape(`M${c - 34} 282L${c + 38} 282L${c + 58} 540L${c - 66} 546Z`, "#8a5836", [[`M${c - 70} 276H${c - 14}L${c - 30} 550H${c - 80}Z`, "#5a3420"], [`M${c + 30} 282H${c + 40}L${c + 60} 540H${c + 46}Z`, "#b47c4e", 0.8]]).line(`M${c - 34} 282L${c - 48} 240M${c + 38} 282L${c + 52} 240`, 7, "#5a3420").line(`M${c - 20} 430L${c + 22} 428M${c - 18} 456L${c + 6} 456`, 3.4, "#3a2014");
+  if (has("captain")) p.shape(`M${L - 10} 252C${L + 4} 226 ${c - 34} 222 ${c - 22} 224L${c - 14} 270L${L + 10} 304C${L - 14} 300 ${L - 20} 272 ${L - 10} 252Z M${c + 28} 224C${c + 44} 224 ${R + 2} 230 ${R + 12} 252C${R + 14} 274 ${R + 6} 296 ${R - 6} 304L${c + 24} 270Z`, "#f8efe2", [[`M${L - 20} 262L${c - 14} 252V310H${L - 20}Z`, "#c3aec0"], [`M${c + 20} 252L${R + 16} 266V310H${c + 20}Z`, "#dcc9c8"]], 3.4).line(`M${L - 6} 280L${c - 16} 254M${c + 28} 256L${R + 6} 276`, 4, GOLD);
   if (look.accessory === "scarf") {
-    const c = light(main, 0.05);
-    p.shape("M208 218C224 236 268 238 288 214C300 226 300 246 288 256C262 274 224 270 206 252C198 240 200 226 208 218Z", c, [["M196 236C222 262 270 262 302 238V280H196Z", dark(c, 0.4)]]).line("M222 236C240 246 266 246 284 234M216 250C234 260 250 262 262 260", 2.2, dark(c, 0.6));
+    const k = light(main, 0.06);
+    p.shape("M202 218C220 240 270 242 294 214C308 228 308 254 292 266C262 286 220 280 200 260C190 244 192 228 202 218Z", k, [["M188 238C220 268 272 268 308 240V290H188Z", dark(k, 0.36)], ["M250 238C270 238 284 230 294 218L300 226C288 242 270 248 252 248Z", light(k, 0.5), 0.7]], 3.4).line("M216 238C236 250 268 250 288 236M210 254C230 266 252 268 266 264", 2.4, dark(k, 0.55));
   }
 }
 
-/** What waves behind: long hair, scarf ends, coat tails of a cloak. */
+/** What waves behind: long hair, scarf ends, the tails of a headband or a cloak. */
 function drawBack(p: Pen, look: PersonLook, has: (t: Trait) => boolean) {
-  const hair = HAIR[look.hairColor], [main, second] = look.colors;
+  const hair = HAIR[look.hairColor], [main, second] = look.colors, cloth = CLOTH[look.cloth], bare = has("bald") || has("hood");
+  if (has("robe")) p.shape("M196 240C160 340 120 480 92 640L200 660L300 652L392 636C372 480 330 340 300 240Z", dark(cloth, 0.24), [["M180 230C140 340 110 480 80 660H190L226 250Z", dark(cloth, 0.52)]], 3.6);
   if (look.accessory === "scarf") {
-    p.shape("M222 232C180 236 150 262 108 254C80 250 62 262 40 284C76 282 96 296 130 290C168 284 196 268 230 256Z", second, [["M230 256C190 264 160 280 130 290C96 296 76 282 40 284C80 270 120 280 222 244Z", dark(second, 0.4)]]);
-    p.shape("M224 238C186 252 164 292 122 304C98 312 84 328 74 352C104 336 132 342 160 324C192 302 210 276 236 262Z", main, [["M236 262C208 280 190 304 160 324C132 342 104 336 74 352C110 322 170 300 232 250Z", dark(main, 0.4)]]);
+    p.shape("M222 232C176 236 146 268 100 256C68 248 46 262 16 292C58 286 84 306 124 298C170 288 200 270 234 258Z", second, [["M234 258C196 268 166 284 124 298C84 306 58 286 16 292C60 270 116 284 222 246Z", dark(second, 0.36)], ["M222 232C176 236 146 268 100 256L96 262C140 274 176 250 224 240Z", light(second, 0.45), 0.8]], 3.4);
+    p.shape("M224 238C184 254 162 300 116 314C88 324 70 344 56 374C92 354 122 360 154 338C190 312 210 280 238 264Z", main, [["M238 264C210 284 190 312 154 338C122 360 92 354 56 374C98 336 168 304 232 252Z", dark(main, 0.36)], ["M224 238C184 254 162 300 116 314L112 322C160 308 186 268 228 246Z", light(main, 0.45), 0.8]], 3.4);
   }
-  if (has("robe")) p.shape("M196 246C168 340 150 480 134 640L352 640C340 480 322 340 304 246Z", dark(CLOTH[look.cloth], 0.3), [["M190 240C160 340 150 480 130 644H200L220 260Z", dark(CLOTH[look.cloth], 0.6)]]);
-  if (has("bald") || has("hood")) return;
-  const deep = dark(hair, 0.45);
-  p.shape(HAIR_BACK[look.hair], look.hair === "long" || look.hair === "twin-tails" || look.hair === "topknot" ? hair : deep, [["M140 60H214C196 150 190 260 170 380H100V60Z", deep, 0.75]]);
-  if (look.hair === "topknot") p.line("M228 100C236 104 248 104 256 100", 7, INK).line("M228 100C236 104 248 104 256 100", 3.6, main);
-  if (look.hair === "long") p.line("M214 200C212 260 204 310 188 348M284 190C284 230 280 262 272 296M240 220C240 270 236 310 228 350", 2, deep);
-  if (look.hair === "twin-tails") p.line("M170 160C164 210 160 250 138 290M318 156C318 200 324 236 338 262", 2.2, deep).shape("M206 128L222 122L226 142L210 148Z M288 122L302 122L302 140L290 142Z", main, [], 2.4);
+  if (!bare) p.group(HEAD, () => {
+    const deep = mix(dark(hair, 0.45), "#2a1a5a", 0.12), flows = look.hair === "long" || look.hair === "twin-tails" || look.hair === "topknot";
+    if (look.headband === "crest" || look.headband === "cloth") p.shape("M208 150C186 150 170 166 142 160C126 158 114 164 104 176C126 174 140 184 160 180C182 176 196 168 210 162Z M208 152C190 160 182 180 158 188C146 192 138 200 134 212C150 204 166 206 180 194C196 182 202 170 212 164Z", main, [["M212 158C186 166 170 180 134 212L104 180L160 178Z", dark(main, 0.36)]], 2.8);
+    p.shape(HAIR_BACK[look.hair], flows || look.hair === "windswept" ? hair : deep, [["M90 20H214C196 150 190 260 170 390H90V20Z", deep, look.hair === "windswept" ? 0.95 : 0.72], ...(flows ? [["M200 40L240 34L246 60L214 70ZM300 180L340 190L336 214L304 206ZM140 190L190 184L190 206L138 214ZM176 300L206 286L204 306L176 322Z", light(hair, 0.5), 0.45] as const] : [])], 3.2);
+    if (look.hair === "topknot") p.line("M226 102C236 107 250 107 258 102", 9, INK).line("M226 102C236 107 250 107 258 102", 5, main);
+    if (look.hair === "long") p.line("M214 200C212 260 204 310 184 354M284 190C286 230 284 262 276 300M240 220C240 270 234 316 224 356", 2.4, deep);
+    if (look.hair === "twin-tails") p.line("M160 156C152 210 148 252 122 292M322 154C322 200 328 238 348 266", 2.6, deep).shape("M204 126L224 118L229 142L210 148Z M288 120L304 118L305 140L290 143Z", main, [], 2.8);
+  });
 }
 
 // ───────────── Arms and what they hold ─────────────
 
-interface Pose { near: readonly [Point, Point, Point]; far: readonly [Point, Point, Point] }
-const near = (elbow: Point, hand: Point) => [[206, 256], elbow, hand] as const;
-const far = (elbow: Point, hand: Point) => [[292, 254], elbow, hand] as const;
+type Joints = readonly [Point, Point, Point];
+interface Pose { near: readonly [elbow: Point, hand: Point]; far: readonly [elbow: Point, hand: Point] }
 const POSES: Record<Tool, Pose> = {
-  edge: { near: near([214, 340], [290, 366]), far: far([330, 320], [300, 390]) },
-  weaver: { near: near([200, 338], [272, 308]), far: far([326, 330], [284, 316]) },
-  veil: { near: near([204, 340], [292, 340]), far: far([326, 328], [316, 402]) },
-  warden: { near: near([196, 344], [286, 330]), far: far([344, 330], [350, 262]) },
-  dagger: { near: near([208, 340], [292, 350]), far: far([332, 322], [326, 396]) },
-  hammer: { near: near([198, 340], [280, 368]), far: far([334, 326], [318, 388]) },
-  "mute-bell": { near: near([206, 340], [290, 322]), far: far([330, 324], [306, 380]) },
-  cane: { near: near([204, 344], [284, 386]), far: far([326, 330], [304, 386]) },
-  none: { near: near([190, 344], [198, 424]), far: far([322, 340], [318, 418]) },
+  edge: { near: [[196, 340], [280, 372]], far: [[346, 326], [304, 398]] },
+  weaver: { near: [[190, 334], [280, 300]], far: [[340, 332], [294, 310]] },
+  veil: { near: [[194, 336], [296, 326]], far: [[340, 330], [366, 402]] },
+  warden: { near: [[180, 338], [282, 330]], far: [[356, 324], [364, 244]] },
+  dagger: { near: [[194, 340], [292, 340]], far: [[344, 326], [350, 400]] },
+  hammer: { near: [[186, 338], [276, 366]], far: [[348, 330], [324, 394]] },
+  "mute-bell": { near: [[194, 336], [292, 316]], far: [[340, 328], [312, 384]] },
+  cane: { near: [[194, 340], [292, 380]], far: [[336, 332], [308, 390]] },
+  none: { near: [[180, 346], [198, 430]], far: [[334, 344], [328, 426]] },
+};
+const jointsOf = (look: PersonLook, side: "near" | "far"): Joints => {
+  const { shoulder } = BUILD[look.frame], [elbow, hand] = POSES[look.tool][side], out = shoulder - 62;
+  return side === "near" ? [[MID - shoulder + 14, 262], [elbow[0] - out, elbow[1]], hand] : [[MID + shoulder - 16, 260], [elbow[0] + out, elbow[1]], hand];
 };
 
-function drawArm(p: Pen, look: PersonLook, joints: readonly [Point, Point, Point], isFar: boolean, has: (t: Trait) => boolean) {
-  const [s, e, h] = joints, base = has("captain") ? "#efe6dc" : CLOTH[look.cloth], cloth = isFar ? dark(base, 0.3) : base, skin = isFar ? dark(SKIN[look.skin], 0.25) : SKIN[look.skin];
-  const { outfit, tool } = look, wrap = isFar ? "#8a7c74" : "#cbbda6", mid = (a: Point, b: Point, t: number): Point => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-  const shadeOf = (d: readonly [Point, Point, Point], w: readonly [number, number, number], c: string) => [tube(d.map(([x, y]) => [x - 9, y + 8]) as unknown as [Point, Point, Point], w), dark(c, 0.42), 0.75] as const;
-  const wrist = mid(e, h, 0.86);
-  if (outfit === "sentinel") {
-    p.shape(tube([s, mid(s, e, 0.5), mid(e, h, 0.1)], [44, 40, 34]), skin, [shadeOf([s, mid(s, e, 0.5), mid(e, h, 0.1)], [26, 24, 20], skin)]);
-    p.shape(tube([mid(s, e, 0.86), mid(e, h, 0.3), wrist], [36, 38, 28]), "#5b5470", [[tube([mid(s, e, 0.86), mid(e, h, 0.3), wrist], [10, 10, 8]), "#8a84a0"]]);
-  } else {
-    p.shape(tube([mid(e, h, 0.05), mid(e, h, 0.5), wrist], [32, 30, 25]), wrap, [shadeOf([mid(e, h, 0.05), mid(e, h, 0.5), wrist], [18, 16, 12], wrap)]);
-    for (const k of [0.45, 0.6, 0.75]) { const [x, y] = mid(e, h, k); p.line(`M${x - 5} ${y - 13}L${x + 6} ${y + 13}`, 1.8, dark(wrap, 0.45)); }
-    const wide = outfit === "mystic", cuff = mid(e, h, wide ? 0.62 : outfit === "duellist" ? 0.7 : 0.22), widths = wide ? ([52, 62, 96] as const) : outfit === "duellist" ? ([50, 46, 44] as const) : ([50, 46, 48] as const);
-    p.shape(tube([s, e, cuff], widths), cloth, [shadeOf([s, e, cuff], [widths[0] * 0.6, widths[1] * 0.6, widths[2] * 0.6], cloth)]);
-    p.line(`M${s[0] - 4} ${(s[1] + e[1]) / 2}Q${s[0] + 10} ${(s[1] + e[1]) / 2 + 12} ${s[0] + 16} ${(s[1] + e[1]) / 2 + 8}`, 2, dark(cloth, 0.6));
+function drawArm(p: Pen, look: PersonLook, side: "near" | "far", has: (t: Trait) => boolean) {
+  const isFar = side === "far", [s, e, h] = jointsOf(look, side), base = has("captain") ? "#f8efe2" : CLOTH[look.cloth], cloth = isFar ? dark(base, 0.26) : base, skin = isFar ? dark(SKIN[look.skin], 0.2) : SKIN[look.skin];
+  const { outfit } = look, k = BUILD[look.frame].arm, wrap = isFar ? "#b39c80" : "#ecdcbc", mid = (a: Point, b: Point, t: number): Point => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], wrist = mid(e, h, 0.88);
+  /** Shadow under the arm, and light on top of it. */
+  const sides = (points: readonly Point[], widths: readonly number[], c: string) => [
+    [limb(points.map(([x, y]) => [x - 7, y + 11] as Point), widths.map((v) => v * 0.8)), dark(c, 0.4), 0.8] as const,
+    [limb(points.map(([x, y], i) => [x + 6, y - widths[i]! * 0.4] as Point), widths.map((v) => v * 0.2)), light(c, 0.5), 0.55] as const,
+  ];
+  const upper = [s, mid(s, e, 0.55), e] as const, lower = [e, mid(e, h, 0.4), wrist] as const, uw = [42 * k, 40 * k, 32 * k], lw = [32 * k, 35 * k, 23 * k];
+  if (outfit === "sentinel" || (outfit === "pathfinder" && !isFar)) p.shape(limb(upper, uw), skin, sides(upper, uw, skin), 3.2);
+  // Forearm: wound with linen, or in a metal guard
+  const guard = outfit === "sentinel" ? (isFar ? "#6d6680" : "#938ba6") : wrap;
+  p.shape(limb(lower, lw), guard, sides(lower, lw, guard), 3.2);
+  if (outfit === "sentinel") p.line(`M${mid(e, h, 0.2)[0]} ${mid(e, h, 0.2)[1] - 14}L${mid(e, h, 0.7)[0]} ${mid(e, h, 0.7)[1] - 9}`, 3, "#e8e3f0", 0.9).line(`M${mid(e, h, 0.26)[0] - 9} ${mid(e, h, 0.26)[1] - 15}l12 32M${mid(e, h, 0.66)[0] - 8} ${mid(e, h, 0.66)[1] - 12}l10 24`, 4, look.colors[0]);
+  else for (const t of [0.34, 0.5, 0.66, 0.8]) { const [x, y] = mid(e, h, t), w = 17 * k * (1.1 - t * 0.35); p.line(`M${x - 6} ${y - w}Q${x + 2} ${y} ${x + 5} ${y + w}`, 2, dark(guard, 0.5)); }
+  if (outfit !== "sentinel") {
+    const loose = outfit === "mystic", short = outfit === "pathfinder" && !isFar, end = short ? mid(s, e, 0.72) : mid(e, h, loose ? 0.6 : outfit === "duellist" ? 0.5 : 0.18);
+    const path = short ? [s, mid(s, e, 0.4), end] : [s, mid(s, e, 0.6), e, end], widths = short ? [50 * k, 56 * k, 60 * k] : loose ? [54 * k, 62 * k, 78 * k, 118 * k] : outfit === "duellist" ? [48 * k, 46 * k, 44 * k, 50 * k] : [50 * k, 52 * k, 50 * k, 48 * k];
+    p.shape(limb(path, widths), cloth, sides(path, widths, cloth), 3.4);
+    const [x, y] = mid(s, e, short ? 0.3 : 0.7);
+    p.line(`M${x - 12} ${y - 4}Q${x + 2} ${y + 14} ${x + 15} ${y + 6}`, 2.4, dark(cloth, 0.6));
+    // A trim in the element's colour closes the sleeve
+    const [ex, ey] = end, [bx, by] = path[path.length - 2]!, l = Math.hypot(ex - bx, ey - by) || 1, nx = -(ey - by) / l, ny = (ex - bx) / l, w = widths.at(-1)! / 2 - 1.5;
+    p.line(`M${ex + nx * w} ${ey + ny * w}L${ex - nx * w} ${ey - ny * w}`, 9, INK).line(`M${ex + nx * w} ${ey + ny * w}L${ex - nx * w} ${ey - ny * w}`, 5, isFar ? dark(look.colors[0], 0.25) : look.colors[0]);
   }
   drawHand(p, look, h, skin, isFar);
-  if (!isFar && tool === "weaver") p.line(`M${h[0] + 2} ${h[1] - 8}L${h[0] + 6} ${h[1] - 34}M${h[0] + 10} ${h[1] - 6}L${h[0] + 14} ${h[1] - 32}`, 11, INK).line(`M${h[0] + 2} ${h[1] - 8}L${h[0] + 6} ${h[1] - 34}M${h[0] + 10} ${h[1] - 6}L${h[0] + 14} ${h[1] - 32}`, 6.4, skin);
 }
 
-const METAL = ["#c9cfdd", "#8f9bb8", "#5a4258"] as const;
+const METAL = ["#dfe5f0", "#a9b9d6", "#6a4b60"] as const;
 function drawHand(p: Pen, look: PersonLook, [x, y]: Point, skin: string, isFar: boolean) {
+  const line = mix(dark(skin, 0.6), "#7a2a20", 0.2);
   if (look.tool === "warden") {
-    const c = look.tier === 1 ? "#cbbda6" : look.tier === 2 ? "#717a93" : "#54394a", hot = look.tier === 3 ? "#ff9a4a" : look.colors[0], k = isFar ? dark(c, 0.25) : c;
-    p.group(`translate(${x} ${y}) rotate(${isFar ? -62 : -14})`, () => {
-      p.shape("M-54 -22L-6 -30L0 30L-52 24Z", k, [["M-60 4H4V34H-60Z", dark(k, 0.42)], ["M-50 -17L-6 -24V-17L-50 -11Z", light(k, 0.5), 0.6]], 3.4).line("M-40 -23L-39 23M-22 -26L-20 26", 4.6, hot);
-      p.shape("M-8 -26C4 -40 34 -40 46 -26C56 -10 54 14 44 28C28 38 6 36 -6 26C-12 8 -12 -10 -8 -26Z", k, [["M-12 6H58V40H-12Z", dark(k, 0.42)], ["M-2 -28C10 -36 30 -36 40 -26L38 -20C26 -28 12 -28 0 -20Z", light(k, 0.5), 0.6]], 3.6);
-      p.line("M30 -20C38 -18 46 -18 52 -14M30 -4L54 -2M30 11L52 13M30 -30V28", 2.8).line("M4 -30C10 -10 10 12 4 32", 3.4, hot);
+    const c = look.tier === 1 ? "#d8b98a" : look.tier === 2 ? "#8b97b4" : "#6a4256", hot = look.tier === 3 ? "#ff9a4a" : look.colors[0], k = isFar ? dark(c, 0.2) : c;
+    p.group(`translate(${x} ${y}) rotate(${isFar ? -68 : -12}) scale(1.12)`, () => {
+      p.shape("M-58 -23L-6 -32L0 32L-56 25Z", k, [["M-64 5H4V36H-64Z", dark(k, 0.4)], ["M-54 -18L-6 -26V-18L-54 -11Z", light(k, 0.6), 0.8]], 3.6).line("M-44 -24L-43 24M-24 -27L-22 28", 6, INK).line("M-44 -24L-43 24M-24 -27L-22 28", 3.6, hot);
+      p.shape("M-8 -28C6 -44 38 -44 50 -28C60 -12 58 16 48 31C30 42 6 40 -6 28C-12 9 -12 -11 -8 -28Z", k, [["M-12 7H62V44H-12Z", dark(k, 0.4)], ["M-2 -30C12 -40 34 -40 44 -28L42 -21C28 -31 14 -31 0 -21Z", light(k, 0.6), 0.8]], 3.8);
+      p.line("M32 -22C41 -20 50 -20 56 -15M32 -4L58 -2M32 13L56 15M32 -33V31", 3).line("M4 -33C11 -11 11 13 4 35", 4.4, hot).dot(20, -2, 8, GOLD, 8, 2.6).dot(22, -4, 3, "#fff3cf");
     });
     return;
   }
-  p.shape(`M${x - 14} ${y - 10}Q${x - 2} ${y - 17} ${x + 11} ${y - 11}Q${x + 18} ${y - 2} ${x + 14} ${y + 9}Q${x + 3} ${y + 16} ${x - 10} ${y + 11}Q${x - 17} ${y + 2} ${x - 14} ${y - 10}Z`, skin, [[`M${x - 18} ${y + 2}H${x + 20}V${y + 18}H${x - 18}Z`, dark(skin, 0.35), 0.7]]).line(`M${x + 2} ${y - 5}L${x + 13} ${y - 4}M${x + 2} ${y + 2}L${x + 14} ${y + 3}`, 1.8, dark(skin, 0.6));
+  if (look.tool === "weaver" && !isFar) {
+    // Two fingers raised: the seal
+    p.shape(`M${x - 15} ${y + 14}C${x - 20} ${y - 4} ${x - 12} ${y - 14} ${x - 5} ${y - 14}L${x + 1} ${y - 48}Q${x + 6} ${y - 54} ${x + 10} ${y - 47}L${x + 8} ${y - 18}L${x + 14} ${y - 46}Q${x + 20} ${y - 50} ${x + 22} ${y - 43}L${x + 17} ${y - 8}C${x + 22} ${y + 2} ${x + 16} ${y + 16} ${x + 6} ${y + 19}Z`, skin, [[`M${x - 22} ${y - 10}L${x - 6} ${y - 14}L${x - 2} ${y + 22}H${x - 22}Z`, dark(skin, 0.28), 0.8]], 3).line(`M${x + 4} ${y - 2}L${x + 17} ${y - 5}M${x + 5} ${y + 6}L${x + 17} ${y + 4}M${x - 8} ${y - 4}Q${x} ${y + 2} ${x + 2} ${y + 10}`, 2, line);
+    return;
+  }
+  if (isFar && (look.tool === "veil" || look.tool === "dagger" || look.tool === "none")) {
+    p.shape(`M${x - 13} ${y - 14}C${x + 2} ${y - 18} ${x + 13} ${y - 10} ${x + 14} ${y + 2}L${x + 18} ${y + 22}L${x + 9} ${y + 18}L${x + 8} ${y + 28}L${x} ${y + 18}L${x - 5} ${y + 26}L${x - 10} ${y + 12}L${x - 19} ${y + 14}Q${x - 18} ${y - 4} ${x - 13} ${y - 14}Z`, skin, [], 2.8);
+    return;
+  }
+  p.shape(`M${x - 17} ${y - 12}Q${x - 2} ${y - 21} ${x + 13} ${y - 14}Q${x + 22} ${y - 3} ${x + 17} ${y + 11}Q${x + 4} ${y + 20} ${x - 12} ${y + 14}Q${x - 21} ${y + 2} ${x - 17} ${y - 12}Z`, skin, [[`M${x - 22} ${y + 3}H${x + 24}V${y + 22}H${x - 22}Z`, dark(skin, 0.28), 0.8]], 3).line(`M${x + 2} ${y - 8}L${x + 17} ${y - 6}M${x + 2} ${y}L${x + 19} ${y + 2}M${x + 2} ${y + 8}L${x + 15} ${y + 10}M${x - 12} ${y - 10}Q${x - 2} ${y - 6} ${x} ${y + 6}`, 2, line);
 }
 
 /** Drawn under the hand that holds it. */
 function drawTool(p: Pen, look: PersonLook) {
-  const [x, y] = POSES[look.tool].near[2], { tier, tool, colors: [main] } = look, metal = METAL[tier - 1] ?? METAL[0], hot = tier === 3;
-  if (tool === "edge") p.group(`translate(${x} ${y}) rotate(-24)`, () => {
-    p.shape("M22 -7C80 -10 140 -20 188 -46C176 -14 120 12 22 9Z", metal, [["M22 1C90 2 150 -14 190 -44V20H22Z", hot ? "#ff8a3d" : light(metal, 0.7)], ...(hot ? [["M22 5C90 7 150 -8 188 -40V20H22Z", "#ffe0a0"] as const] : [])], 3);
-    p.line("M-44 8L18 0", 13, INK).line("M-44 8L18 0", 7.5, tier === 1 ? "#6d5a4a" : main).line("M-34 3L-28 11M-20 1L-14 9M-6 -1L0 7", 2, INK);
-    p.shape("M14 -16L24 -17L28 16L18 18Z", tier === 1 ? "#6e7488" : GOLD, [], 2.8);
+  const [x, y] = POSES[look.tool].near[1], { tier, tool, colors: [main] } = look, metal = METAL[tier - 1] ?? METAL[0], hot = tier === 3;
+  if (tool === "edge") p.group(`translate(${x} ${y}) rotate(-34) scale(1.12)`, () => {
+    p.shape("M22 -8C80 -11 146 -22 200 -52C188 -14 124 14 22 10Z", metal, [["M22 1C92 2 158 -16 204 -50V24H22Z", hot ? "#ff8a3d" : "#ffffff"], ["M22 4C92 5 156 -12 200 -44L196 -36C150 -8 92 9 22 8Z", hot ? "#ffe0a0" : mix(metal, "#8ea2c8", 0.6)]], 3.2);
+    p.line("M-52 10L18 0", 16, INK).line("M-52 10L18 0", 10, tier === 1 ? "#8a5a3c" : main).line("M-42 3L-35 13M-28 1L-21 11M-14 -1L-7 9M0 -3L6 7", 2.6, INK);
+    p.shape("M12 -20L25 -21L30 19L16 22Z", tier === 1 ? "#8e93a6" : GOLD, [], 3);
+    if (tier > 1) p.line("M-50 12C-62 22 -58 40 -70 50", 4, main).dot(-70, 52, 5, GOLD, 5, 2.4);
   });
-  if (tool === "dagger") p.group(`translate(${x} ${y}) rotate(-12)`, () => { p.shape("M12 -7L78 -12L96 2L14 8Z", "#a9b1c5", [["M12 0L96 0V12H12Z", "#e6ebf4"]], 3).line("M-22 2L12 0", 11, INK).line("M-22 2L12 0", 6, "#7a5a3c"); });
-  if (tool === "veil") p.group(`translate(${x + 4} ${y}) rotate(-6)`, () => {
-    const silk = tier === 1 ? "#d9c7a8" : tier === 2 ? "#6a5a86" : "#a8362c", at = (a: number, r: number): Point => [Math.cos(a) * r, Math.sin(a) * r], n = 9, from = -1.75, step = 0.235;
-    const rim = Array.from({ length: n + 1 }, (_, i) => at(from + i * step, 118 + (i % 2 ? 4 : 0)).map((v) => v.toFixed(1)).join(" "));
+  if (tool === "dagger") p.group(`translate(${x} ${y}) rotate(-14)`, () => { p.shape("M12 -9L88 -15L112 2L14 10Z", "#c2cadc", [["M12 0L112 0V14H12Z", "#f6f9ff"]], 3).line("M-26 3L12 0", 14, INK).line("M-26 3L12 0", 8, "#8a5a3c").line("M12 -14L14 15", 6, INK); });
+  if (tool === "veil") p.group(`translate(${x + 4} ${y}) rotate(-4) scale(1.12)`, () => {
+    const silk = tier === 1 ? "#f0d9a8" : tier === 2 ? "#7d63a8" : "#c23a2c", at = (a: number, r: number): Point => [Math.cos(a) * r, Math.sin(a) * r], n = 9, from = -1.75, step = 0.235;
+    const rim = Array.from({ length: n + 1 }, (_, i) => at(from + i * step, 122 + (i % 2 ? 4 : 0)).map((v) => v.toFixed(1)).join(" "));
     const low = Array.from({ length: n + 1 }, (_, i) => at(from + (n - i) * step, 44).map((v) => v.toFixed(1)).join(" "));
-    p.shape(`M${rim.join("L")}L${low.join("L")}Z`, silk, Array.from({ length: Math.ceil(n / 2) }, (_, i) => { const a = from + i * 2 * step; return [`M0 0L${at(a, 140).join(" ")}L${at(a + step, 140).join(" ")}Z`, dark(silk, 0.28), 0.8] as const; }), 3);
-    p.line(`M${Array.from({ length: n + 1 }, (_, i) => at(from + i * step, 102).map((v) => v.toFixed(1)).join(" ")).join("L")}`, 5, hot ? "#ffc46b" : main, 0.95);
-    for (let i = 0; i <= n; i++) p.line(`M0 0L${at(from + i * step, 118).map((v) => v.toFixed(1)).join(" ")}`, 2.6, tier === 1 ? "#6d5a4a" : INK);
-    p.dot(0, 0, 6, GOLD, 6, 2.4);
+    p.shape(`M${rim.join("L")}L${low.join("L")}Z`, silk, [...Array.from({ length: Math.ceil(n / 2) }, (_, i) => { const a = from + i * 2 * step; return [`M0 0L${at(a, 144).join(" ")}L${at(a + step, 144).join(" ")}Z`, dark(silk, 0.24), 0.8] as const; })], 3.2);
+    p.line(`M${Array.from({ length: n + 1 }, (_, i) => at(from + i * step, 106).map((v) => v.toFixed(1)).join(" ")).join("L")}`, 7, hot ? "#ffc46b" : main, 0.95).line(`M${Array.from({ length: n + 1 }, (_, i) => at(from + i * step, 90).map((v) => v.toFixed(1)).join(" ")).join("L")}`, 2.4, hot ? "#ffc46b" : main, 0.8);
+    // A crescent moon painted across the folds
+    p.add(`<path d="M${at(-0.95, 84).join(" ")}A20 20 0 1 1 ${at(-0.45, 66).join(" ")}A15 15 0 1 0 ${at(-0.95, 84).join(" ")}Z" fill="${hot ? "#ffe3a3" : dark(main, 0.25)}" opacity=".85"/>`);
+    for (let i = 0; i <= n; i++) p.line(`M0 0L${at(from + i * step, 122).map((v) => v.toFixed(1)).join(" ")}`, 2.8, tier === 1 ? "#8a5a3c" : INK);
+    p.dot(0, 0, 7, GOLD, 7, 2.6);
   });
-  if (tool === "hammer") p.group(`translate(${x} ${y}) rotate(-20)`, () => { p.line("M-60 6L128 0", 17, INK).line("M-60 6L128 0", 10, "#7a5a3c").shape("M100 -42L160 -46L168 -30L166 34L156 46L102 42Z", "#7b8399", [["M96 4H172V50H96Z", "#474d62"], ["M106 -36L154 -40L156 -32L106 -28Z", "#b9c1d4"]], 4).line("M116 -40V40M146 -42V42", 3.4); });
-  if (tool === "mute-bell") p.group(`translate(${x + 6} ${y})`, () => { p.line("M-8 6L10 -86", 13, INK).line("M-8 6L10 -86", 7, "#4b3f5e").shape("M-30 -92C-28 -148 48 -152 50 -96L62 -66H-42Z", "#6f6588", [["M-50 -160H-8L-16 -60H-50Z", "#453b5e"]], 3.6).line("M-36 -78L56 -80", 3, "#b9a0ff").line("M10 -138L18 -118L8 -104L16 -84", 2.8, INK).shape("M-14 -66C-10 -52 26 -52 30 -67Z", PAPER, [], 2.6); });
-  if (tool === "cane") p.group(`translate(${x} ${y})`, () => { p.line("M0 -60C-4 40 2 180 4 312", 14, INK).line("M0 -60C-4 40 2 180 4 312", 7.5, "#7a5a3c").line("M0 -60C0 -96 44 -96 40 -66", 12, INK).line("M0 -60C0 -96 44 -96 40 -66", 6, "#7a5a3c").shape("M30 -58C30 -70 50 -70 50 -58L55 -38H25Z", GOLD, [], 2.6); });
+  if (tool === "hammer") p.group(`translate(${x} ${y}) rotate(-26) scale(1.1)`, () => { p.line("M-64 6L132 0", 19, INK).line("M-64 6L132 0", 12, "#96623a").line("M-50 5L-20 4M20 2L50 1", 12, "#c9b48c").shape("M100 -48L164 -52L174 -34L172 38L160 52L102 48Z", "#8f99b4", [["M94 4H180V58H94Z", "#535b76"], ["M106 -41L158 -45L161 -36L106 -31Z", "#dfe6f4"]], 4).line("M117 -46V46M148 -48V48", 3.8); });
+  if (tool === "mute-bell") p.group(`translate(${x + 6} ${y})`, () => { p.line("M-8 6L10 -86", 15, INK).line("M-8 6L10 -86", 8, "#5d4a72").shape("M-34 -92C-32 -154 52 -158 54 -96L68 -62H-46Z", "#8577a4", [["M-54 -170H-10L-18 -54H-54Z", "#54467a"], ["M28 -146C40 -136 44 -116 46 -92L36 -92C34 -114 32 -132 28 -146Z", "#c5b6e4"]], 3.8).line("M-40 -76L62 -78", 4, "#c69cff").line("M10 -142L18 -120L8 -104L16 -82", 3, INK).shape("M-16 -63C-11 -46 30 -46 34 -64Z", PAPER, [], 2.8); });
+  if (tool === "cane") p.group(`translate(${x} ${y})`, () => { p.line("M0 -64C-4 40 2 180 4 318", 16, INK).line("M0 -64C-4 40 2 180 4 318", 9, "#96623a").line("M0 -64C0 -104 50 -104 46 -70", 14, INK).line("M0 -64C0 -104 50 -104 46 -70", 8, "#96623a").shape("M34 -62C34 -78 60 -78 60 -62L66 -36H28Z", GOLD, [["M24 -80H44V-32H24Z", dark(GOLD, 0.35)]], 2.8).dot(47, -33, 4, INK); });
 }
 
 export function drawPerson(look: PersonLook): Layers {
-  const has = (t: Trait) => look.traits?.includes(t) ?? false, pose = POSES[look.tool];
-  // Broad people are wider in body and limbs, but keep the same head
-  const wide = look.frame === "broad" ? "translate(248 0) scale(1.13 1) translate(-248 0)" : "";
-  const layer = (name: Layer, draw: (p: Pen) => void, body = true) => { const p = new Pen(name); if (body && wide) p.group(wide, () => draw(p)); else draw(p); return p.out; };
+  const has = (t: Trait) => look.traits?.includes(t) ?? false;
+  const layer = (name: Layer, draw: (p: Pen) => void) => { const p = new Pen(name); draw(p); return p.out; };
   const braid = (p: Pen) => {
     if (look.hair !== "braid" || has("bald") || has("hood")) return;
     const c = HAIR[look.hairColor];
-    p.shape("M212 178C196 190 192 208 198 222L214 230L222 200Z", c);
-    for (let i = 0; i < 6; i++) p.shape(`M${196 - i} ${218 + i * 24}C${186 - i} ${232 + i * 24} ${192 - i} ${246 + i * 24} ${206 - i} ${248 + i * 24}C${220 - i} ${244 + i * 24} ${222 - i} ${228 + i * 24} ${212 - i} ${218 + i * 24}Z`, i % 2 ? dark(c, 0.18) : c, [], 2.8);
-    p.shape("M190 364L208 364L212 376L188 376Z", look.colors[0], [], 2.6).shape("M190 376L210 376L200 404Z", c, [], 2.6);
+    p.shape("M210 178C192 190 188 210 194 226L214 236L224 202Z", c);
+    for (let i = 0; i < 6; i++) p.shape(`M${190 - i} ${220 + i * 25}C${178 - i} ${234 + i * 25} ${186 - i} ${252 + i * 25} ${203 - i} ${254 + i * 25}C${220 - i} ${250 + i * 25} ${222 - i} ${232 + i * 25} ${210 - i} ${220 + i * 25}Z`, i % 2 ? dark(c, 0.16) : c, [[`M${200 - i} ${222 + i * 25}L${214 - i} ${226 + i * 25}L${206 - i} ${240 + i * 25}Z`, light(c, 0.5), 0.5]], 3);
+    p.shape("M184 372L206 372L210 386L181 386Z", look.colors[0], [], 2.8).shape("M184 386L208 386L195 422Z", c, [], 2.8);
   };
   return {
-    back: layer("back", (p) => drawBack(p, look, has), false),
+    back: layer("back", (p) => drawBack(p, look, has)),
     farArm: layer("farArm", (p) => {
-      if (look.tool === "edge") p.group("translate(300 396) rotate(158)", () => p.shape("M-14 -8L150 -20L156 -6L-14 9Z", mix(CLOTH[look.cloth], "#17112a", 0.6), [["M-14 2L160 -12V14H-14Z", "#120c20"]], 3).line("M20 -9L22 6M112 -16L114 -2", 4, GOLD));
-      drawArm(p, look, pose.far, true, has);
+      if (look.tool === "edge") p.group("translate(306 404) rotate(156) scale(1.1)", () => p.shape("M-16 -9L158 -24L165 -8L-16 11Z", mix(CLOTH[look.cloth], "#1d1230", 0.55), [["M-16 2L170 -14V18H-16Z", "#170e26"]], 3.2).line("M20 -11L22 8M118 -20L120 -4", 5, GOLD));
+      drawArm(p, look, "far", has);
     }),
-    legs: layer("legs", (p) => drawLegs(p, look, has)),
+    farLeg: layer("farLeg", (p) => drawLeg(p, look, true, has)),
+    nearLeg: layer("nearLeg", (p) => drawLeg(p, look, false, has)),
     torso: layer("torso", (p) => drawTorso(p, look, has)),
-    head: layer("head", (p) => { drawHead(p, look, has); braid(p); }, false),
-    arm: layer("arm", (p) => { drawTool(p, look); drawArm(p, look, pose.near, false, has); }),
+    head: layer("head", (p) => { p.group(HEAD, () => drawHead(p, look, has)); braid(p); }),
+    arm: layer("arm", (p) => { drawTool(p, look); drawArm(p, look, "near", has); }),
     float: look.tool === "weaver" ? layer("float", (p) => {
-      const ink = look.tier === 3 ? "#d2432f" : look.colors[0], paper = look.tier === 2 ? "#e9d3b0" : PAPER;
-      for (const [x, y, r, s] of [[356, 214, 14, 1], [398, 308, -10, 1.12], [352, 398, 18, 0.95], [120, 196, -18, 0.85]] as const) p.group(`translate(${x} ${y}) rotate(${r}) scale(${s})`, () => {
-        p.shape("M-17 -36H17V36H-17Z", paper, [["M-17 -36H-6V36H-17Z", dark(paper, 0.22)]], 2.8).line("M0 -26V24M-9 -16H9M-7 -2L7 -4M-9 12C-2 6 4 6 9 12", 3.6, ink);
-        if (look.tier > 1) p.line("M-13 -32H13V32H-13Z", 1.6, ink);
+      const ink = look.tier === 3 ? "#d2432f" : look.colors[0], paper = look.tier === 2 ? "#f0d5a4" : "#fff6e2";
+      for (const [x, y, r, s] of [[372, 196, 14, 1.15], [422, 304, -10, 1.25], [366, 412, 18, 1.05], [92, 208, -18, 0.95]] as const) p.group(`translate(${x} ${y}) rotate(${r}) scale(${s})`, () => {
+        p.add(`<ellipse rx="42" ry="54" fill="${ink}" opacity=".16"/>`).shape("M-18 -38H18V38H-18Z", paper, [["M-18 -38H-7V38H-18Z", dark(paper, 0.18)]], 3).line("M0 -27V25M-10 -16H10M-8 -2L8 -4M-10 13C-2 6 4 6 10 13", 4, ink);
+        if (look.tier > 1) p.line("M-13 -33H13V33H-13Z", 1.8, ink);
       });
-    }, false) : "",
+    }) : "",
   };
 }
 
 /** Everyone's face, for lists, conversations and the turn order. */
 export function portraitOf(look: PersonLook): string {
   const l = drawPerson({ ...look, tool: "none" });
-  return svg(l.back + l.farArm + l.torso + l.arm + l.head, "150 56 200 200");
+  return svg(l.back + l.farArm + l.torso + l.arm + l.head, "134 28 236 236");
 }

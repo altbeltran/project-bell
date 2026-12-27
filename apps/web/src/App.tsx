@@ -6,6 +6,7 @@ import { sound } from "./audio/sound.ts";
 import { go, useRoute } from "./route.ts";
 import { Create } from "./ui/Create.tsx";
 import { Gear } from "./ui/Gear.tsx";
+import { Jutsu } from "./ui/Jutsu.tsx";
 import { Missions } from "./ui/Missions.tsx";
 import { Ninja } from "./ui/Ninja.tsx";
 import type { Game } from "./ui/pieces.tsx";
@@ -16,6 +17,7 @@ import { Title } from "./ui/Title.tsx";
 import { Training } from "./ui/Training.tsx";
 import { Turn } from "./ui/Turn.tsx";
 import { Village } from "./ui/Village.tsx";
+import { WorldMap } from "./ui/WorldMap.tsx";
 
 // Drawing fights takes more code than everything else together, so it is fetched while the player looks around
 const loadBattle = () => import("./ui/Battle.tsx").then((m) => ({ default: m.Battle }), () => { throw new RequestFailed(null); });
@@ -89,7 +91,15 @@ export function App() {
     const room = (screen in ROOMS ? screen : "village") as Room;
     return (
       <Shell game={game} room={room} onSettings={() => settings.current?.showModal()}>
-        {room === "village" ? <Village game={game} /> : room === "missions" ? <Missions game={game} chosen={detail} /> : room === "ninja" ? <Ninja game={game} tab={detail} /> : room === "gear" ? <Gear game={game} /> : <Training game={game} />}
+        {{
+          village: () => <Village game={game} />,
+          map: () => <WorldMap game={game} />,
+          missions: () => <Missions game={game} chosen={detail} />,
+          ninja: () => <Ninja game={game} tab={detail} />,
+          jutsu: () => <Jutsu game={game} />,
+          gear: () => <Gear game={game} />,
+          training: () => <Training game={game} />,
+        }[room]()}
       </Shell>
     );
   };

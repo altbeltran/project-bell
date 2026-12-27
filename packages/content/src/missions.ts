@@ -68,7 +68,7 @@ export const MISSIONS: readonly MissionDef[] = [
     objective: "Defeat the lookout, then the thieves", after: "A sack of little bells, every one stuffed with wax. Who would pay for silence?",
     stages: [
       stage("The Lookout", "ash-road", () => [roadBandit()]),
-      stage("The Camp", "ash-road", () => [roadBandit("bandit-1"), roadBandit("bandit-2")]),
+      stage("The Camp", "bandit-camp", () => [roadBandit("bandit-1"), roadBandit("bandit-2")]),
     ],
   },
   {
@@ -98,7 +98,7 @@ export const MISSIONS: readonly MissionDef[] = [
     objective: "Stop the Hushed ritual", after: "They were not breaking the bell. They were waking something with it.",
     stages: [
       stage("Hired Knives", "forge", () => [roadBandit("bandit-1"), roadBandit("bandit-2")]),
-      stage("The Hushed", "kiln-heart", () => [hushedAcolyte()]),
+      stage("The Hushed", "old-temple", () => [hushedAcolyte()]),
     ],
   },
   {

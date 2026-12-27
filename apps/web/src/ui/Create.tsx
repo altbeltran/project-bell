@@ -13,7 +13,7 @@ import { playerLook } from "../art/person.ts";
 import type { PersonLook } from "../art/person.ts";
 import { sound } from "../audio/sound.ts";
 import { ElementMark, beatenBy, beats, tint } from "./bits.tsx";
-import { Face, Failure, Person, Scene, useTask } from "./pieces.tsx";
+import { Face, Failure, Leaves, Person, Scene, useTask } from "./pieces.tsx";
 import { JutsuSign, Sign } from "./Sign.tsx";
 
 const STEPS = ["Path", "Face", "Dress", "Name"] as const;
@@ -64,7 +64,7 @@ export function Create({ onDone }: { onDone: (me: Me) => void }) {
 
   return (
     <main className="create">
-      <Scene name="lantern-valley" />
+      <Scene name="academy" /><Leaves />
       <section className="mirror" aria-label="Your ninja">
         <Person look={look} />
         <button type="button" className="button small" onClick={surprise}><Sign id="dice" /> Surprise me</button>

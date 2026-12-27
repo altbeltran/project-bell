@@ -12,7 +12,7 @@
   "scripts": {
     "dev": "node scripts/dev.ts",
     "preview": "node scripts/dev.ts --built",
-    "build": "npm run build -w @bell/web",
+    "build": "npm run build -w @bell/web && node scripts/compress.ts",
     "start": "node apps/server/src/main.ts",
     "migrate": "node apps/server/src/migrate.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p apps/web/tsconfig.json --noEmit",

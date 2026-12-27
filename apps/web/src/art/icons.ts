@@ -48,6 +48,14 @@ export const SIGN = {
   ninja: "p:M24 4C36 4 41 13 41 24C41 36 33 44 24 44C15 44 7 36 7 24C7 13 12 4 24 4Z|d:M11 19Q24 14 37 19Q38 25 35 28Q24 24 13 28Q10 25 11 19Z|p:M15 21L22 23L16 25ZM33 21L26 23L32 25Z",
   gear: "p:M30 4L44 18L38 24L34 20L18 36L12 30L28 14L24 10Z|p:M10 32L16 38L8 46L2 40Z",
   training: "s:M24 5A19 19 0 1 0 24 43A19 19 0 1 0 24 5ZM24 14A10 10 0 1 0 24 34A10 10 0 1 0 24 14Z|p:M24 20A4 4 0 1 0 24 28A4 4 0 1 0 24 20Z",
+  map: "p:M3 11L17 5L31 11L45 5V37L31 43L17 37L3 43Z|n:M17 6V37M31 11V42|t:M24 12C31 12 34 17 33 22C32 27 27 30 24 35C21 30 16 27 15 22C14 17 17 12 24 12Z|d:M24 17A4 4 0 1 0 24 25A4 4 0 1 0 24 17Z",
+  jutsu: "s:M24 4A20 20 0 1 0 24 44A20 20 0 1 0 24 4Z|t:M25 9C27 18 36 21 36 30A12 9 0 0 1 12 30C12 25 16 23 17 18C18 22 20 23 22 23C21 18 22 13 25 9Z",
+  boss: "p:M5 3Q14 7 16 14H32Q34 7 43 3Q47 18 40 26Q38 40 24 46Q10 40 8 26Q1 18 5 3Z|d:M12 21L22 26L14 30ZM36 21L26 26L34 30ZM16 34H32L28 40H20Z",
+  daily: "t:M24 13A11 11 0 1 0 24 35A11 11 0 1 0 24 13Z|s:M24 2V7M24 41V46M2 24H7M41 24H46M8 8L12 12M36 36L40 40M40 8L36 12M12 36L8 40",
+  hunting: "p:M9 4Q20 20 14 45Q7 26 9 4ZM22 2Q33 20 25 47Q18 26 22 2ZM35 4Q46 22 37 45Q31 24 35 4Z",
+  escort: "p:M3 11H37V31H3Z|d:M8 16H32V21H8Z|s:M36 28H46|p:M12 29A7.500 7.500 0 1 0 12.100 29ZM29 29A7.500 7.500 0 1 0 29.100 29Z|d:M12 34A2.500 2.500 0 1 0 12.100 34ZM29 34A2.500 2.500 0 1 0 29.100 34Z",
+  bell: "t:M24 4C14 4 13 14 13 22C13 32 9 34 6 38H42C39 34 35 32 35 22C35 14 34 4 24 4Z|t:M18 40H30Q29 46 24 46Q19 46 18 40Z",
+  talk: "p:M4 6H44V34H26L14 44V34H4Z|d:M13 17H18V23H13ZM22 17H27V23H22ZM31 17H36V23H31Z",
   settings: "p:M20 3H28L29.500 9L34 11.500L40 9.500L44 16.500L39.500 21V27L44 31.500L40 38.500L34 36.500L29.500 39L28 45H20L18.500 39L14 36.500L8 38.500L4 31.500L8.500 27V21L4 16.500L8 9.500L14 11.500L18.500 9Z|d:M24 17A7 7 0 1 0 24 31A7 7 0 1 0 24 17Z",
   lock: "s:M15 22V15A9 9 0 0 1 33 15V22|p:M9 21H39V42H9Z|d:M22 28H26V36H22Z",
   done: "s:M7 25L19 37L42 10",
@@ -110,6 +118,22 @@ function drawItem(item: ItemDef): string {
   if (item.discipline) { const tier = { common: 0, fine: 1, rare: 2 }[item.rarity]; WEAPON[item.discipline]!(p, FORGED[tier]!, tier); } else PIECE[item.id]?.(p);
   return svg(p.out, "0 0 96 96");
 }
+/** What a mission pays, besides items. */
+const PAY = {
+  gold: (p: Pen) => {
+    for (const [x, y] of [[24, 74], [40, 80], [74, 78]] as const) p.shape(`M${x - 11} ${y}A11 7 0 1 1 ${x + 11} ${y}V${y + 5}A11 7 0 0 1 ${x - 11} ${y + 5}Z`, GOLD, [[`M${x - 12} ${y + 1}A11 7 0 0 0 ${x + 12} ${y + 1}V${y + 14}H${x - 12}Z`, dark(GOLD, 0.35)]], 2.6);
+    p.shape("M36 30C18 42 12 64 24 76C36 86 64 86 74 76C84 62 76 42 60 30Z", "#b5532f", [["M36 30C18 42 12 64 24 76C30 82 40 84 48 84C30 72 30 48 44 30Z", dark("#b5532f", 0.4)], ["M60 32C72 42 78 56 74 68C70 54 64 44 54 34Z", "#ffffff", 0.25]]);
+    p.shape("M34 30L24 14L38 19L48 10L58 19L72 14L62 30Z", "#c9683c", [["M34 30L24 14L38 19L42 30Z", dark("#c9683c", 0.35)]]).shape("M32 27H64L66 35H30Z", GOLD, [], 2.8);
+    p.shape("M48 46C41 46 41 53 41 58C41 64 38 65 36 68H60C58 65 55 64 55 58C55 53 55 46 48 46Z", GOLD, [], 2.6);
+  },
+  xp: (p: Pen) => {
+    p.shape("M22 22H74V72H22Z", PAPER, [["M22 22H34V72H22Z", dark(PAPER, 0.24)], ["M22 22H74V30H22Z", dark(PAPER, 0.18)]]);
+    p.shape("M14 14H82Q88 20 82 26H14Q8 20 14 14Z", "#8c4a2f", [["M10 21H88V30H10Z", dark("#8c4a2f", 0.4)]]).shape("M14 70H82Q88 76 82 82H14Q8 76 14 70Z", "#8c4a2f", [["M10 77H88V86H10Z", dark("#8c4a2f", 0.4)]]);
+    p.shape("M48 29L53.500 42L67 43L57 52L60 65L48 58L36 65L39 52L29 43L42.500 42Z", "#8a62d6", [["M48 29L42.500 42L29 43L39 52L36 65L48 58Z", dark("#8a62d6", 0.3)], ["M48 33L51 43L58 44Z", "#ffffff", 0.5]]);
+  },
+};
+export const payArt = (kind: keyof typeof PAY): string => { const known = drawn.get(kind); if (known) return known; const p = new Pen(kind); PAY[kind](p); const art = svg(p.out, "0 0 96 96"); drawn.set(kind, art); return art; };
+
 /** Every item as a picture, drawn the first time it is needed. */
 const drawn = new Map<string, string>();
 export function itemArt(id: string): string {

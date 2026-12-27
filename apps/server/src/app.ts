@@ -115,7 +115,7 @@ export async function buildApp({ db, production, behindProxy = false, webRoot, l
 
   if (webRoot && existsSync(webRoot)) {
     // Built files carry a content hash in their name, so browsers may keep them for good
-    await app.register(fastifyStatic, { root: webRoot, setHeaders: (res, path) => { res.header("cache-control", path.includes("assets") ? "public, max-age=31536000, immutable" : "no-cache"); } });
+    await app.register(fastifyStatic, { root: webRoot, preCompressed: true, setHeaders: (res, path) => { res.header("cache-control", path.includes("assets") ? "public, max-age=31536000, immutable" : "no-cache"); } });
   }
   app.setNotFoundHandler((_request, reply) => reply.status(404).send({ error: "not_found", message: "Not found." } satisfies ApiErrorBody));
   return app;

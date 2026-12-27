@@ -11,11 +11,24 @@ export const DISCIPLINE_INFO: Record<Discipline, { name: string; line: string }>
 export const PLACES = {
   "training-yard": "Training Yard",
   "ash-road": "Ash Road",
+  "bandit-camp": "Bandit Camp",
   forge: "Broken Forge",
   "lantern-valley": "Lantern Valley",
+  "old-temple": "Hushed Temple",
   "kiln-heart": "Heart of the Kiln",
 } as const;
 export type Place = keyof typeof PLACES;
+
+/** What travellers say about them. */
+export const PLACE_LINES: Record<Place, string> = {
+  "training-yard": "Straw, sweat, and Master Doju. Everybody starts here.",
+  "ash-road": "The mountain road that brings the village its bread. Slag hounds have learned that too.",
+  "bandit-camp": "Tents behind a fence of stolen timber. The bell on the watchtower has no voice.",
+  forge: "Cold for the first time in ninety years. The roof fell in after the smith walked out.",
+  "lantern-valley": "One lantern for everybody who never came home.",
+  "old-temple": "Older than Kagaribi, and buried under it. Whoever prays here moves no lips.",
+  "kiln-heart": "Where the first bell was fired. Nobody goes down there unless something wakes.",
+};
 
 export const HOME = { id: "kagaribi", name: "Kagaribi", line: "Village of Kilns" } as const;
 

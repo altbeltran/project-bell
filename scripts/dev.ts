@@ -16,7 +16,7 @@ const port = Number(process.env.PORT ?? 5173), host = lan ? "0.0.0.0" : "localho
 
 const database = await startLocalDatabase(resolve(root, ".data/postgres"), true);
 const db = openDatabase(database.appUrl);
-if (built) await build({ root: webRoot, logLevel: "warn" });
+if (built) { await build({ root: webRoot, logLevel: "warn" }); await import("./compress.ts"); }
 const app = await buildApp({ db, production: false, log: false, ...(built && { webRoot: resolve(webRoot, "dist") }) });
 let web: Awaited<ReturnType<typeof createServer>> | undefined;
 if (built) await app.listen({ host, port });

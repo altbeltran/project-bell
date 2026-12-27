@@ -249,6 +249,7 @@ export function Battle({ game, start, opening, resumed, onLeave }: Props) {
 
       <section className="you" ref={vitals} aria-label="You">
         <Face of={cast.find((c) => c.id === PLAYER_ID)!.look} />
+        <b className="you-name">{game.me.name}<small>Level {game.hero.level}</small></b>
         <div className="vital"><span>Health</span><b>{me.hp}<small> / {you.stats.hp}</small></b><Bar kind="hp" value={me.hp} max={you.stats.hp} extra={me.shield} label="Your health" /></div>
         <div className="vital"><span>Chakra</span><b>{me.chakra}</b><Bar kind="chakra" value={me.chakra} max={RULES.chakraMax} ghost={selected && choosing ? Math.max(0, Math.min(selected.chakra, me.chakra)) : 0} label="Your chakra" /></div>
         <Conditions fighter={me} />
@@ -280,7 +281,7 @@ export function Battle({ game, start, opening, resumed, onLeave }: Props) {
               aria-disabled={!usable(a)} aria-describedby={on ? undefined : `why-${a.id}`}
               onPointerEnter={(e) => { if (e.pointerType === "mouse") setHovered(a.id); }} onPointerLeave={() => setHovered(null)}
               onFocus={(e) => { if (e.currentTarget.matches(":focus-visible")) setPicked(a.id); }} onClick={() => press(a)}>
-              {a.kind === "ultimate" && <i className="charge" style={{ width: `${me.gauge}%` }} />}
+              {a.kind === "ultimate" && <i className="charge" style={{ height: `${me.gauge}%` }} />}
               <JutsuSign id={a.id} />
               <span className="name">{a.name}</span>
               <span className="cost">
@@ -339,7 +340,7 @@ function Enemy({ setup, look, state, name, aimed, ghost, threat, onAim }: { setu
     <button className={`enemy${aimed ? " aimed" : ""}`} aria-pressed={aimed} disabled={fallen} aria-label={`${name}, ${state.hp} health`} onClick={aim}>
       <span className="who"><Face of={look} /><b>{setup.name}{numberIn(name) && ` ${numberIn(name)}`}</b>{setup.elements[0] && <ElementMark element={setup.elements[0]} />}<small>{fallen ? "Fallen" : state.hp}</small></span>
       <Bar kind="hp foe" value={state.hp} max={setup.stats.hp} extra={state.shield} ghost={ghost} label={`${name} health`} />
-      {setup.boss && <span className="boss"><span>Poise</span><Bar kind="poise" value={state.poise} max={setup.boss.poise} label="Poise" />{heat && <span className="heat">Heat {state.heat}<i>{"●".repeat(state.heat)}{"○".repeat(heat.max - state.heat)}</i></span>}</span>}
+      {setup.boss && <span className="boss"><span>Poise</span><Bar kind="poise" value={state.poise} max={setup.boss.poise} label="Poise" />{heat && <span className="heat" role="img" aria-label={`Heat ${state.heat} of ${heat.max}`}>Heat{Array.from({ length: heat.max }, (_, i) => <i key={i} className={i < state.heat ? "on" : ""} />)}</span>}</span>}
       {!fallen && <Conditions fighter={state} />}
       {heavy && <span className="threat">Next: <b>{heavy.name}</b>, about {threat(heavy)} damage</span>}
     </button>

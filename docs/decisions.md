@@ -6,6 +6,9 @@ Technical decisions, newest first.
 | --- | --- | --- | --- |
 | 2026-12-27 | The game is called Shinobi Realms. Packages, tables and ids keep their old names | Players never see them. Recorded fights, constraints and the ledger's history depend on them, and renaming would add risk without a benefit | |
 | 2026-12-27 | Characters are SVG drawn in the browser; scenes, logo and frames are SVG files built by `npm run art` | Any mix of hair, clothes and colours works everywhere from one drawing, at any size, with nothing to license. It is not the painted art a commercial release needs | Painted art is commissioned |
+| 2026-12-27 | The look changes from ink at night to a sunlit ink cartoon, with wooden controls and parchment | Dark panels over dark scenes read as a dashboard, not as an anime ninja RPG | Painted art is commissioned |
+| 2026-12-27 | Buildings and people in the village are the way into the other screens. A rail with the same places stays on the left | It feels like a place, and nobody has to search | Play-tests |
+| 2026-12-27 | `npm run build` writes Brotli copies of text files, and the server sends those | The drawings are text and shrink to a fifth, with no work for the server at run time | A CDN does it |
 | 2026-12-27 | Levels change the stats that go into a fight, never the rules | The engine, its tests and all recorded fights stay valid | |
 | 2026-12-27 | Fights at the Training Yard pay nothing | Paid practice without limit would be the best way to earn, and the dullest | |
 | 2026-12-27 | A lost stage can be tried again at once, with no cost. Giving up a mission loses its stages | Losing already costs time. A second penalty would only push people to leave | Play-tests |

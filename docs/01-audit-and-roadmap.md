@@ -118,8 +118,9 @@ The browser sends only choices: which mission, which action, how many points whe
 | --- | --- | --- | --- |
 | **M0** Audit and design | This document and the [art direction](02-art-direction.md) | Decisions are written down | Done |
 | **M1** Playable RPG | Brand, main menu, character creation, village, profile, levels, attributes, unlocks, mission board, chapter one, rewards, gear, new combat scenes | A new player can go from the title to a boss kill and feel stronger for it | Built, not yet tested by players |
-| **M2** Depth | Jutsu library, upgrades and loadouts, Support, shops, materials and drops, A and S rank missions, more bosses | Two players at the same level can have clearly different builds | Next |
-| **M3** World | World map, more regions, conversations, side stories | Every region has its own people, enemies and boss | |
+| **Visual overhaul** | New characters, places, screens, fight effects and a map of the first region, in the [art direction](02-art-direction.md) of a sunlit ink cartoon. The [visual audit](visual-audit.md) compares before and after | Every screen follows the direction, on phones too | Done in code-drawn art. Painted art is still needed |
+| **M2** Depth | Jutsu upgrades and loadouts, Support, shops, materials and drops, A and S rank missions, more bosses | Two players at the same level can have clearly different builds | Next |
+| **M3** World | More regions on the map, conversations, side stories | Every region has its own people, enemies and boss | |
 | **M4** People | Login, friends, clans, Shadow Duels, ratings, seasons | A match is fair and a result cannot be faked | |
 | **M5** Live service | Emblem, cosmetics, events, payments, operations tools | Purchases are verified by the server and never sell power | |
 
