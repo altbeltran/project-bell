@@ -2,7 +2,6 @@ import { ENCOUNTERS, STATUS_NAMES } from "@bell/content";
 import { RULES, actionOf, setupOf } from "@bell/engine";
 import type { BattleEvent, BattleSetup, FighterSetup, FighterState } from "@bell/engine";
 import type { StartBattle } from "@bell/contracts";
-import type { Look } from "./stage/figures.ts";
 
 /** Fighters before anything has happened, so the enemy's opening moves can be shown one by one. */
 export const untouched = (setup: BattleSetup): FighterState[] =>
@@ -46,8 +45,8 @@ export function displayNames(setup: BattleSetup): Record<string, string> {
   return names;
 }
 
-/** Two or three characters that stand for a fighter in the turn order, such as "C2". */
-export const badge = (name: string) => (name === "You" ? name : name.replace(/^The /, "")[0] + (/\d+$/.exec(name)?.[0] ?? ""));
+/** The number that tells apart two foes of the same kind, if there is one. */
+export const numberIn = (name: string): string | null => / (\d+)$/.exec(name)?.[1] ?? null;
 
 /** One sentence per event for screen readers. Events that add nothing return null. */
 export function sentence(setup: BattleSetup, names: Record<string, string>, e: BattleEvent): string | null {
@@ -73,11 +72,6 @@ export const disciplineOf = (f: FighterSetup): StartBattle["discipline"] | null 
   for (const [jutsu, discipline] of Object.entries(SIGNATURE)) if (f.actions.some((a) => a.id === jutsu)) return discipline;
   return null;
 };
-
-export function lookOf(f: FighterSetup): Look {
-  const kind = f.id.replace(/-\d+$/, "");
-  return disciplineOf(f) ?? (kind === "hound" || kind === "smith" || kind === "moth" || kind === "kiln-mother" ? kind : "hound");
-}
 
 /** The request that would start the same fight again. */
 export function sameAgain(encounter: string, setup: BattleSetup): StartBattle {

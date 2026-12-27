@@ -1,11 +1,25 @@
-import { useEffect, useState } from "react";
-import type { BattleView, Me, StartBattle } from "@bell/contracts";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import type { BattleView, Me } from "@bell/contracts";
 import type { BattleEvent } from "@bell/engine";
 import { RequestFailed, api } from "./api.ts";
 import { sound } from "./audio/sound.ts";
-import { Battle } from "./ui/Battle.tsx";
-import { Home } from "./ui/Home.tsx";
+import { go, useRoute } from "./route.ts";
+import { Create } from "./ui/Create.tsx";
+import { Gear } from "./ui/Gear.tsx";
+import { Missions } from "./ui/Missions.tsx";
+import { Ninja } from "./ui/Ninja.tsx";
+import type { Game } from "./ui/pieces.tsx";
+import { Settings } from "./ui/Settings.tsx";
+import { ROOMS, Shell } from "./ui/Shell.tsx";
+import type { Room } from "./ui/Shell.tsx";
+import { Title } from "./ui/Title.tsx";
+import { Training } from "./ui/Training.tsx";
 import { Turn } from "./ui/Turn.tsx";
+import { Village } from "./ui/Village.tsx";
+
+// Drawing fights takes more code than everything else together, so it is fetched while the player looks around
+const loadBattle = () => import("./ui/Battle.tsx").then((m) => ({ default: m.Battle }), () => { throw new RequestFailed(null); });
+const Battle = lazy(loadBattle);
 
 interface Fight {
   battle: BattleView;
@@ -15,16 +29,17 @@ interface Fight {
 }
 
 export function App() {
-  const [me, setMe] = useState<Me | null>(null);
-  const [fight, setFight] = useState<Fight | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [me, setMe] = useState<Me | null>(null), [fight, setFight] = useState<Fight | null>(null), [error, setError] = useState<string | null>(null);
+  const [screen, detail] = useRoute(), settings = useRef<HTMLDialogElement>(null);
 
+  /** Asks the server where things stand, including a fight that is still open. */
   const load = async () => {
     setError(null);
     try {
       const who = await api.session();
       const { battle } = await api.current();
-      if (battle) setFight({ battle, opening: [], resumed: true });
+      if (battle) await loadBattle();
+      setFight(battle && { battle, opening: [], resumed: true });
       setMe(who);
     } catch (e) {
       setError((e as Error).message);
@@ -38,9 +53,18 @@ export function App() {
     return () => { removeEventListener("pointerdown", unlock); removeEventListener("keydown", unlock); };
   }, []);
 
-  const start = async (request: StartBattle) => {
+  const inside = me?.character != null && screen !== "";
+  useEffect(() => { if (inside) loadBattle().catch(() => {}); }, [inside]);
+  useEffect(() => {
+    if (screen === "") document.title = "Shinobi Realms";
+    // Nobody can be in the village before they exist, or be created twice
+    if (me && screen !== "" && !fight) { if (!me.character && screen !== "create") go("create"); else if (me.character && !(screen in ROOMS)) go("village"); }
+  }, [me, screen, fight]);
+
+  const start: Game["fight"] = async (begin) => {
+    await loadBattle();
     try {
-      const { battle, events } = await api.start(request);
+      const { battle, events } = await begin();
       setFight({ battle, opening: events, resumed: false });
     } catch (e) {
       // Another tab already has a fight open: go to it
@@ -49,16 +73,32 @@ export function App() {
       setFight({ battle: open, opening: [], resumed: true });
     }
   };
-  const leave = async () => {
-    setMe(await api.me().catch(() => me));
+  const leave = async (to: string) => {
+    setMe(await api.me());
     setFight(null);
+    go(to);
   };
+  const resume = async () => { await load(); go("village"); };
 
-  const screen = () => {
-    if (error) return <main className="notice"><h1>Project Bell</h1><p role="alert">{error}</p><button className="primary" onClick={load}>Try again</button></main>;
-    if (!me) return <main className="notice"><p>Lighting the lanterns…</p></main>;
-    if (fight) return <Battle key={fight.battle.id} start={fight.battle} opening={fight.opening} resumed={fight.resumed} onAgain={start} onLeave={leave} />;
-    return <Home me={me} onStart={start} />;
+  const view = () => {
+    if (screen === "") return <Title me={me} error={error} fighting={fight !== null && me?.character != null} onRetry={load} onResume={resume} onSettings={() => settings.current?.showModal()} />;
+    if (error || !me) return <Loading error={error} onRetry={load} />;
+    if (!me.character) return <Create onDone={(created) => { setMe(created); go("village"); }} />;
+    const game: Game = { me, hero: me.character, act: async (change) => setMe(await change()), fight: start };
+    if (fight) return <Suspense fallback={<Loading error={null} onRetry={load} />}><Battle key={fight.battle.id} game={game} start={fight.battle} opening={fight.opening} resumed={fight.resumed} onLeave={leave} /></Suspense>;
+    const room = (screen in ROOMS ? screen : "village") as Room;
+    return (
+      <Shell game={game} room={room} onSettings={() => settings.current?.showModal()}>
+        {room === "village" ? <Village game={game} /> : room === "missions" ? <Missions game={game} chosen={detail} /> : room === "ninja" ? <Ninja game={game} tab={detail} /> : room === "gear" ? <Gear game={game} /> : <Training game={game} />}
+      </Shell>
+    );
   };
-  return <>{screen()}<Turn /></>;
+  return <>{view()}<Settings dialog={settings} guest={me?.character != null} /><Turn /></>;
 }
+
+const Loading = ({ error, onRetry }: { error: string | null; onRetry: () => void }) => (
+  <main className="notice">
+    <img src="/art/brand/emblem.svg" alt="" className={error ? "" : "tolling"} />
+    {error ? <><p role="alert" className="failure">{error}</p><button className="button gold" onClick={onRetry}>Try again</button></> : <p role="status">Lighting the lanterns…</p>}
+  </main>
+);

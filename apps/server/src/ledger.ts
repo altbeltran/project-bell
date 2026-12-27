@@ -1,5 +1,5 @@
 import { isDuplicate } from "./db.ts";
-import type { Tx } from "./db.ts";
+import type { Db, Tx } from "./db.ts";
 
 export type WalletOwner = { kind: "character"; id: string } | { kind: "system"; key: string };
 
@@ -50,4 +50,10 @@ export async function post(tx: Tx, p: Posting): Promise<void> {
     { transaction_id: transaction.id, wallet_id: from, amount: -p.amount },
     { transaction_id: transaction.id, wallet_id: to, amount: p.amount },
   ]).execute();
+}
+
+/** Gold a character holds. The wallet appears with the first payment. */
+export async function balanceOf(db: Db | Tx, characterId: string): Promise<number> {
+  const row = await db.selectFrom("wallets").select("balance").where("owner_kind", "=", "character").where("owner_id", "=", characterId).where("currency", "=", "mon").executeTakeFirst();
+  return Number(row?.balance ?? 0);
 }

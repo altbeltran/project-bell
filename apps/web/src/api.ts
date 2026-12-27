@@ -1,4 +1,4 @@
-import type { ApiErrorBody, BattleView, Me, StartBattle, TakeTurn, TurnResult } from "@bell/contracts";
+import type { ApiErrorBody, BattleView, ChooseElement, CreateCharacter, Me, SetAttributes, StartBattle, TakeTurn, TurnResult, WearItem } from "@bell/contracts";
 
 export class RequestFailed extends Error {
   readonly body: ApiErrorBody | null;
@@ -23,7 +23,17 @@ async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Pr
 export const api = {
   session: () => call<Me>("POST", "/api/session"),
   me: () => call<Me>("GET", "/api/me"),
+  create: (body: CreateCharacter) => call<Me>("POST", "/api/character", body),
+  attributes: (body: SetAttributes) => call<Me>("POST", "/api/character/attributes", body),
+  element: (body: ChooseElement) => call<Me>("POST", "/api/character/element", body),
+  wear: (body: WearItem) => call<Me>("POST", "/api/character/gear", body),
+  enhance: (item: string, to: number) => call<Me>("POST", `/api/items/${item}/enhance`, { to }),
+  accept: (mission: string) => call<Me>("POST", "/api/missions/accept", { mission }),
+  abandon: () => call<Me>("POST", "/api/missions/abandon"),
+  /** Starts the next fight of the mission that was accepted. */
+  setOut: () => call<TurnResult>("POST", "/api/missions/fight"),
   current: () => call<{ battle: BattleView | null }>("GET", "/api/battles/current"),
+  /** A practice fight. */
   start: (body: StartBattle) => call<TurnResult>("POST", "/api/battles", body),
   turn: (battle: string, body: TakeTurn) => call<TurnResult>("POST", `/api/battles/${battle}/turns`, body),
   forfeit: (battle: string) => call<BattleView>("POST", `/api/battles/${battle}/forfeit`),

@@ -1,15 +1,16 @@
 import { createHash, randomInt } from "node:crypto";
 import { sql } from "kysely";
 import type { Selectable } from "kysely";
-import { CONTENT_VERSION, PLAYER_ID, encounterById, setupEncounter } from "@bell/content";
-import type { BattleView, StartBattle, TakeTurn, TurnResult } from "@bell/contracts";
+import { CONTENT_VERSION, PLAYER_ID, characterFighter, characterStats, encounterById, missionById, missionFight, setupEncounter } from "@bell/content";
+import type { BattleResult, BattleView, StartBattle, TakeTurn, TurnResult } from "@bell/contracts";
 import { ENGINE_VERSION, IllegalAction, applyAction, chooseAction, createBattle, setupOf } from "@bell/engine";
 import type { Action, BattleEvent, BattleSetup, BattleState, Rng } from "@bell/engine";
 import type { Player } from "./accounts.ts";
 import { battleRng, newSeed } from "./battle-rng.ts";
-import type { BattleResult, Database, Db, Tx } from "./db.ts";
+import { change, itemsOf, lockCharacter, lockSworn, sheetOf } from "./characters.ts";
+import type { Database, Db, Tx } from "./db.ts";
 import { ApiError } from "./errors.ts";
-import { post } from "./ledger.ts";
+import { activeRun, afterFight, endRun } from "./missions.ts";
 
 /** How long an unfinished solo fight waits for the player to come back. */
 const RESUME_HOURS = 24;
@@ -63,20 +64,14 @@ async function record(tx: Tx, battleId: string, from: number, log: Recorded[]): 
     .execute();
 }
 
-/** Closes the fight and pays the winner in the same transaction, so neither can happen alone. */
+/** Closes the fight and moves its mission forward in the same transaction, so neither can happen alone. */
 async function finish(
   tx: Tx, player: Player, row: BattleRow, end: { state: BattleState; version: number; winner: 0 | 1; reason: BattleResult["reason"] },
 ): Promise<BattleView> {
   const { state, version, winner, reason } = end;
-  const reward = winner === 0 ? (encounterById(row.encounter_def ?? "")?.reward ?? 0) : 0;
-  if (reward > 0) {
-    await post(tx, {
-      key: `battle:${row.id}:reward`, reason: "battle_reward", ref: { battle: row.id }, currency: "mon",
-      from: { kind: "system", key: "mint:battle" }, to: { kind: "character", id: player.characterId }, amount: reward,
-    });
-  }
+  const mission = row.mission_run_id ? await afterFight(tx, await lockCharacter(tx, player), row.mission_run_id, winner === 0) : undefined;
   await release(tx, player);
-  const result: BattleResult = { winner, reason, reward };
+  const result: BattleResult = { winner, reason, ...(mission && { mission }) };
   await tx.updateTable("battles")
     .set({ state: JSON.stringify(state), version, status: "finished", result: JSON.stringify(result), finished_at: sql<Date>`now()` as unknown as Date, turn_deadline: null })
     .where("id", "=", row.id).execute();
@@ -85,10 +80,6 @@ async function finish(
 
 const release = (tx: Tx, player: Player) =>
   tx.updateTable("characters").set({ active_battle_id: null }).where("id", "=", player.characterId).execute();
-
-/** Locks the character, so that everything one player does with fights happens one at a time. */
-const lockCharacter = (tx: Tx, player: Player) =>
-  tx.selectFrom("characters").select(["name", "active_battle_id"]).where("id", "=", player.characterId).forUpdate().executeTakeFirstOrThrow();
 
 /** Loads the unfinished fight, clearing it away if it has expired or was started by an older engine. */
 async function openBattle(tx: Tx, player: Player, battleId: string | null): Promise<BattleRow | null> {
@@ -109,32 +100,63 @@ export async function currentBattle(db: Db, player: Player): Promise<BattleView 
   });
 }
 
-export async function startBattle(db: Db, player: Player, request: StartBattle): Promise<TurnResult> {
-  const encounter = encounterById(request.encounter);
-  if (!encounter) throw new ApiError(404, "not_found", "That fight does not exist.");
-  return db.transaction().execute(async (tx) => {
-    const character = await lockCharacter(tx, player);
+interface NewFight {
+  setup: BattleSetup;
+  mode: string;
+  encounter: string;
+  run: string | null;
+}
+
+/** Starts a fight and plays it up to the player's first choice. Refused while another is open. */
+const startFight = (db: Db, player: Player, prepare: (tx: Tx, character: Awaited<ReturnType<typeof lockSworn>>) => Promise<NewFight>): Promise<TurnResult> =>
+  db.transaction().execute(async (tx) => {
+    const character = await lockSworn(tx, player);
     const open = await openBattle(tx, player, character.active_battle_id);
     if (open) throw new ApiError(409, "already_fighting", "Finish your current fight first.", view(open));
 
-    const [element_1, element_2] = request.elements;
-    const setup = setupEncounter(encounter, request, character.name, (n) => randomInt(n));
+    const { setup, mode, encounter, run } = await prepare(tx, character);
     const seed = newSeed(), rng = battleRng(seed);
     const opening = createBattle(setup, rng);
     const events = [...opening.events], log: Recorded[] = [];
     const state = runAi(setup, opening.state, rng, events, log);
     const row = await tx.insertInto("battles").values({
-      mode: encounter.mode === "ranked" ? "shadow" : setup.fighters.some((f) => f.boss) ? "boss" : "story",
-      encounter_def: encounter.id, engine_version: ENGINE_VERSION, content_version: CONTENT_VERSION, seed,
+      mode, encounter_def: encounter, mission_run_id: run, engine_version: ENGINE_VERSION, content_version: CONTENT_VERSION, seed,
       setup: JSON.stringify(setup), state: JSON.stringify(state), version: log.length, result: null, turn_deadline: inOneDay(), finished_at: null,
     }).returningAll().executeTakeFirstOrThrow();
     await tx.insertInto("battle_participants").values({ battle_id: row.id, character_id: player.characterId, side: 0 }).execute();
     await record(tx, row.id, 0, log);
-    await tx.updateTable("characters").set({ discipline: request.discipline, element_1, element_2, active_battle_id: row.id }).where("id", "=", player.characterId).execute();
+    await tx.updateTable("characters").set({ active_battle_id: row.id }).where("id", "=", player.characterId).execute();
     if (state.winner === null) return { battle: view(row), events };
     return { battle: await finish(tx, player, row, { state, version: log.length, winner: state.winner, reason: "fought" }), events };
   });
+
+const modeOf = (setup: BattleSetup) => (setup.mode === "ranked" ? "shadow" : setup.fighters.some((f) => f.boss) ? "boss" : "story");
+
+/** A practice fight: any style at full strength. It changes nothing about the character and pays nothing. */
+export async function startBattle(db: Db, player: Player, request: StartBattle): Promise<TurnResult> {
+  const encounter = encounterById(request.encounter);
+  if (!encounter) throw new ApiError(404, "not_found", "That fight does not exist.");
+  return startFight(db, player, async (_tx, character) => {
+    const setup = setupEncounter(encounter, request, character.name, (n) => randomInt(n));
+    return { setup, mode: modeOf(setup), encounter: encounter.id, run: null };
+  });
 }
+
+/** The next fight of the accepted mission, with the character exactly as stored. */
+export const fightMission = (db: Db, player: Player): Promise<TurnResult> => startFight(db, player, async (tx, row) => {
+  const run = await activeRun(tx, row.id), mission = run && missionById(run.mission_def);
+  if (!mission || !mission.stages[run.stage]) throw new ApiError(409, "not_allowed", "Accept a mission first.");
+  const sheet = await sheetOf(tx, row), stats = characterStats(sheet, await itemsOf(tx, row.id));
+  const setup = missionFight(mission, run.stage, characterFighter({ ...sheet, name: row.name, stats }));
+  return { setup, mode: modeOf(setup), encounter: `${mission.id}/${run.stage}`, run: run.id };
+});
+
+/** Gives up the accepted mission. It can be accepted again, from its first stage. */
+export const abandonMission = (db: Db, player: Player): Promise<void> => change(db, player, async (tx, row) => {
+  const open = await openBattle(tx, player, row.active_battle_id);
+  if (open) throw new ApiError(409, "already_fighting", "Finish your current fight first.", view(open));
+  await endRun(tx, row.id, "abandoned");
+});
 
 /** Loads a fight only if this player takes part in it. Anyone else is told it does not exist. */
 async function ownBattle(tx: Tx, player: Player, battleId: string): Promise<BattleRow> {

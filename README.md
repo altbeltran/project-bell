@@ -1,6 +1,12 @@
-# Project Bell
+<img src="apps/web/public/art/brand/icon.svg" alt="" width="88">
 
-Code name for an original browser ninja RPG. Built so far: the foundation and a playable combat prototype with placeholder art. You pick a discipline and two elements, then fight in short turn-based battles, on a phone held sideways or on a computer. The server decides every result.
+# Shinobi Realms
+
+*Forge Your Legacy. Master Your Destiny.*
+
+An original online ninja RPG for the browser, on a phone held sideways or on a computer. Create a ninja, take missions from the village of Kagaribi, win short turn-based fights, and grow stronger for the next one. The server decides every result.
+
+**Playable today:** character creation, the village, 14 missions with a first story chapter and a boss, levels, attributes, jutsu that unlock, gear that can be strengthened, and a training yard. **Not there yet:** a login (your ninja lives in one browser), shops, a world map, clans and duels. See the [roadmap](docs/01-audit-and-roadmap.md#5-roadmap).
 
 ## Run it
 
@@ -21,20 +27,24 @@ Open http://localhost:5173. Your progress is kept in `.data/`; delete that folde
 | `npm run check` | Everything CI checks except the build, dependency audit and secret scan |
 | `npm test` | Rules, server and database tests |
 | `npm run fuzz -- 100000` | Random fights, looking for crashes, stalls and impossible values |
-| `npm run balance` | Win rates. Fails outside 45–55% |
+| `npm run balance` | Win rates. Fails if a discipline or element leaves 45–55%, or a mission is too hard for its level |
+| `npm run art` | Builds the scenes, logo and frames again after a change in `art/` |
 
 ## Where things are
 
 | Folder | Holds |
 | --- | --- |
 | `packages/engine` | Combat rules. Depends on nothing, not even the clock |
-| `packages/content` | Disciplines, jutsu, enemies, and the text that explains them |
+| `packages/content` | Disciplines, jutsu, enemies, missions, items, levels, and the text that explains them |
 | `packages/contracts` | What the browser and server say to each other |
-| `apps/server` | Accounts, fights, the currency ledger, and database migrations |
-| `apps/web` | Screens, the drawn stage, and sound |
-| `scripts` | Development server, balance report, random-fight test, import guard |
+| `apps/server` | Accounts, characters, missions, fights, the currency ledger, and database migrations |
+| `apps/web` | Screens, the drawn characters and stage, and sound |
+| `art` | Source of the scenes, logo and frames |
+| `scripts` | Development server, balance report, random-fight test, art builder, import guard |
 
-Changing something? Read the [combat rules](docs/combat-rules.md), [how to add a jutsu](docs/adding-a-jutsu.md) and the [decision log](docs/decisions.md). For the bigger picture, see the [architecture](docs/05-architecture.md) and [database design](docs/06-database-design.md).
+The packages are called `@bell/...` after the project's first code name. Players never see it.
+
+Changing something? Read the [combat rules](docs/combat-rules.md), [how to add a jutsu](docs/adding-a-jutsu.md) and the [decision log](docs/decisions.md). For the bigger picture, see the [audit and roadmap](docs/01-audit-and-roadmap.md), [art direction](docs/02-art-direction.md), [architecture](docs/05-architecture.md) and [database design](docs/06-database-design.md).
 
 ## Run it on a server
 

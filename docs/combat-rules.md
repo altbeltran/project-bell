@@ -1,6 +1,6 @@
 # Combat rules
 
-How fights work in the code today. The values live in [rules.ts](../packages/engine/src/rules.ts), and jutsu in [jutsu.ts](../packages/content/src/jutsu.ts). If this page and the code disagree, the code is right.
+How fights work in the code today. The values live in [rules.ts](../packages/engine/src/rules.ts), and jutsu in [jutsu.ts](../packages/content/src/jutsu.ts). If this page and the code disagree, the code is right. In the code, elements have older ids: Fire is `ember`, Wind `thorn`, Earth `stone`, Lightning `storm`, Water `tide`.
 
 ## A turn, in order
 
@@ -28,7 +28,7 @@ Each attack uses exactly four random numbers (blindness, evasion, critical, luck
 
 ## Elements
 
-Ember → Thorn → Stone → Storm → Tide → Ember. Each beats the next. A fighter's **first** element decides what hurts them.
+Fire → Wind → Earth → Lightning → Water → Fire. Each beats the next. A fighter's **first** element decides what hurts them.
 
 | | Strong | Weak |
 | --- | ---: | ---: |
@@ -42,11 +42,11 @@ A **ringing** jutsu marks the target with its element. A **detonating** jutsu wi
 | Elements | Name | Hit | Also |
 | --- | --- | ---: | --- |
 | Same twice | Overtone | +25% | |
-| Ember, Thorn | Wildfire | +10% | Burns the target and a second enemy: 16% of attack, 3 turns |
-| Thorn, Stone | Rootbreak | +10% | Defence −30%, 3 turns |
-| Stone, Storm | Shatter | +10% | Destroys the shield first. No shield: +25% instead |
-| Storm, Tide | Conduction | +10% | 40% of the damage to every other enemy. Nobody else: +25% instead |
-| Tide, Ember | Steam | +10% | Target misses 25% of attacks, 2 turns |
+| Fire, Wind | Wildfire | +10% | Burns the target and a second enemy: 16% of attack, 3 turns |
+| Wind, Earth | Rootbreak | +10% | Defence −30%, 3 turns |
+| Earth, Lightning | Shatter | +10% | Destroys the shield first. No shield: +25% instead |
+| Lightning, Water | Conduction | +10% | 40% of the damage to every other enemy. Nobody else: +25% instead |
+| Water, Fire | Steam | +10% | Target misses 25% of attacks, 2 turns |
 
 ## Statuses
 
@@ -71,11 +71,23 @@ Nothing ever skips a turn completely. Delays only push it back.
 
 - **Announced attack.** On every fourth turn the boss prepares, and its next action is the heavy attack. Everyone sees it coming.
 - **Poise.** Each hit removes 6, a strong element 10 more, and a resonance 34 more. At zero the announced attack is cancelled, the boss's turn is delayed by 60 and its defence drops 25% for 2 turns. Then the bar refills.
-- **Heat** (Kiln Mother). +6% damage per level, up to 5. A Tide jutsu removes 2. Guarding her heavy attack removes all of it.
+- **Heat** (Kiln Mother). +6% damage per level, up to 5. A Water jutsu removes 2. Guarding her heavy attack removes all of it.
+
+## Levels, points and gear
+
+A fight never looks up a level. The server turns the character into plain stats first ([progression.ts](../packages/content/src/progression.ts)), and those are fixed for the whole fight.
+
+| Source | Effect |
+| --- | --- |
+| Level | Health and attack grow from 40% of the full value at level 1 to 100% at level 40. Defence, speed and critical chance do not grow |
+| Points, 3 per level, at most 30 in one attribute | +1% attack, +1% health, +2% defence, +1 speed or +2% critical chance |
+| Gear, 6 places | A few percent each. Strengthening adds a tenth of the item's own bonus per step, up to +10, and never fails |
+
+Enemies are written at full strength and scaled to the mission's level, with an allowance for the points and gear a player has by then. Practice and ranked fights ignore levels, points and gear: everybody has full stats.
 
 ## Making sure fights end
 
-From each fighter's 15th turn, their damage rises 10% per turn. After 400 actions the side with more health left, by percentage, wins. In 100,000 random fights the longest took 54 actions.
+From each fighter's 15th turn, their damage rises 10% per turn. After 400 actions the side with more health left, by percentage, wins. In 100,000 random fights the longest took 66 actions.
 
 ## Fair and repeatable
 

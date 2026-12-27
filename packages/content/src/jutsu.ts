@@ -36,8 +36,8 @@ const DISCIPLINE_JUTSU: Record<Discipline, Template[]> = {
     { id: "thousand-petals", name: "Thousand Petals", element: "attuned", power: 186, chakra: 35, cooldown: 3, time: 115, target: "enemy", effects: [{ type: "exploit", percent: 25 }] },
   ],
   warden: [
-    { id: "sunder", name: "Sunder", element: "attuned", power: 126, chakra: 20, cooldown: 3, time: 100, target: "enemy", effects: [status("sunder", 2, 20)] },
-    { id: "bulwark", name: "Bulwark", element: "attuned", power: 0, chakra: 25, cooldown: 4, time: 90, target: "self", effects: [{ type: "shield", percent: 134 }] },
+    { id: "sunder", name: "Breaking Palm", element: "attuned", power: 126, chakra: 20, cooldown: 3, time: 100, target: "enemy", effects: [status("sunder", 2, 20)] },
+    { id: "bulwark", name: "Iron Body", element: "attuned", power: 0, chakra: 25, cooldown: 4, time: 90, target: "self", effects: [{ type: "shield", percent: 134 }] },
     { id: "answering-stance", name: "Answering Stance", element: "attuned", power: 0, chakra: 20, cooldown: 4, time: 80, target: "self", effects: [status("riposte", 1, 21, "self")] },
     { id: "mountain-fall", name: "Mountain Fall", element: "attuned", power: 205, chakra: 40, cooldown: 4, time: 125, target: "enemy", effects: [] },
   ],
@@ -50,8 +50,8 @@ const ELEMENT_JUTSU: Record<Element, Template[]> = {
     { id: "kiln-breath", name: "Kiln Breath", element: "ember", power: 165, chakra: 30, cooldown: 3, time: 110, target: "enemy", effects: [DETONATE] },
   ],
   thorn: [
-    { id: "briar-seal", name: "Briar Seal", element: "thorn", power: 95, chakra: 15, cooldown: 2, time: 95, target: "enemy", effects: [RING, status("slow", 2, 10)] },
-    { id: "splitting-root", name: "Splitting Root", element: "thorn", power: 150, chakra: 30, cooldown: 3, time: 110, target: "enemy", effects: [DETONATE, status("bleed", 2, 10)] },
+    { id: "briar-seal", name: "Whisper Cut", element: "thorn", power: 95, chakra: 15, cooldown: 2, time: 95, target: "enemy", effects: [RING, status("slow", 2, 10)] },
+    { id: "splitting-root", name: "Razor Gale", element: "thorn", power: 150, chakra: 30, cooldown: 3, time: 110, target: "enemy", effects: [DETONATE, status("bleed", 2, 10)] },
   ],
   stone: [
     { id: "pebble-omen", name: "Pebble Omen", element: "stone", power: 95, chakra: 15, cooldown: 2, time: 100, target: "enemy", effects: [RING, { type: "shield", percent: 20 }] },
@@ -69,14 +69,32 @@ const ELEMENT_JUTSU: Record<Element, Template[]> = {
 
 const forge = (t: Template, attuned: Element): ActionDef => ({ ...t, kind: "jutsu", element: t.element === "attuned" ? attuned : t.element });
 
-/** The full set of actions for a build: basics, four discipline jutsu, two for each element, one ultimate. */
-export function actionsFor(discipline: Discipline, elements: readonly [Element, Element]): ActionDef[] {
-  const [attuned] = elements;
+/** The level at which each jutsu is learned, in the order they are listed above. */
+const LEARNED = { discipline: [1, 2, 4, 7], first: [1, 3], second: [5, 8], ultimate: 6 } as const;
+export const SECOND_ELEMENT_LEVEL = LEARNED.second[0];
+
+export interface Step {
+  level: number;
+  action: ActionDef;
+}
+
+/** Everything a character of this discipline learns, in the order it is shown. */
+export function jutsuPath(discipline: Discipline, elements: readonly Element[]): Step[] {
+  const [attuned = "ember", other] = elements;
+  const steps = (list: readonly Template[], levels: readonly number[], element: Element) => list.map((t, i): Step => ({ level: levels[i]!, action: forge(t, element) }));
   return [
-    STRIKE,
-    GUARD,
-    ...DISCIPLINE_JUTSU[discipline].map((t) => forge(t, attuned)),
-    ...elements.flatMap((e) => ELEMENT_JUTSU[e].map((t) => forge(t, e))),
-    { ...FINAL_TOLL, element: attuned },
+    { level: 1, action: STRIKE },
+    { level: 1, action: GUARD },
+    ...steps(DISCIPLINE_JUTSU[discipline], LEARNED.discipline, attuned),
+    ...steps(ELEMENT_JUTSU[attuned], LEARNED.first, attuned),
+    ...(other ? steps(ELEMENT_JUTSU[other], LEARNED.second, other) : []),
+    { level: LEARNED.ultimate, action: { ...FINAL_TOLL, element: attuned } },
   ];
 }
+
+export const knownActions = (discipline: Discipline, elements: readonly Element[], level: number): ActionDef[] =>
+  jutsuPath(discipline, elements).filter((s) => s.level <= level).map((s) => s.action);
+
+/** The full set of actions for a build: basics, four discipline jutsu, two for each element, one ultimate. */
+export const actionsFor = (discipline: Discipline, elements: readonly [Element, Element]): ActionDef[] =>
+  jutsuPath(discipline, elements).map((s) => s.action);

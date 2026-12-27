@@ -1,6 +1,7 @@
 import type { ActionDef, Effect, Element, ResonanceId, StatusId } from "@bell/engine";
 
-export const ELEMENT_NAMES: Record<Element, string> = { ember: "Ember", thorn: "Thorn", stone: "Stone", storm: "Storm", tide: "Tide" };
+/** Names as players see them. The ids are older and stay, because stored fights use them. */
+export const ELEMENT_NAMES: Record<Element, string> = { ember: "Fire", thorn: "Wind", stone: "Earth", storm: "Lightning", tide: "Water" };
 
 export const STATUS_NAMES: Record<StatusId, string> = {
   guard: "Guarding", might: "Might", evade: "Evasive", riposte: "Countering",
@@ -10,7 +11,7 @@ export const STATUS_NAMES: Record<StatusId, string> = {
 export const RESONANCES: Record<ResonanceId, { name: string; text: string }> = {
   overtone: { name: "Overtone", text: "The hit lands 25% harder." },
   wildfire: { name: "Wildfire", text: "Burns the target and a second enemy." },
-  rootbreak: { name: "Rootbreak", text: "Lowers the target's defence by 30%." },
+  rootbreak: { name: "Erosion", text: "Lowers the target's defence by 30%." },
   shatter: { name: "Shatter", text: "Destroys shields, or hits 25% harder if there is none." },
   conduction: { name: "Conduction", text: "Jumps to every other enemy, or hits 25% harder if alone." },
   steam: { name: "Steam", text: "The target misses a quarter of its attacks." },

@@ -17,10 +17,11 @@
     "migrate": "node apps/server/src/migrate.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p apps/web/tsconfig.json --noEmit",
     "test": "vitest run",
-    "check": "npm run typecheck && npm run check:imports && npm test && npm run fuzz && npm run balance",
+    "check": "npm run typecheck && npm run check:imports && npm run art -- --check && npm test && npm run fuzz && npm run balance",
     "test:rules": "vitest run --project rules",
     "test:server": "vitest run --project server",
     "check:imports": "node scripts/check-imports.ts",
+    "art": "node scripts/art.ts",
     "fuzz": "node scripts/fuzz.ts",
     "balance": "node scripts/balance.ts"
   },

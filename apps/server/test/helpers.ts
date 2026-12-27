@@ -1,6 +1,8 @@
+import { randomBytes } from "node:crypto";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { inject } from "vitest";
-import type { BattleView, StartBattle, TurnResult } from "@bell/contracts";
+import { DEFAULT_APPEARANCE } from "@bell/content";
+import type { BattleView, CreateCharacter, Me, StartBattle, TurnResult } from "@bell/contracts";
 import { chooseAction } from "@bell/engine";
 import { seededRng } from "@bell/engine/testing";
 import { buildApp } from "../src/app.ts";
@@ -16,6 +18,8 @@ export async function startApp(limits: AppOptions["limits"] = { requests: 100_00
 
 export const EASY: StartBattle = { encounter: "ash-road", discipline: "warden", elements: ["tide", "ember"] };
 
+export const NINJA = (): CreateCharacter => ({ name: `T${randomBytes(6).toString("hex")}`, discipline: "warden", element: "tide", appearance: DEFAULT_APPEARANCE });
+
 /** A visitor with a cookie, talking to the server exactly as a browser does. */
 export class Visitor {
   app: FastifyInstance;
@@ -28,9 +32,25 @@ export class Visitor {
     if (set) this.cookie = String(set).split(";")[0]!;
     return r;
   }
-  async signIn() { const r = await this.request("POST", "/api/session"); return r.json(); }
+  async signIn(): Promise<Me> { return (await this.request("POST", "/api/session")).json(); }
+  async me(): Promise<Me> { return (await this.request("GET", "/api/me")).json(); }
+  /** Sends a request that must succeed. */
+  async ok<T = Me>(url: string, body?: unknown): Promise<T> {
+    const r = await this.request("POST", url, body);
+    if (r.statusCode !== 200) throw new Error(`${url}: ${r.body}`);
+    return r.json<T>();
+  }
   async start(b: StartBattle = EASY): Promise<BattleView> { return (await this.request("POST", "/api/battles", b)).json<TurnResult>().battle; }
   turn(b: BattleView, action: string, target: string) { return this.request("POST", `/api/battles/${b.id}/turns`, { turn: b.turn, action, target }); }
+
+  /** Accepts a mission and plays it to the end. Returns the last fight. */
+  async mission(mission: string): Promise<BattleView> {
+    await this.ok("/api/missions/accept", { mission });
+    for (;;) {
+      const end = await this.playOut((await this.ok<TurnResult>("/api/missions/fight")).battle);
+      if (end.result!.winner !== 0 || end.result!.mission!.done) return end;
+    }
+  }
 
   /** Plays sensible moves until the fight is over. */
   async playOut(b: BattleView): Promise<BattleView> {
@@ -45,8 +65,10 @@ export class Visitor {
   }
 }
 
-export async function visitor(app: FastifyInstance): Promise<Visitor> {
+/** Someone who has just finished creating a ninja. */
+export async function visitor(app: FastifyInstance, ninja: Partial<CreateCharacter> = {}): Promise<Visitor> {
   const v = new Visitor(app);
   await v.signIn();
+  await v.ok("/api/character", { ...NINJA(), ...ninja });
   return v;
 }

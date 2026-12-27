@@ -1,0 +1,312 @@
+/* Every screen except the fight. Written for a phone on its side; larger windows follow at the end. */
+
+/* ───────────── Main menu ───────────── */
+
+.title-screen { position: relative; isolation: isolate; height: 100%; overflow: hidden; }
+/* Covers the screen like the scene would alone, but keeps the figure's feet on the roof */
+.picture { --w: max(100cqw, 177.78cqh); position: absolute; width: var(--w); height: calc(var(--w) * 0.5625); left: calc((100cqw - var(--w)) / 2); top: calc((100cqh - var(--w) * 0.5625) * 0.85); }
+.lookout { position: absolute; height: 56%; left: 73%; bottom: 17.6%; }
+.menu { position: absolute; left: max(5cqw, env(safe-area-inset-left)); top: 50%; transform: translateY(-50%); width: min(27rem, 46cqw); display: grid; gap: 0.6rem; justify-items: start; }
+.menu h1 { width: 100%; }
+.menu h1 img { width: 100%; }
+.tagline { font-family: var(--title); font-size: 1rem; text-shadow: 0 1px 6px #000; margin-bottom: 0.4rem; }
+.menu .button { min-width: min(17rem, 100%); min-height: 3rem; }
+.menu .button.gold { font-size: 1.1rem; flex-wrap: wrap; column-gap: 0.7rem; }
+.loading { min-height: 3rem; display: grid; place-items: center; color: var(--gold); }
+.embers i { position: absolute; bottom: -1rem; width: 4px; height: 4px; border-radius: 50%; background: #ffb45c; box-shadow: 0 0 6px 2px rgb(255 140 60 / 0.6); opacity: 0; animation: rise 9s linear infinite; }
+.embers i:nth-child(3n) { width: 3px; height: 3px; animation-duration: 12s; }
+.embers i:nth-child(3n + 1) { animation-duration: 7.5s; }
+.embers i:nth-child(1) { left: 6%; } .embers i:nth-child(2) { left: 14%; animation-delay: -3s; } .embers i:nth-child(3) { left: 22%; animation-delay: -7s; } .embers i:nth-child(4) { left: 31%; animation-delay: -5s; }
+.embers i:nth-child(5) { left: 38%; animation-delay: -1s; } .embers i:nth-child(6) { left: 45%; animation-delay: -9s; } .embers i:nth-child(7) { left: 52%; animation-delay: -4s; } .embers i:nth-child(8) { left: 60%; animation-delay: -6s; }
+.embers i:nth-child(9) { left: 66%; animation-delay: -2s; } .embers i:nth-child(10) { left: 73%; animation-delay: -6.5s; } .embers i:nth-child(11) { left: 80%; animation-delay: -8s; } .embers i:nth-child(12) { left: 86%; animation-delay: -3.5s; }
+.embers i:nth-child(13) { left: 92%; animation-delay: -5.5s; } .embers i:nth-child(14) { left: 97%; animation-delay: -1.5s; }
+@keyframes rise { 0% { transform: none; opacity: 0; } 10% { opacity: 0.9; } 70% { opacity: 0.6; } 100% { transform: translate(5rem, -100cqh); opacity: 0; } }
+
+/* ───────────── Creating a character ───────────── */
+
+.create { position: relative; isolation: isolate; height: 100%; display: grid; grid-template: 100% / minmax(0, 0.62fr) minmax(0, 1fr); padding-right: var(--right); }
+.mirror { position: relative; display: grid; justify-items: center; align-items: end; min-height: 0; overflow: hidden; }
+.mirror .person { grid-area: 1 / 1; height: 98%; align-self: end; }
+.mirror .button { grid-area: 1 / 1; margin-bottom: var(--bottom); z-index: 1; }
+.create form { margin: 0.4rem 0; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); gap: 0.5rem; }
+.create header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.create h1 { font-size: 1.15rem; white-space: nowrap; }
+.steps { display: flex; gap: 0.1rem; }
+.steps button { padding: 0 0.5rem; min-height: 2.25rem; font-size: 0.875rem; font-weight: 700; color: var(--muted); border-bottom: 2px solid transparent; }
+.steps [aria-current] { color: var(--paper); border-color: var(--gold); }
+.create .scroll, .bag .scroll { padding: 0.15rem 0.5rem 0.15rem 0.15rem; }
+.create .tale { margin-block: 0.9rem 0.5rem; }
+.panel > footer { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0.5rem; }
+.panel > footer .failure { flex-basis: 100%; }
+.create footer .gold { min-width: 11rem; }
+/* With little height, only the chosen discipline is described, so that the elements fit below */
+@container game (max-height: 560px) {
+  .create .cards { grid-template-columns: 1fr 1fr; }
+  .create .option.card { grid-template-columns: auto 1fr; padding: 0.25rem 0.4rem; }
+  .create .option.card span { display: none; }
+  .create .option.card .sign { grid-row: auto; width: 1.9rem; height: 1.9rem; }
+  .create .option.card b { align-self: center; }
+  .create .options { margin-bottom: 0.6rem; }
+}
+@container game (min-height: 561px) { .chosen-path { display: none; } }
+@container game (max-width: 639px) {
+  .create h1 { position: absolute; clip-path: inset(50%); }
+  .steps { flex: 1; justify-content: space-between; }
+}
+.field { display: grid; gap: 0.3rem; font-family: var(--title); font-weight: 700; font-size: 1.05rem; }
+.field + .hint, .field + .failure { margin-top: 0.4rem; }
+.field input { height: 3rem; padding: 0 0.9rem; font-size: 1.25rem; background: #0c0a16; border: 1px solid var(--gold); }
+.field input[aria-invalid="true"] { border-color: var(--red); }
+
+/* ───────────── The village around every room ───────────── */
+
+.shell { position: relative; isolation: isolate; height: 100%; display: grid; grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr); }
+.shell::after { content: ""; position: absolute; z-index: -1; inset: 0; background: rgb(10 8 20 / 0.42); }
+.shell.village::after { background: linear-gradient(90deg, rgb(10 8 20 / 0.5), transparent 40% 60%, rgb(10 8 20 / 0.5)); }
+.shell > .scene, .shell::after { grid-area: 1 / 1 / 3 / 3; }
+
+.topbar { grid-column: 1 / 3; display: flex; align-items: center; gap: 0.75rem; height: 2.9rem; padding: 0 var(--right) 0 var(--left); background: linear-gradient(#17122a, rgb(23 18 42 / 0.92)); border-bottom: 1px solid var(--gold); }
+.me { position: relative; display: flex; align-items: center; gap: 0.5rem; color: inherit; text-decoration: none; min-width: 0; }
+.me .face { width: 2.4rem; height: 2.4rem; border: 1px solid var(--gold); }
+.level { position: absolute; left: 1.55rem; bottom: -0.15rem; min-width: 1.25rem; padding: 0 0.2rem; text-align: center; font-size: 0.75rem; font-weight: 700; line-height: 1.15rem; background: var(--gold); color: #2a1703; }
+.who-am-i { display: grid; line-height: 1.15; padding-left: 0.25rem; }
+.who-am-i b { white-space: nowrap; }
+.who-am-i small { font-size: 0.75rem; color: var(--gold); }
+.topbar .xp { flex: 1; max-width: 20rem; display: flex; align-items: center; gap: 0.5rem; margin-right: auto; }
+.topbar .xp .bar { flex: 1; min-width: 3rem; }
+.topbar .xp small { font-size: 0.75rem; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.topbar .gold-sum { font-size: 1rem; }
+
+.rail { display: grid; grid-auto-rows: minmax(0, 1fr); align-content: stretch; width: calc(3.6rem + env(safe-area-inset-left)); padding: 0 0 env(safe-area-inset-bottom) env(safe-area-inset-left); background: rgb(18 14 34 / 0.93); border-right: 1px solid var(--rule); }
+.rail a { position: relative; display: grid; justify-items: center; align-content: center; gap: 0.1rem; font-size: 0.75rem; color: var(--muted); text-decoration: none; border-left: 3px solid transparent; }
+.rail .sign { width: 1.4rem; height: 1.4rem; }
+.rail [aria-current] { color: var(--paper); border-color: var(--gold); background: linear-gradient(90deg, rgb(226 167 64 / 0.22), transparent); }
+.rail [aria-current] .sign { color: var(--gold); }
+.dot { position: absolute; top: 0.35rem; right: 0.6rem; width: 0.55rem; height: 0.55rem; background: #ff5a4a; transform: rotate(45deg); }
+@media (hover: hover) { .rail a:hover { color: var(--paper); } }
+.room { min-height: 0; padding: 0.45rem var(--right) var(--bottom) 0.5rem; }
+.room > div, .room > form { height: 100%; }
+
+/* ───────────── Village ───────────── */
+
+.village-room { display: grid; grid-template: 100% / 34% minmax(0, 1fr) 31%; gap: 0.4rem; }
+.side { display: flex; flex-direction: column; gap: 0.35rem; min-height: 0; overflow-y: auto; scrollbar-width: none; z-index: 1; }
+.quest { display: grid; gap: 0.2rem; font-size: 0.8125rem; line-height: 1.35; }
+.quest .eyebrow { order: -1; }
+.quest .button { margin-top: 0.3rem; font-size: 0.875rem; }
+.todo { display: grid; gap: 0.3rem; }
+.duties h2 { font-size: 0.95rem; }
+.duties { font-size: 0.8125rem; }
+.duties li { display: flex; align-items: center; gap: 0.4rem; min-height: 1.5rem; }
+.duties a { color: inherit; flex: 1; }
+.duties small { color: var(--gold); font-size: 0.75rem; }
+.duties .locked, .duties .rested { color: var(--muted); }
+.duties .hint { margin-top: 0.25rem; font-size: 0.75rem; }
+.hero { position: relative; display: grid; justify-items: center; align-items: end; min-width: 0; min-height: 0; }
+.hero .person { grid-area: 1 / 1; height: calc(100% - 1.2rem); margin-bottom: 1.2rem; }
+.hero::before { content: ""; grid-area: 1 / 1; width: 9rem; height: 1.4rem; margin-bottom: 1.4rem; border-radius: 50%; background: radial-gradient(rgb(8 6 14 / 0.75), transparent 70%); }
+.plate { grid-area: 1 / 1; z-index: 1; display: grid; justify-items: center; padding: 0.15rem 1.2rem 0.2rem; line-height: 1.25; text-align: center; background: linear-gradient(90deg, transparent, rgb(14 12 24 / 0.88) 18% 82%, transparent); }
+.plate b { font-family: var(--title); font-size: 1.05rem; }
+.plate small, .plate > span { font-size: 0.75rem; }
+.plate small { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 0.7rem; }
+.plate > span { display: flex; gap: 0.35rem; align-items: center; font-variant-numeric: tabular-nums; }
+.plate > span .sign:first-child { color: #9ad77f; }
+.plate > span .sign:nth-of-type(n + 2), .plate > span .sign ~ .sign { color: var(--tide); margin-left: 0.5rem; }
+.people { display: flex; flex-direction: column; justify-content: flex-end; gap: 0.35rem; min-height: 0; z-index: 1; }
+.people ul { display: flex; justify-content: flex-end; gap: 0.3rem; }
+.people button { opacity: 0.8; }
+.people button[aria-pressed="true"] { opacity: 1; }
+.people button .face { width: 3rem; height: 3rem; border: 1px solid var(--rule); }
+.people button[aria-pressed="true"] .face { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 0 14px rgb(226 167 64 / 0.5); }
+.speech { font-size: 0.8125rem; line-height: 1.4; overflow-y: auto; }
+.speech .button { margin-top: 0.4rem; }
+
+/* ───────────── Missions ───────────── */
+
+.missions-room { display: grid; grid-template: 100% / minmax(12.5rem, 0.62fr) minmax(0, 1fr); gap: 0.4rem; }
+.board { padding-inline: 0.5rem; display: grid; }
+.board h2 { padding: 0.2rem 0.35rem; color: var(--gold); font-size: 0.9rem; }
+.board ul + h2 { margin-top: 0.5rem; }
+.mission-row { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: 0.2rem 0.4rem; color: inherit; text-decoration: none; border-left: 3px solid transparent; }
+.mission-row .title { flex: 1; min-width: 0; display: grid; line-height: 1.2; font-size: 0.875rem; }
+.mission-row small { font-size: 0.75rem; color: var(--muted); }
+.mission-row[aria-current] { border-color: var(--gold); background: linear-gradient(90deg, rgb(226 167 64 / 0.25), transparent); }
+.mission-row.locked .title b, .mission-row.locked .state { color: #9c92b4; font-weight: 400; }
+.mission-row .state { font-size: 0.75rem; color: var(--gold); }
+.mission-row.done .state, .mission-row.rested .state { color: #9ad77f; }
+@media (hover: hover) { .mission-row:hover { background: rgb(243 233 213 / 0.08); } }
+.rank { flex: none; display: inline-grid; place-items: center; width: 1.7rem; height: 1.7rem; font: 700 1rem/1 var(--title); color: #17122a; background: #b9b1cd; clip-path: polygon(0 0, 74% 0, 100% 26%, 100% 100%, 26% 100%, 0 74%); }
+.rank.C { background: var(--thorn); }
+.rank.B { background: var(--ember); }
+.briefing { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 0.4rem; }
+.briefing .scroll { font-size: 0.875rem; display: grid; grid-auto-rows: max-content; gap: 0.45rem; align-content: start; }
+.briefing header { position: relative; isolation: isolate; padding: 2.6rem 0.75rem 0.5rem; overflow: hidden; }
+.briefing header .scene { object-position: 50% 66%; }
+.briefing header::after { content: ""; position: absolute; z-index: -1; inset: 0; background: linear-gradient(rgb(14 12 24 / 0.1), rgb(14 12 24 / 0.86)); }
+.briefing h2 { font-size: 1.3rem; text-shadow: 0 1px 6px #000; }
+.briefing header p { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.6rem; font-size: 0.8125rem; }
+.briefing header .rank { width: 1.35rem; height: 1.35rem; font-size: 0.875rem; }
+.difficulty { display: inline-flex; gap: 0.2rem; }
+.difficulty i { width: 0.6rem; height: 0.6rem; transform: rotate(45deg); border: 1px solid var(--gold); }
+.difficulty .on { background: var(--gold); }
+blockquote { display: flex; gap: 0.6rem; align-items: flex-start; }
+blockquote p { font-family: var(--title); font-size: 0.95rem; line-height: 1.4; }
+blockquote cite { display: block; font: 400 0.75rem "Zen Kaku Gothic New", sans-serif; color: var(--gold); }
+blockquote .face { width: 3.2rem; height: 3.2rem; border: 1px solid var(--rule); }
+.stages { display: grid; gap: 0.3rem; }
+.stages li { display: flex; align-items: center; gap: 0.6rem; padding: 0.25rem 0.4rem; background: rgb(14 12 24 / 0.55); border-left: 3px solid var(--rule); }
+.stages .now { border-color: var(--gold); background: rgb(226 167 64 / 0.16); }
+.stages .past { opacity: 0.7; }
+.stages li > span:nth-child(2) { flex: 1; display: grid; line-height: 1.25; }
+.stages small { color: var(--muted); font-size: 0.75rem; }
+.foes { display: flex; }
+.foes .face { width: 2.2rem; height: 2.2rem; transform: scaleX(-1); }
+.rewards { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 1rem; }
+.prize { display: inline-flex; align-items: center; gap: 0.4rem; }
+.briefing footer .gold { min-width: 12rem; }
+
+/* ───────────── Ninja ───────────── */
+
+.ninja-room, .training-room { display: grid; grid-template: 100% / minmax(0, 0.5fr) minmax(0, 1fr); gap: 0.4rem; }
+.ninja-room .hero .person { height: calc(100% - 3rem); margin-bottom: 3rem; }
+.ninja-room .hero::before { margin-bottom: 3.2rem; }
+.folder { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 0.35rem; }
+.training-room .folder { grid-template-rows: minmax(0, 1fr) auto; }
+.tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--rule); }
+.tabs a { padding: 0.25rem 0.9rem; min-height: 2.25rem; font-family: var(--title); font-weight: 700; color: var(--muted); text-decoration: none; border-bottom: 3px solid transparent; }
+.tabs [aria-current] { color: var(--paper); border-color: var(--gold); }
+.points { display: flex; align-items: baseline; gap: 0.4rem; }
+.points b { font: 700 1.5rem/1 var(--title); color: var(--gold); }
+.points small { margin-left: auto; color: var(--muted); font-size: 0.75rem; }
+.attributes li { display: flex; align-items: center; gap: 0.6rem; min-height: 2.9rem; border-bottom: 1px solid rgb(87 70 106 / 0.6); }
+.attributes li > .sign { width: 1.6rem; height: 1.6rem; color: var(--gold); --tint: #8a6a45; }
+.attributes div { flex: 1; min-width: 0; line-height: 1.2; }
+.attributes p { font-size: 0.75rem; color: var(--muted); }
+.stepper { display: flex; align-items: center; gap: 0.25rem; }
+.stepper .button { width: 2.6rem; min-height: 2.5rem; padding: 0; font-size: 1.15rem; }
+.stepper output { width: 1.8rem; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.4rem, 1fr)); gap: 0.35rem; margin-top: 0.5rem; }
+.stats div { padding: 0.25rem 0.45rem; background: rgb(14 12 24 / 0.6); }
+.stats dt { font-size: 0.75rem; color: var(--muted); display: flex; align-items: center; gap: 0.3rem; }
+.stats dd { font-weight: 700; font-variant-numeric: tabular-nums; }
+.stats .up dd b::before, .stats .down dd b::before { content: " → "; font-weight: 400; color: var(--muted); }
+.stats .up b { color: #a9e88c; }
+.stats .down b { color: #ff9b9b; }
+.second { padding: 0.5rem 0.6rem; border: 1px solid var(--gold); background: rgb(226 167 64 / 0.1); }
+.second legend { float: left; width: 100%; }
+.second .elements { clear: both; }
+
+/* ───────────── Gear ───────────── */
+
+.gear-room { display: grid; grid-template: 100% / auto minmax(0, 1fr) minmax(13.5rem, 1.15fr); gap: 0.4rem; }
+.dressed .person { display: none; }
+.slots { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.35rem; align-content: start; height: 100%; }
+.slot { display: grid; justify-items: center; align-content: start; gap: 0.15rem; width: 100%; padding: 0.3rem 0.25rem; min-height: 4.3rem; background: rgb(18 14 34 / 0.85); border: 1px solid var(--rule); border-radius: 3px; position: relative; }
+.slot > .sign { width: 2.1rem; height: 2.1rem; margin: 0.3rem; color: #6b5c86; }
+.slot small { font-size: 0.75rem; line-height: 1.15; text-align: center; }
+.slot[aria-pressed="true"] { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); background: var(--raised); }
+.slots .slot { width: 4.2rem; }
+.bag { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 0.35rem; }
+.bag h2 small { font: 400 0.8125rem "Zen Kaku Gothic New", sans-serif; color: var(--muted); margin-left: 0.3rem; }
+.bag ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.6rem, 1fr)); gap: 0.35rem; align-content: start; }
+.bag li { display: grid; }
+.worn { position: absolute; top: 0.2rem; right: 0.3rem; color: #9ad77f; font-size: 0.875rem; }
+.bag .hint { font-size: 0.75rem; }
+.detail-panel { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 0.4rem; }
+.detail-panel .scroll { display: grid; grid-auto-rows: max-content; gap: 0.4rem; align-content: start; font-size: 0.875rem; }
+.item-head { display: flex; gap: 0.6rem; align-items: center; }
+.item-head .item-picture { width: 3.6rem; height: 3.6rem; }
+.rarity { font-size: 0.8125rem; color: var(--muted); }
+.rarity.fine { color: #8fc6ec; }
+.rarity.rare { color: var(--gold); }
+.bonuses li { font-weight: 700; }
+.bonuses small { font-weight: 400; color: var(--muted); font-size: 0.75rem; margin-left: 0.3rem; }
+.detail-panel footer { justify-content: stretch; }
+.detail-panel footer .button { flex: 1 1 auto; font-size: 0.875rem; flex-wrap: wrap; }
+.empty { align-self: center; text-align: center; color: var(--muted); }
+
+/* ───────────── Larger windows ───────────── */
+
+@container game (min-width: 900px) and (min-height: 561px) {
+  .panel { padding: 1rem 1.2rem; }
+  .menu { left: 7cqw; gap: 0.9rem; width: min(34rem, 44cqw); }
+  .tagline { font-size: 1.35rem; margin-bottom: 1rem; }
+  .menu .button { min-height: 3.6rem; min-width: 21rem; }
+  .menu .button.gold { font-size: 1.3rem; }
+
+  .create { padding: 1.5rem 2rem; gap: 1.5rem; }
+  .create form { margin: 0; }
+  .create h1 { font-size: 1.7rem; }
+  .steps button { font-size: 1rem; padding: 0 1rem; }
+  .thumbs { grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr)); }
+  .thumbs .option { font-size: 0.8125rem; }
+  .cards { grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.6rem; }
+  .option.card { padding: 0.8rem; }
+  .option.card.fight { padding-top: 5.6rem; }
+  .option.card.fight img { height: 5.2rem; }
+  .options { margin-bottom: 1.3rem; }
+
+  .topbar { height: 4rem; gap: 1.25rem; padding-inline: 1rem; }
+  .me .face { width: 3.2rem; height: 3.2rem; }
+  .level { left: 2.2rem; font-size: 0.8125rem; line-height: 1.3rem; min-width: 1.5rem; }
+  .who-am-i b { font: 700 1.2rem/1.2 var(--title); }
+  .who-am-i small { font-size: 0.8125rem; }
+  .topbar .xp .bar { height: 0.7rem; }
+  .topbar .gold-sum { font-size: 1.2rem; }
+  .rail { width: 6.2rem; grid-auto-rows: 5.6rem; padding-top: 0.75rem; align-content: start; }
+  .rail a { font-size: 0.875rem; gap: 0.3rem; }
+  .rail .sign { width: 2.1rem; height: 2.1rem; }
+  .dot { top: 0.8rem; right: 1.5rem; }
+  .room { padding: 1rem 1.25rem 1.25rem; }
+
+  .village-room { grid-template-columns: minmax(0, 19rem) minmax(19rem, 1fr) minmax(0, 19rem); gap: 1rem; }
+  .side, .people { gap: 0.8rem; }
+  .quest, .duties, .speech { font-size: 0.9375rem; }
+  .quest h2, .speech h2 { font-size: 1.35rem; }
+  .duties h2 { font-size: 1.15rem; }
+  .duties li { min-height: 2rem; }
+  .duties .hint, .eyebrow { font-size: 0.8125rem; }
+  .quest .button { margin-top: 0.7rem; font-size: 1rem; }
+  .people button .face { width: 5.2rem; height: 5.2rem; }
+  .hero .person { height: calc(100% - 2.4rem); margin-bottom: 2.4rem; max-height: min(46rem, 54cqw); }
+  .hero::before { width: 18rem; height: 2.6rem; margin-bottom: 2.4rem; }
+  .plate { padding: 0.4rem 3rem 0.5rem; }
+  .plate b { font-size: 1.5rem; }
+  .plate small, .plate > span { font-size: 0.875rem; }
+  .ninja-room .hero .person { height: calc(100% - 5rem); margin-bottom: 5rem; }
+  .ninja-room .hero::before { margin-bottom: 5rem; }
+
+  .missions-room { grid-template-columns: minmax(20rem, 0.55fr) minmax(0, 1fr); gap: 1rem; }
+  .missions-room, .ninja-room, .training-room, .gear-room { max-width: 82rem; margin-inline: auto; }
+  .board h2 { font-size: 1.1rem; padding: 0.4rem 0.6rem; }
+  .mission-row { min-height: 3.3rem; gap: 0.75rem; padding-inline: 0.6rem; }
+  .mission-row .title { font-size: 1rem; }
+  .briefing .scroll { font-size: 1rem; gap: 0.9rem; }
+  .briefing header { padding: clamp(2.6rem, 14cqh, 12rem) 1.2rem 0.9rem; }
+  .briefing h2 { font-size: 2rem; }
+  .briefing header p { font-size: 0.9375rem; }
+  blockquote p { font-size: 1.15rem; }
+  blockquote .face { width: 5rem; height: 5rem; }
+  .foes .face { width: 3rem; height: 3rem; }
+  .stages li { padding: 0.5rem 0.75rem; }
+  .stages small { font-size: 0.8125rem; }
+
+  .attributes li { min-height: 3.8rem; gap: 1rem; }
+  .attributes li > .sign { width: 2.2rem; height: 2.2rem; }
+  .attributes p { font-size: 0.875rem; }
+  .stats dd { font-size: 1.1rem; }
+  .jutsu-list { gap: 0.8rem 1.2rem; }
+  .jutsu-list p { font-size: 0.875rem; }
+  .jutsu-sign { width: 3.2rem; height: 3.2rem; }
+
+  .gear-room { grid-template-columns: minmax(17rem, 0.75fr) minmax(0, 1fr) minmax(19rem, 1fr); gap: 1rem; }
+  .dressed { position: relative; min-height: 0; }
+  .dressed .person { display: block; position: absolute; height: 82%; left: 50%; bottom: 3%; transform: translateX(-50%); }
+  .dressed .slots { position: relative; grid-template-columns: auto auto; justify-content: space-between; align-content: space-evenly; }
+  .slots .slot { width: 5.4rem; min-height: 5.6rem; }
+  .bag ul { grid-template-columns: repeat(auto-fill, minmax(5.6rem, 1fr)); }
+  .slot .item-picture { width: 3.6rem; height: 3.6rem; }
+  .slot small { font-size: 0.8125rem; }
+  .detail-panel .scroll { font-size: 1rem; gap: 0.75rem; }
+  .item-head .item-picture { width: 5.5rem; height: 5.5rem; }
+}

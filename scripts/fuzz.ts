@@ -2,10 +2,11 @@
 // Run: npm run fuzz [-- fights]. Uses several processor cores.
 import { availableParallelism } from "node:os";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
-import { DISCIPLINES, ENCOUNTERS, setupEncounter } from "@bell/content";
+import { DISCIPLINES, ENCOUNTERS, LEVEL_CAP, MISSIONS, setupEncounter } from "@bell/content";
 import { ELEMENTS, RULES, applyAction, createBattle, legalActions, setupOf } from "@bell/engine";
 import type { BattleSetup, BattleState, Element } from "@bell/engine";
 import { seededRng } from "@bell/engine/testing";
+import { missionSetup } from "./typical.ts";
 
 export function checkInvariants(setup: BattleSetup, s: BattleState): string | null {
   for (const f of s.fighters) {
@@ -25,7 +26,10 @@ export function checkInvariants(setup: BattleSetup, s: BattleState): string | nu
 export function fuzzFight(seed: number): { actions: number; error: string | null } {
   const rng = seededRng(seed), pick = (i: number, n: number) => rng.ai(1e6 + i) % n;
   const all: Element[] = [...ELEMENTS], [one] = all.splice(pick(0, 5), 1), two = all[pick(1, 4)]!;
-  const setup = setupEncounter(ENCOUNTERS[pick(2, ENCOUNTERS.length)]!, { discipline: DISCIPLINES[pick(3, 4)]!, elements: [one!, two] }, "Fuzz", (n) => pick(4 + n, n));
+  const discipline = DISCIPLINES[pick(3, 4)]!, elements: [Element, Element] = [one!, two], mission = MISSIONS[pick(5, MISSIONS.length)]!;
+  // Half the fights are practice at full strength, half are mission stages with characters of any level
+  const setup = seed % 2 ? setupEncounter(ENCOUNTERS[pick(2, ENCOUNTERS.length)]!, { discipline, elements }, "Fuzz", (n) => pick(4 + n, n))
+    : missionSetup(mission, pick(6, mission.stages.length), discipline, elements, 1 + pick(7, LEVEL_CAP), (["even", "strength", "vitality", "swiftness"] as const)[pick(8, 4)]);
   let { state } = createBattle(setup, rng), n = 0;
   while (state.winner === null) {
     const options = legalActions(setup, state);

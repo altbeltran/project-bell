@@ -5,5 +5,5 @@
     "erasableSyntaxOnly": true, "verbatimModuleSyntax": true, "allowImportingTsExtensions": true,
     "noEmit": true, "skipLibCheck": true, "types": ["node"]
   },
-  "include": ["packages/*/src", "packages/*/test", "apps/server/src", "apps/server/test", "scripts", "vitest.config.ts"]
+  "include": ["packages/*/src", "packages/*/test", "apps/server/src", "apps/server/test", "scripts", "art", "vitest.config.ts"]
 }

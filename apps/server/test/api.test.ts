@@ -3,11 +3,11 @@ import { sql } from "kysely";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import type { BattleView, Me, TurnResult } from "@bell/contracts";
-import { ENCOUNTERS } from "@bell/content";
+import { ENCOUNTERS, NO_POINTS } from "@bell/content";
 import { verifyReplay } from "../src/battles.ts";
 import type { Db } from "../src/db.ts";
 import { AlreadyPosted, post } from "../src/ledger.ts";
-import { EASY, Visitor, startApp, visitor } from "./helpers.ts";
+import { EASY, NINJA, Visitor, startApp, visitor } from "./helpers.ts";
 
 let app: FastifyInstance, db: Db, stop: () => Promise<void>, owner: pg.Pool;
 beforeAll(async () => {
@@ -21,7 +21,7 @@ describe("guest accounts", () => {
     const v = new Visitor(app);
     const first = await v.signIn(), again = await v.signIn();
     expect(again).toEqual(first);
-    expect(first).toMatchObject({ name: expect.stringMatching(/^Unsworn-/), mon: 0, build: null });
+    expect(first).toMatchObject({ name: expect.stringMatching(/^Unsworn-/), character: null, gold: 0, items: [], missions: {}, run: null });
   });
   it("use a cookie that scripts cannot read, and store only its hash", async () => {
     const r = await app.inject({ method: "POST", url: "/api/session" });
@@ -35,23 +35,21 @@ describe("guest accounts", () => {
   it("end when the session expires or the account is banned", async () => {
     const v = await visitor(app), w = await visitor(app);
     const name = async (x: Visitor) => (await x.request("GET", "/api/me")).json<Me>().name;
-    await sql`update sessions set expires_at = now() - interval '1 second' where account_id = (select id from accounts where display_name = ${await name(v)})`.execute(db);
-    await sql`update accounts set status = 'banned' where display_name = ${await name(w)}`.execute(db);
+    await sql`update sessions set expires_at = now() - interval '1 second' where account_id = (select account_id from characters where name = ${await name(v)})`.execute(db);
+    await sql`update accounts set status = 'banned' where id = (select account_id from characters where name = ${await name(w)})`.execute(db);
     for (const x of [v, w]) expect((await x.request("GET", "/api/me")).statusCode).toBe(401);
   });
 });
 
 describe("a fight", () => {
-  it("can be won, pays its reward once, and shows up in the balance", async () => {
-    const v = await visitor(app);
+  it("at the Training Ground can be won, pays nothing and leaves the character as it was", async () => {
+    const v = await visitor(app, { discipline: "edge", element: "storm" }), before = await v.me();
     const end = await v.playOut(await v.start());
-    expect(end.result).toEqual({ winner: 0, reason: "fought", reward: 36 });
-    expect((await v.request("GET", "/api/me")).json<Me>()).toMatchObject({ mon: 36, build: { discipline: "warden", elements: ["tide", "ember"] } });
-    const last = await v.turn(end, "strike", "hound");
-    expect(last.statusCode).toBe(409);
-    expect((await v.request("GET", "/api/me")).json<Me>().mon).toBe(36);
+    expect(end.result).toEqual({ winner: 0, reason: "fought" });
+    expect((await v.turn(end, "strike", "hound")).statusCode).toBe(409);
+    expect(await v.me()).toEqual(before);
   });
-  it("can be lost, and pays nothing", async () => {
+  it("can be lost", async () => {
     const v = await visitor(app);
     let b = await v.start({ ...EASY, encounter: "kiln-mother", discipline: "edge" });
     // Guarding whenever possible and never using a jutsu is a reliable way to lose
@@ -59,8 +57,7 @@ describe("a fight", () => {
       const guard = await v.turn(b, "guard", "you");
       b = (guard.statusCode === 200 ? guard : await v.turn(b, "strike", "kiln-mother")).json<TurnResult>().battle;
     }
-    expect(b.result).toEqual({ winner: 1, reason: "fought", reward: 0 });
-    expect((await v.request("GET", "/api/me")).json<Me>().mon).toBe(0);
+    expect(b.result).toEqual({ winner: 1, reason: "fought" });
   });
   it("continues after the browser is closed", async () => {
     const v = await visitor(app);
@@ -80,7 +77,7 @@ describe("a fight", () => {
     expect(second.statusCode).toBe(409);
     expect(second.json()).toMatchObject({ error: "already_fighting", battle: { id: b.id } });
     const given = await v.request("POST", `/api/battles/${b.id}/forfeit`);
-    expect(given.json()).toMatchObject({ status: "finished", result: { winner: 1, reason: "forfeit", reward: 0 } });
+    expect(given.json()).toMatchObject({ status: "finished", result: { winner: 1, reason: "forfeit" } });
     expect((await v.request("POST", "/api/battles", EASY)).statusCode).toBe(200);
   });
   it("expires after a day away, freeing the player", async () => {
@@ -169,16 +166,19 @@ describe("cheating", () => {
   });
   it("20 copies of the winning move pay one reward", async () => {
     const v = await visitor(app);
-    const b = await v.start();
+    await v.ok("/api/missions/accept", { mission: "first-toll" });
+    const { battle: b } = await v.ok<TurnResult>("/api/missions/fight");
     await sql`update battles set state = jsonb_set(state, '{fighters,1,hp}', '1') where id = ${b.id}`.execute(db);
-    await Promise.all(Array.from({ length: 20 }, () => v.turn(b, "strike", "hound")));
-    expect((await v.request("GET", "/api/me")).json<Me>().mon).toBe(36);
+    const codes = (await Promise.all(Array.from({ length: 20 }, () => v.turn(b, "strike", "sentinel")))).map((r) => r.statusCode);
+    expect(codes.filter((c) => c === 200)).toHaveLength(1);
+    expect(await v.me()).toMatchObject({ gold: 40, character: { level: 2, xp: 5 }, missions: { "first-toll": { times: 1 } }, run: null });
   });
   it("a reward key can never be posted twice", async () => {
     const v = await visitor(app);
-    const end = await v.playOut(await v.start());
-    const { id } = await db.selectFrom("characters").select("id").where("name", "=", (await v.signIn()).name).executeTakeFirstOrThrow();
-    const again = db.transaction().execute((tx) => post(tx, { key: `battle:${end.id}:reward`, reason: "x", currency: "mon", from: { kind: "system", key: "mint:battle" }, to: { kind: "character", id }, amount: 36 }));
+    await v.mission("first-toll");
+    const { id } = await db.selectFrom("characters").select("id").where("name", "=", (await v.me()).name).executeTakeFirstOrThrow();
+    const run = await db.selectFrom("mission_runs").select("id").where("character_id", "=", id).executeTakeFirstOrThrow();
+    const again = db.transaction().execute((tx) => post(tx, { key: `mission:${run.id}:reward`, reason: "x", currency: "mon", from: { kind: "system", key: "mint:mission" }, to: { kind: "character", id }, amount: 40 }));
     await expect(again).rejects.toThrow(AlreadyPosted);
   });
 });
@@ -187,6 +187,9 @@ describe("access", () => {
   const routes = (id: string): ["GET" | "POST", string, unknown?][] => [
     ["GET", "/api/me"], ["GET", "/api/battles/current"], ["POST", "/api/battles", EASY],
     ["POST", `/api/battles/${id}/turns`, { turn: 0, action: "strike", target: "hound" }], ["POST", `/api/battles/${id}/forfeit`],
+    ["POST", "/api/character", NINJA()], ["POST", "/api/character/attributes", NO_POINTS], ["POST", "/api/character/element", { element: "ember" }],
+    ["POST", "/api/character/gear", { slot: "weapon", item: null }], ["POST", `/api/items/${id}/enhance`, { to: 1 }],
+    ["POST", "/api/missions/accept", { mission: "first-toll" }], ["POST", "/api/missions/abandon"], ["POST", "/api/missions/fight"],
   ];
   it("every route needs a session", async () => {
     const b = await (await visitor(app)).start();
@@ -195,7 +198,7 @@ describe("access", () => {
   it("another player's fight looks as if it does not exist", async () => {
     const mine = await visitor(app), other = await visitor(app);
     const b = await mine.start();
-    for (const [method, url, body] of routes(b.id).slice(3)) expect((await other.request(method, url, body)).statusCode, url).toBe(404);
+    for (const [method, url, body] of routes(b.id).slice(3, 5)) expect((await other.request(method, url, body)).statusCode, url).toBe(404);
     expect((await mine.request("GET", "/api/battles/current")).json().battle).toEqual(b);
   });
   it("requests sent by other sites are refused", async () => {

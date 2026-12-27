@@ -24,7 +24,7 @@ export function Turn() {
       <svg viewBox="0 0 48 48" aria-hidden="true"><path className="line" d="M14 5h12a2 2 0 0 1 2 2v13M20 41h-6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2m6 21h22a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H20a2 2 0 0 1-2-2V28a2 2 0 0 1 2-2zM34 8c5 1 7 4 7 9m-3-3 3 3 3-3" /></svg>
       <h2 id="turn">{touch ? "Turn your phone sideways" : "Make this window wider"}</h2>
       <p>{touch ? "If the picture does not turn, switch off your phone's rotation lock." : "The game is played on a wide screen."}</p>
-      {canTurn && <button className="primary" onClick={turn}>Turn it for me</button>}
+      {canTurn && <button className="button gold" onClick={turn}>Turn it for me</button>}
     </section>
   );
 }

@@ -1,14 +1,22 @@
+import "../battle.css";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { MouseEvent } from "react";
-import { PLAYER_ID, RESONANCES, describe, encounterById } from "@bell/content";
-import type { BattleView, StartBattle } from "@bell/contracts";
+import type { CSSProperties, MouseEvent } from "react";
+import { PLAYER_ID, RESONANCES, describe, encounterById, missionById, placeOf } from "@bell/content";
+import type { BattleView } from "@bell/contracts";
 import { RULES, actionOf, blow, legalActions, setupOf, stateOf, timeline, whyNot } from "@bell/engine";
 import type { ActionDef, BattleEvent, FighterSetup, FighterState, TimelineEntry } from "@bell/engine";
 import { RequestFailed, api } from "../api.ts";
+import { foeBody } from "../art/cast.ts";
 import { sound } from "../audio/sound.ts";
-import { badge, displayNames, lookOf, sameAgain, sentence, showEvent, untouched } from "../playback.ts";
-import type { Stage } from "../stage/stage.ts";
-import { Bar, Conditions, ElementMark, StageView, tint } from "./bits.tsx";
+import { disciplineOf, displayNames, numberIn, sentence, showEvent, untouched } from "../playback.ts";
+import type { Cast, Stage } from "../stage/stage.ts";
+import { Bar, Conditions, ElementMark, tint } from "./bits.tsx";
+import { Face, heroLook } from "./pieces.tsx";
+import type { Game } from "./pieces.tsx";
+import { Result } from "./Result.tsx";
+import { isFast, setFast as saveFast } from "./Settings.tsx";
+import { JutsuSign, Sign } from "./Sign.tsx";
+import { StageView } from "./StageView.tsx";
 
 const AHEAD = 8;
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "q", "w", "r"];
@@ -25,19 +33,34 @@ function obstacle(f: FighterState, a: ActionDef): string | null {
   }
 }
 
+/** One action and everything that followed from it. */
+interface LogEntry {
+  side: 0 | 1;
+  lines: string[];
+}
+
 interface Props {
+  game: Game;
   start: BattleView;
   opening: BattleEvent[];
   resumed: boolean;
-  onAgain: (request: StartBattle) => Promise<void>;
-  onLeave: () => Promise<void>;
+  onLeave: (to: string) => Promise<void>;
 }
 
-export function Battle({ start, opening, resumed, onAgain, onLeave }: Props) {
+/** What the fight is called, on the title card and in the log. */
+function nameOf(encounter: string): string {
+  const [mission = "", stage] = encounter.split("/");
+  return missionById(mission)?.stages[Number(stage)]?.name ?? encounterById(encounter)?.name ?? "";
+}
+
+export function Battle({ game, start, opening, resumed, onLeave }: Props) {
   const { setup } = start;
   const you = setupOf(setup, PLAYER_ID), enemies = setup.fighters.filter((f) => f.side === 1);
   const names = useMemo(() => displayNames(setup), [setup]);
-  const cast = useMemo(() => setup.fighters.map((f) => ({ id: f.id, look: lookOf(f), side: f.side, elements: f.elements })), [setup]);
+  const cast = useMemo(() => setup.fighters.map((f): Cast => {
+    const discipline = disciplineOf(f);
+    return { id: f.id, side: f.side, elements: f.elements, look: f.side === 0 ? { person: heroLook(game.me, game.hero, { discipline: discipline ?? game.hero.discipline, elements: f.elements }) } : foeBody(f.id, discipline) };
+  }), [setup]);
   const actions = useMemo(() => {
     const of = (...kinds: ActionDef["kind"][]) => you.actions.filter((a) => kinds.includes(a.kind));
     return [...of("jutsu"), ...of("strike"), ...of("guard"), ...of("ultimate")];
@@ -54,7 +77,8 @@ export function Battle({ start, opening, resumed, onAgain, onLeave }: Props) {
   const [aim, setAim] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(resumed ? "Welcome back. Your fight continues." : null);
   const [spoken, setSpoken] = useState("");
-  const [fast, setFast] = useState(() => localStorage.getItem("speed") === "fast");
+  const [fast, setFast] = useState(isFast);
+  const [log, setLog] = useState<LogEntry[]>([]), [reading, setReading] = useState(false);
   const [audible, setAudible] = useState(sound.enabled);
   const stage = useRef<Stage | null>(null), gone = useRef(false), leaving = useRef<HTMLDialogElement>(null), panels = useRef<HTMLDivElement>(null), vitals = useRef<HTMLElement>(null);
 
@@ -85,6 +109,7 @@ export function Battle({ start, opening, resumed, onAgain, onLeave }: Props) {
       if (e.type === "defeat") setQueue((q) => q.filter((x) => x.fighter !== e.target));
       const line = sentence(setup, names, e);
       if (line) said.push(line);
+      if (line && e.type !== "turn") setLog((l) => (e.type === "action" ? [...l, { side: setupOf(setup, e.actor).side, lines: [line] }] : l.length ? [...l.slice(0, -1), { ...l.at(-1)!, lines: [...l.at(-1)!.lines, line] }] : [{ side: 1, lines: [line] }]));
       // A hidden tab has no animation frames to wait for
       if (stage.current && !document.hidden) await stage.current.play(e);
     }
@@ -110,17 +135,19 @@ export function Battle({ start, opening, resumed, onAgain, onLeave }: Props) {
     gone.current = false;
     return () => { gone.current = true; };
   }, []);
-  const onReady = (s: Stage | null) => {
+  const onReady = async (s: Stage | null) => {
     stage.current = s;
     if (s) {
       s.covered = () => {
         const foes = panels.current?.getBoundingClientRect(), mine = vitals.current?.getBoundingClientRect(), scene = panels.current?.parentElement?.getBoundingClientRect();
-        return foes && mine && scene ? { height: foes.height, left: mine.right - scene.left, right: foes.left - scene.left } : null;
+        return foes && mine && scene ? { heights: [mine.bottom - scene.top, foes.bottom - scene.top], left: mine.right - scene.left, right: foes.left - scene.left } : null;
       };
-      s.show(cast, setup);
+      s.layout();
       s.speed = fast ? 1.8 : 1;
       s.onPick = setAim;
-      if (!opening.length) s.sync(start.state.fighters);
+      if (resumed) s.sync(start.state.fighters);
+      else if (!document.hidden) await s.enter(nameOf(start.encounter));
+      if (gone.current) return;
     }
     if (opening.length) void show(opening, start);
     else settle(start);
@@ -194,31 +221,34 @@ export function Battle({ start, opening, resumed, onAgain, onLeave }: Props) {
 
   return (
     <main className="battle" aria-busy={busy}>
-      <Timeline entries={ahead} setup={setup.fighters} names={names} preview={ahead !== queue}>
-        <button className="tool" aria-pressed={fast} title="Animation speed" onClick={() => { const f = !fast; setFast(f); localStorage.setItem("speed", f ? "fast" : "normal"); if (stage.current) stage.current.speed = f ? 1.8 : 1; }}>
+      <Timeline entries={ahead} setup={setup.fighters} cast={cast} names={names} preview={ahead !== queue}>
+        <button className="tool" aria-pressed={fast} title="Animation speed" onClick={() => { const f = !fast; setFast(f); saveFast(f); if (stage.current) stage.current.speed = f ? 1.8 : 1; }}>
           <span aria-hidden="true">{fast ? "2×" : "1×"}</span><span className="sr-only">Fast animations</span>
         </button>
         <button className="tool" aria-pressed={audible} title="Sound" onClick={() => setAudible(sound.toggle())}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" />{audible ? <path className="line" d="M16 9q2 3 0 6m3-9q4 6 0 12" /> : <path className="line" d="m16 9 6 6m0-6-6 6" />}</svg>
           <span className="sr-only">Sound</span>
         </button>
+        <button className="tool" aria-pressed={reading} title="Fight log" onClick={() => setReading(!reading)}><Sign id="log" /><span className="sr-only">Fight log</span></button>
         <button className="tool" title="Give up" disabled={busy} onClick={() => leaving.current?.showModal()}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path className="line" d="M6 21V4h11l-2 4 2 4H6" /></svg><span className="sr-only">Give up</span>
         </button>
       </Timeline>
 
-      <StageView cast={cast} onReady={onReady}>
+      <StageView cast={cast} setup={setup} place={placeOf(start.encounter)} onReady={onReady}>
         <div className="enemies" ref={panels} data-count={enemies.length}>
           {enemies.map((e) => (
-            <Enemy key={e.id} setup={e} state={shown.find((f) => f.id === e.id)!} name={names[e.id]!} aimed={enemies.length > 1 && e.id === target}
+            <Enemy key={e.id} setup={e} look={cast.find((c) => c.id === e.id)!.look} state={shown.find((f) => f.id === e.id)!} name={names[e.id]!} aimed={enemies.length > 1 && e.id === target}
               ghost={expected && e.id === target && selected && usable(selected) ? expected.damage : 0}
               threat={(heavy) => blow(setup, { ...state, fighters: shown }, e.id, heavy, PLAYER_ID).damage} onAim={() => setAim(e.id)} />
           ))}
         </div>
         {notice && <p className="toast" role="status">{notice}</p>}
+        {reading && <Log entries={log} onClose={() => setReading(false)} />}
       </StageView>
 
       <section className="you" ref={vitals} aria-label="You">
+        <Face of={cast.find((c) => c.id === PLAYER_ID)!.look} />
         <div className="vital"><span>Health</span><b>{me.hp}<small> / {you.stats.hp}</small></b><Bar kind="hp" value={me.hp} max={you.stats.hp} extra={me.shield} label="Your health" /></div>
         <div className="vital"><span>Chakra</span><b>{me.chakra}</b><Bar kind="chakra" value={me.chakra} max={RULES.chakraMax} ghost={selected && choosing ? Math.max(0, Math.min(selected.chakra, me.chakra)) : 0} label="Your chakra" /></div>
         <Conditions fighter={me} />
@@ -238,10 +268,10 @@ export function Battle({ start, opening, resumed, onAgain, onLeave }: Props) {
                 </> : null}
             </p>
           </>
-        ) : <p className="idle">{over ? "" : !choosing ? "…" : warned ? `${names[warned.id]} is preparing a heavy attack. Guard against it, or empty the poise bar to stop it.` : "Your turn. Choose an action."}</p>}
+        ) : <p className="idle">{over || !choosing ? log.at(-1)?.lines.at(-1) ?? "" : warned ? `${names[warned.id]} is preparing a heavy attack. Guard against it, or empty the poise bar to stop it.` : game.me.record.won + game.me.record.lost > 0 ? "Your turn. Choose an action." : "Your turn. Choose an action to see what it does, then press it again to use it."}</p>}
       </section>
 
-      <div className="actions">
+      <div className="actions" style={{ "--half": Math.ceil(actions.filter((a) => a.kind === "jutsu").length / 2) } as CSSProperties}>
         {actions.map((a, i) => {
           const why = obstacle(me, a), resonance = forecast(a)?.resonance ?? null, on = selected?.id === a.id;
           const wait = me.cooldowns[a.id] ?? 0;
@@ -251,6 +281,7 @@ export function Battle({ start, opening, resumed, onAgain, onLeave }: Props) {
               onPointerEnter={(e) => { if (e.pointerType === "mouse") setHovered(a.id); }} onPointerLeave={() => setHovered(null)}
               onFocus={(e) => { if (e.currentTarget.matches(":focus-visible")) setPicked(a.id); }} onClick={() => press(a)}>
               {a.kind === "ultimate" && <i className="charge" style={{ width: `${me.gauge}%` }} />}
+              <JutsuSign id={a.id} />
               <span className="name">{a.name}</span>
               <span className="cost">
                 {a.element && <ElementMark element={a.element} />}
@@ -269,16 +300,16 @@ export function Battle({ start, opening, resumed, onAgain, onLeave }: Props) {
 
       <dialog ref={leaving} aria-labelledby="give-up">
         <h2 id="give-up">Give up this fight?</h2>
-        <p>It counts as a loss and pays nothing. If you only need a break, close the page. The fight waits for 24 hours.</p>
-        <div className="row"><button onClick={() => leaving.current?.close()}>Keep fighting</button><button className="danger" onClick={giveUp}>Give up</button></div>
+        <p>{missionById(battle.encounter.split("/")[0]!) && battle.encounter.includes("/") ? "It counts as a loss, but the mission stays yours." : "It counts as a loss."} If you only need a break, close the page. The fight waits for 24 hours.</p>
+        <div className="row"><button className="button" onClick={() => leaving.current?.close()}>Keep fighting</button><button className="button red" onClick={giveUp}>Give up</button></div>
       </dialog>
 
-      {over && battle.result && <Result battle={battle} onAgain={onAgain} onLeave={onLeave} />}
+      {over && battle.result && <Result battle={battle} game={game} onLeave={onLeave} />}
     </main>
   );
 }
 
-function Timeline({ entries, setup, names, preview, children }: { entries: TimelineEntry[]; setup: readonly FighterSetup[]; names: Record<string, string>; preview: boolean; children: React.ReactNode }) {
+function Timeline({ entries, setup, cast, names, preview, children }: { entries: TimelineEntry[]; setup: readonly FighterSetup[]; cast: Cast[]; names: Record<string, string>; preview: boolean; children: React.ReactNode }) {
   const seen: Record<string, number> = {};
   const returning = preview ? entries.findIndex((e, i) => i > 0 && e.fighter === PLAYER_ID) : -1;
   return (
@@ -290,7 +321,7 @@ function Timeline({ entries, setup, names, preview, children }: { entries: Timel
           return (
             <li key={`${e.fighter}-${n}`} className={`token ${f.side === 0 ? "ally" : "foe"}${i === 0 ? " now" : ""}${e.certain ? "" : " unsure"}${i === returning ? " return" : ""}`} style={tint(f.elements[0] ?? null)}
               title={e.certain ? name : `${name}, if everyone acts at normal speed`}>
-              <span aria-hidden="true">{badge(name)}</span><span className="sr-only">{name}{e.certain ? "" : ", likely"}</span>
+              <Face of={cast.find((c) => c.id === e.fighter)!.look} />{numberIn(name) && f.side === 1 && <i aria-hidden="true">{numberIn(name)}</i>}<span className="sr-only">{name}{e.certain ? "" : ", likely"}</span>
             </li>
           );
         })}
@@ -300,40 +331,32 @@ function Timeline({ entries, setup, names, preview, children }: { entries: Timel
   );
 }
 
-function Enemy({ setup, state, name, aimed, ghost, threat, onAim }: { setup: FighterSetup; state: FighterState; name: string; aimed: boolean; ghost: number; threat: (heavy: ActionDef) => number; onAim: () => void }) {
+function Enemy({ setup, look, state, name, aimed, ghost, threat, onAim }: { setup: FighterSetup; look: Cast["look"]; state: FighterState; name: string; aimed: boolean; ghost: number; threat: (heavy: ActionDef) => number; onAim: () => void }) {
   const heavy = state.announced ? actionOf(setup, state.announced) : null, heat = setup.boss?.heat;
   const fallen = state.hp <= 0;
   const aim = (e: MouseEvent) => { e.stopPropagation(); onAim(); };
   return (
     <button className={`enemy${aimed ? " aimed" : ""}`} aria-pressed={aimed} disabled={fallen} aria-label={`${name}, ${state.hp} health`} onClick={aim}>
-      <span className="who"><span className="token" style={tint(setup.elements[0] ?? null)} aria-hidden="true">{badge(name)}</span><b>{setup.name}</b>{setup.elements[0] && <ElementMark element={setup.elements[0]} />}<small>{fallen ? "Fallen" : state.hp}</small></span>
+      <span className="who"><Face of={look} /><b>{setup.name}{numberIn(name) && ` ${numberIn(name)}`}</b>{setup.elements[0] && <ElementMark element={setup.elements[0]} />}<small>{fallen ? "Fallen" : state.hp}</small></span>
       <Bar kind="hp foe" value={state.hp} max={setup.stats.hp} extra={state.shield} ghost={ghost} label={`${name} health`} />
       {setup.boss && <span className="boss"><span>Poise</span><Bar kind="poise" value={state.poise} max={setup.boss.poise} label="Poise" />{heat && <span className="heat">Heat {state.heat}<i>{"●".repeat(state.heat)}{"○".repeat(heat.max - state.heat)}</i></span>}</span>}
-      <Conditions fighter={state} />
+      {!fallen && <Conditions fighter={state} />}
       {heavy && <span className="threat">Next: <b>{heavy.name}</b>, about {threat(heavy)} damage</span>}
     </button>
   );
 }
 
-function Result({ battle, onAgain, onLeave }: { battle: BattleView; onAgain: Props["onAgain"]; onLeave: Props["onLeave"] }) {
-  const { winner, reason, reward } = battle.result!;
-  const encounter = encounterById(battle.encounter);
-  const [error, setError] = useState<string | null>(null), [waiting, setWaiting] = useState(false);
-  const panel = useRef<HTMLDialogElement>(null);
-  useEffect(() => { panel.current?.showModal(); }, []);
-  const go = (run: () => Promise<void>) => async () => {
-    setWaiting(true);
-    try { await run(); } catch (e) { setError((e as Error).message); setWaiting(false); }
-  };
+function Log({ entries, onClose }: { entries: LogEntry[]; onClose: () => void }) {
+  const end = useRef<HTMLLIElement>(null);
+  useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [entries]);
   return (
-    <dialog ref={panel} className="result" aria-labelledby="outcome" onCancel={(e) => e.preventDefault()}>
-      <h2 id="outcome">{winner === 0 ? "Victory" : "Defeat"}</h2>
-      <p>{winner === 0 ? <>You earned <b>{reward} mon</b> in {stateOf(battle.state, PLAYER_ID).turns} turns.</> : reason === "forfeit" ? "You gave up the fight." : encounter?.brief}</p>
-      {error && <p role="alert">{error}</p>}
-      <div className="row">
-        <button disabled={waiting} onClick={go(onLeave)}>Choose another fight</button>
-        <button className="primary" disabled={waiting} onClick={go(() => onAgain(sameAgain(battle.encounter, battle.setup)))}>{winner === 0 ? "Fight again" : "Try again"}</button>
-      </div>
-    </dialog>
+    <aside className="panel log" aria-label="Fight log">
+      <header><h2>Fight log</h2><button className="tool" onClick={onClose}><span aria-hidden="true">×</span><span className="sr-only">Close the log</span></button></header>
+      <ol className="scroll" tabIndex={0}>
+        {entries.map((e, i) => <li key={i} className={e.side === 0 ? "ally" : "foe"}><b>{e.lines[0]}</b> {e.lines.slice(1).join(" ")}</li>)}
+        {!entries.length && <li>Nothing has happened since you arrived.</li>}
+        <li ref={end} className="end" />
+      </ol>
+    </aside>
   );
 }

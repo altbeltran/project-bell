@@ -1,9 +1,7 @@
-import { useEffect, useRef } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties } from "react";
 import { ELEMENT_NAMES, STATUS_NAMES } from "@bell/content";
+import { ELEMENTS } from "@bell/engine";
 import type { Element, FighterState } from "@bell/engine";
-import { Stage } from "../stage/stage.ts";
-import type { Cast } from "../stage/stage.ts";
 
 /** Each element has its own shape as well as its own colour. */
 const MARK: Record<Element, string> = {
@@ -43,26 +41,9 @@ export const Conditions = ({ fighter }: { fighter: FighterState }) => (
   </ul>
 );
 
-export function StageView({ cast, onReady, children }: { cast: Cast[]; onReady?: (stage: Stage | null) => void; children?: ReactNode }) {
-  const host = useRef<HTMLDivElement>(null), stage = useRef<Stage | null>(null), latest = useRef(cast);
-  latest.current = cast;
-  useEffect(() => {
-    let gone = false;
-    Stage.create(host.current!).then((s) => {
-      if (gone) return s.destroy();
-      stage.current = s;
-      s.show(latest.current);
-      onReady?.(s);
-    }, (error) => {
-      // Without graphics support the fight is still fully playable from the panels
-      console.warn("The battle scene could not start", error);
-      if (!gone) onReady?.(null);
-    });
-    return () => { gone = true; stage.current?.destroy(); stage.current = null; };
-  }, []);
-  const key = JSON.stringify(cast);
-  useEffect(() => { stage.current?.show(latest.current); }, [key]);
-  return <div className="stage"><div className="canvas" ref={host} />{children}</div>;
-}
+const step = (e: Element, by: number) => ELEMENTS[(ELEMENTS.indexOf(e) + by + ELEMENTS.length) % ELEMENTS.length]!;
+/** Each element is strong against the next one in the circle. */
+export const beats = (e: Element) => step(e, 1);
+export const beatenBy = (e: Element) => step(e, -1);
 
 export const tint = (element: Element | null) => ({ "--tint": `var(--${element ?? "paper"})` }) as CSSProperties;

@@ -1,6 +1,6 @@
 # Architecture
 
-The plan for the whole game. Accounts, fights, the ledger and the battle screen exist today; the rest is still to come.
+The plan for the whole game. Guest accounts, characters, missions, gear, fights, the ledger and every screen of the first chapter exist today. Logins, live messages, background jobs, payments and the staff console are still to come.
 
 ## Summary
 
@@ -33,6 +33,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | Language | TypeScript everywhere | Rules, message formats and content types are shared, not duplicated | C# or Go server: faster, but splits the rules from the client's previews |
 | Screens | React + Vite | Most of an RPG is menus, lists and forms, which the web does well | Drawing the interface in a game engine: poor accessibility and text |
+| Pictures | SVG drawn by code | One drawing serves portraits, menus and fights, in any combination a player chooses | Painted layers: needed for release, and they fit the same grid. See [art direction](02-art-direction.md) |
 | Battle stage | PixiJS 8 | A focused 2D renderer that [supports both WebGPU and WebGL](https://pixijs.com/blog/pixi-v8-launches) | Phaser 4: a full framework whose physics, scenes and input we would not use. Unity: large downloads on mobile web |
 | Server | Node 24 + Fastify | The same language as the browser; built-in request validation | NestJS: more structure than one small team needs |
 | Database | PostgreSQL with Kysely and hand-written SQL migrations | Safety rules live in constraints and triggers, which need real SQL | An ORM that hides SQL; MongoDB: weaker fit for money and inventory |
@@ -52,8 +53,9 @@ packages/
 apps/
   server/      modules: accounts, characters, battles, inventory, ledger, missions,
                clans, pvp, social, commerce, liveops, admin
-  web/         screens/, stage/ (PixiJS), audio/, i18n/
+  web/         ui/ (screens), art/ (characters, icons), stage/ (PixiJS), audio/
   admin/       Staff console, separate login
+art/           Scenes, logo and frames, built into web/public/art
 docs/
 ```
 
@@ -102,6 +104,8 @@ sequenceDiagram
 | Server crashes mid-turn | The transaction rolls back; the player sends the action again |
 | New version released mid-fight | Each fight records its engine and content version. Until launch, a fight from an older engine is set aside with no loss. After launch the server ships the current and previous engine, so running fights finish on the rules they started with |
 
+**Missions** are rows in `mission_runs`: accepted, a stage number, then completed or abandoned. Setting out reads the stage, builds both sides on the server from the stored level, points and gear, and copies them into the fight. Winning the last stage pays XP, level, gold, item and completion in the same transaction as the final turn. Losing changes nothing, so the stage can be tried again.
+
 No client-side prediction is needed. A 200 ms round trip disappears inside the wind-up animation.
 
 ## Randomness
@@ -134,7 +138,7 @@ Detection leads to review by a person, never an automatic permanent ban. Every b
 
 ## Content pipeline
 
-Content lives in the repository as typed data files and is reviewed like code. CI checks that every reference exists, numbers are within limits, no required content needs the Emblem, and the balance simulation stays within 45–55% average per discipline. A release publishes a numbered content version, and event timing is controlled by flags without a release.
+Content lives in the repository as typed data files and is reviewed like code. CI checks that every reference exists, numbers are within limits, no required content needs the Emblem, the balance simulation stays within 45–55% average per discipline, and every mission can be won at its recommended level. A release publishes a numbered content version, and event timing is controlled by flags without a release.
 
 ## Logging, metrics and analytics
 

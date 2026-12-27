@@ -1,15 +1,18 @@
 // Balance report. Run: npm run balance [-- fightsPerPairing]. Uses several processor cores.
-// Exits with an error when a discipline or element leaves its allowed range, so CI can block the change.
+// Exits with an error when a discipline, element or mission leaves its allowed range, so CI can block the change.
 import { availableParallelism } from "node:os";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
-import { ENCOUNTERS, DISCIPLINES, playerFighter, setupEncounter } from "@bell/content";
+import { ENCOUNTERS, DISCIPLINES, MISSIONS, PLAYER_ID, playerFighter, setupEncounter } from "@bell/content";
 import type { Build } from "@bell/content";
-import { ELEMENTS } from "@bell/engine";
+import { ELEMENTS, stateOf } from "@bell/engine";
 import type { BattleSetup, Element } from "@bell/engine";
 import { autoBattle, seededRng } from "@bell/engine/testing";
+import { missionSetup } from "./typical.ts";
 
 const PAIRS = ELEMENTS.flatMap((a) => ELEMENTS.filter((b) => b !== a).map((b): [Element, Element] => [a, b]));
-const STORY = ENCOUNTERS.filter((x) => x.mode === "pve");
+const PRACTICE = ENCOUNTERS.filter((x) => x.mode === "pve");
+/** The AI plays without a plan, so a mission it wins this often is fair for a person at the recommended level. */
+const MISSION_WINS = 0.6, BOSS_WINS = 0.5;
 /** What a small edge is worth: the reason nothing that affects combat may ever be sold. */
 const ADVANTAGES = [
   { name: "None", attack: 0 }, { name: "5% more attack", attack: 5 }, { name: "10% more attack", attack: 10 }, { name: "20% more attack", attack: 20 },
@@ -23,7 +26,7 @@ const duel = (a: Build, b: Build): BattleSetup => ({
 
 // ───────────── Independent pieces of work, each repeatable from its own seeds ─────────────
 
-type Job = { kind: "duel"; i: number; j: number; n: number } | { kind: "story"; e: number; d: number; n: number } | { kind: "advantage"; a: number; d: number; n: number };
+type Job = { kind: "duel"; i: number; j: number; n: number } | { kind: "practice"; e: number; d: number; n: number } | { kind: "mission"; m: number; d: number; n: number } | { kind: "advantage"; a: number; d: number; n: number };
 interface Result { wins: number; fights: number; turns: number[]; finales: number; elements: Record<string, [number, number]> }
 
 function run(job: Job): Result {
@@ -39,8 +42,17 @@ function run(job: Job): Result {
       r.turns.push(count / 2);
       if (finale) r.finales++;
       if (won) r.wins++;
-    } else if (job.kind === "story") {
-      const setup = setupEncounter(STORY[job.e]!, { discipline: DISCIPLINES[job.d]!, elements: PAIRS[n % PAIRS.length]! }, "A", () => 0);
+    } else if (job.kind === "mission") {
+      const m = MISSIONS[job.m]!;
+      // A lost stage can be tried again, so stages are counted one by one
+      for (const stage of m.stages.keys()) {
+        const end = autoBattle(missionSetup(m, stage, DISCIPLINES[job.d]!, PAIRS[n % PAIRS.length]!), seededRng(n * 37 + stage));
+        if (end.winner === 0) r.wins++;
+        r.turns.push(stateOf(end, PLAYER_ID).turns);
+      }
+      r.fights = job.n * m.stages.length;
+    } else if (job.kind === "practice") {
+      const setup = setupEncounter(PRACTICE[job.e]!, { discipline: DISCIPLINES[job.d]!, elements: PAIRS[n % PAIRS.length]! }, "A", () => 0);
       if (autoBattle(setup, seededRng(n * 31 + 5)).winner === 0) r.wins++;
     } else if (autoBattle(advantaged(job, n), seededRng(n * 211 + job.d)).winner === 0) r.wins++;
   }
@@ -79,10 +91,11 @@ async function runAll(jobs: Job[]): Promise<Result[]> {
 async function main() {
   const N = Number(process.argv[2] ?? 2000);
   const duels = DISCIPLINES.flatMap((_, i) => DISCIPLINES.map((_, j): Job => ({ kind: "duel", i, j, n: N })));
-  const story = STORY.flatMap((_, e) => DISCIPLINES.map((_, d): Job => ({ kind: "story", e, d, n: 400 })));
+  const practice = PRACTICE.flatMap((_, e) => DISCIPLINES.map((_, d): Job => ({ kind: "practice", e, d, n: 400 })));
+  const missions = MISSIONS.flatMap((_, m) => DISCIPLINES.map((_, d): Job => ({ kind: "mission", m, d, n: 400 })));
   const edges = ADVANTAGES.flatMap((_, a) => DISCIPLINES.map((_, d): Job => ({ kind: "advantage", a, d, n: N * 2 })));
-  const all = await runAll([...duels, ...story, ...edges]);
-  const duelResults = all.slice(0, duels.length), storyResults = all.slice(duels.length, duels.length + story.length), edgeResults = all.slice(duels.length + story.length);
+  const all = await runAll([...duels, ...practice, ...missions, ...edges]), take = (jobs: Job[]) => all.splice(0, jobs.length);
+  const duelResults = take(duels), practiceResults = take(practice), missionResults = take(missions), edgeResults = take(edges);
 
   const pct = (x: number) => (x * 100).toFixed(1) + "%";
   const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
@@ -106,8 +119,16 @@ async function main() {
   const finales = duelResults.reduce((n, r) => n + r.finales, 0) / turns.length;
   console.log(`Turns per player: p10 ${q(0.1)}, median ${q(0.5)}, p90 ${q(0.9)}. Ultimate used in ${pct(finales)} of fights. Seat A wins ${pct(rate(duelResults))}`);
 
-  console.log(`\nStory fights won by the AI playing for you\n\n| | ${DISCIPLINES.join(" | ")} |\n${columns}`);
-  for (const [i, e] of STORY.entries()) console.log(`| ${e.name} | ${DISCIPLINES.map((_, d) => pct(rate([storyResults[i * DISCIPLINES.length + d]!]))).join(" | ")} |`);
+  console.log(`\nPractice fights won by the AI playing for you\n\n| | ${DISCIPLINES.join(" | ")} |\n${columns}`);
+  for (const [i, e] of PRACTICE.entries()) console.log(`| ${e.name} | ${DISCIPLINES.map((_, d) => pct(rate([practiceResults[i * DISCIPLINES.length + d]!]))).join(" | ")} |`);
+
+  console.log(`\nMission fights won by the AI at the recommended level, with gear from earlier missions that was never strengthened\n\n| Mission | Level | ${DISCIPLINES.join(" | ")} | Median turns |\n| --- | ---: | ${DISCIPLINES.map(() => "---:").join(" | ")} | ---: |`);
+  const unfair: string[] = [];
+  for (const [i, m] of MISSIONS.entries()) {
+    const mine = missionResults.slice(i * DISCIPLINES.length, (i + 1) * DISCIPLINES.length), played = mine.flatMap((r) => r.turns).sort((x, y) => x - y);
+    console.log(`| ${m.name} | ${m.level} | ${mine.map((r) => pct(rate([r]))).join(" | ")} | ${played[played.length >> 1]} |`);
+    if (mine.some((r) => rate([r]) < (m.category === "boss" ? BOSS_WINS : MISSION_WINS))) unfair.push(m.name);
+  }
 
   console.log("\nWins in otherwise even duels\n\n| Advantage | Wins |\n| --- | ---: |");
   for (const [i, a] of ADVANTAGES.entries()) console.log(`| ${a.name} | ${pct(rate(edgeResults.slice(i * DISCIPLINES.length, (i + 1) * DISCIPLINES.length)))} |`);
@@ -115,7 +136,9 @@ async function main() {
   const outside = [...DISCIPLINES.filter((_, i) => averages[i]! < 0.45 || averages[i]! > 0.55), ...elements.filter((x) => x.rate < 0.45 || x.rate > 0.55).map((x) => x.e)];
   if (outside.length) console.error(`\nOutside 45-55%: ${outside.join(", ")}`);
   else console.log("\nEvery discipline and element is within 45-55%.");
-  process.exitCode = outside.length ? 1 : 0;
+  if (unfair.length) console.error(`Too hard for some discipline: ${unfair.join(", ")}`);
+  else console.log(`Every discipline wins at least ${pct(MISSION_WINS)} of its fights in every mission, and ${pct(BOSS_WINS)} against a boss.`);
+  process.exitCode = outside.length || unfair.length ? 1 : 0;
 }
 
 if (isMainThread) await main();

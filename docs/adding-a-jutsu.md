@@ -1,6 +1,8 @@
 # How to add a jutsu
 
-A jutsu is one line of data. The button, the description, the preview and the enemy AI all work from it.
+A jutsu is one line of data and one small drawing. The button, the description, the preview and the enemy AI all work from the data.
+
+**Names in the code.** Players see new names, but the ids stay, because recorded fights contain them: `ember` is Fire, `thorn` Wind, `stone` Earth, `storm` Lightning, `tide` Water; `edge` is Weapon Arts, `weaver` Ninjutsu, `veil` Genjutsu, `warden` Taijutsu.
 
 ## 1. Write the line
 
@@ -29,7 +31,9 @@ In [jutsu.ts](../packages/content/src/jutsu.ts), add it to a discipline or an el
 | `{ type: "delay", amount }` | 40 is a large delay |
 | `{ type: "exploit", percent }` | Bonus against a weakened target |
 
-Each build must keep **eight** jutsu: four from the discipline and two per element. So a new jutsu replaces an old one until players can choose their own set in milestone 2.
+Each build must keep **eight** jutsu: four from the discipline and two per element. So a new jutsu replaces an old one until players can choose their own set in milestone 2. The order in the list is also the order in which a character learns them.
+
+Then draw its sign on a 48 × 48 grid in [icons.ts](../apps/web/src/art/icons.ts), under the same id. A test fails if it is missing.
 
 ## 2. Check it
 

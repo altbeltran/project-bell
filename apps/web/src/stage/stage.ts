@@ -1,12 +1,15 @@
 // Lets PixiJS run under a content security policy that forbids generated code
 import "pixi.js/unsafe-eval";
-import { AccessibilitySystem, Application, Container, FillGradient, Graphics, Sprite, Text, Texture } from "pixi.js";
+import { AccessibilitySystem, Application, Container, Graphics, Sprite, Text, Texture } from "pixi.js";
 import { RESONANCES, STATUS_NAMES } from "@bell/content";
 import { actionOf, setupOf } from "@bell/engine";
 import type { ActionDef, BattleEvent, BattleSetup, Element, FighterState } from "@bell/engine";
 import { sound } from "../audio/sound.ts";
-import { COLOR, drawFigure } from "./figures.ts";
-import type { Figure, Look } from "./figures.ts";
+import type { Body } from "../art/cast.ts";
+import { COLOR, castEffect, flight, hitEffect, rush } from "./effects.ts";
+import type { Paint, Spot } from "./effects.ts";
+import { createFigure } from "./figures.ts";
+import type { Figure } from "./figures.ts";
 
 // The panels around the scene already carry its information for assistive technology. PixiJS would add
 // an unexplained hidden button of its own, so its accessibility part is never registered
@@ -14,15 +17,15 @@ Object.assign(AccessibilitySystem.extension, { type: [] });
 
 export interface Cast {
   id: string;
-  look: Look;
+  look: Body;
   side: 0 | 1;
   elements: readonly Element[];
 }
 
 interface Actor extends Cast {
   figure: Figure;
-  /** `clear` is how far down the scene is covered above this fighter. Words stay between `left` and `right`. */
-  home: { x: number; y: number; scale: number; clear: number; left: number; right: number };
+  /** `beside` says that the fighter stands next to the panels, not under them. Words stay between `left` and `right`. */
+  home: { x: number; y: number; scale: number; beside: boolean; left: number; right: number };
   /** Rings, shields and target marks. Drawn over the figure and not flipped. */
   marks: Graphics;
   ring: Element | null;
@@ -49,7 +52,6 @@ export class Stage {
   private readonly app: Application;
   private readonly host: HTMLElement;
   private readonly world = new Container();
-  private readonly backdrop = new Container();
   private readonly people = new Container();
   private readonly effects = new Container();
   private readonly shade = new Graphics();
@@ -63,33 +65,48 @@ export class Stage {
   private time = 0;
   private emberClock = 0;
   private target: string | null = null;
-  private setup: BattleSetup | null = null;
+  private readonly setup: BattleSetup;
+  /** The element of the attack being played, so that the blow that follows can look like it. */
+  private struck: Element | null = null;
   speed = 1;
   /** Follows the system setting. Removes shaking and flashes and keeps movement short. */
   calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   onPick: (id: string) => void = () => {};
-  /** What the panels at the top cover: the free space lies below `height`, and between `left` and `right`. */
-  covered: () => { height: number; left: number; right: number } | null = () => null;
+  /** What the panels at the top cover: the free space lies below `heights` (one for each side), and between `left` and `right`. */
+  covered: () => { heights: [number, number]; left: number; right: number } | null = () => null;
 
-  static async create(host: HTMLElement): Promise<Stage> {
-    const app = new Application();
-    await Promise.all([
-      app.init({ width: host.clientWidth || 300, height: host.clientHeight || 300, antialias: true, backgroundAlpha: 0, autoDensity: true, resolution: Math.min(devicePixelRatio || 1, 2), preference: "webgl" }),
+  static async create(host: HTMLElement, cast: readonly Cast[], setup: BattleSetup): Promise<Stage> {
+    const app = new Application(), resolution = Math.min(devicePixelRatio || 1, 2);
+    const [figures] = await Promise.all([
+      Promise.all(cast.map((c) => createFigure(c.look, resolution * Math.min(1.9, Math.max(0.8, (host.clientWidth || 800) / 640))))),
+      app.init({ width: host.clientWidth || 300, height: host.clientHeight || 300, antialias: true, backgroundAlpha: 0, autoDensity: true, resolution, preference: "webgl" }),
       document.fonts.load("700 32px 'Shippori Mincho'"),
     ]);
-    return new Stage(app, host);
+    return new Stage(app, host, cast, figures, setup);
   }
 
-  private constructor(app: Application, host: HTMLElement) {
+  private constructor(app: Application, host: HTMLElement, cast: readonly Cast[], figures: readonly Figure[], setup: BattleSetup) {
     this.app = app;
     this.host = host;
+    this.setup = setup;
     app.canvas.setAttribute("aria-hidden", "true");
     host.appendChild(app.canvas);
     this.dot = app.renderer.generateTexture({ target: new Graphics().circle(8, 8, 8).fill(0xffffff), resolution: 2 });
     this.people.sortableChildren = true;
     this.shade.alpha = 0;
-    this.world.addChild(this.backdrop, this.shade, this.people, this.effects);
+    this.world.addChild(this.shade, this.people, this.effects);
     app.stage.addChild(this.world);
+    this.actors = cast.map((c, i) => {
+      const figure = figures[i]!, marks = new Graphics();
+      this.people.addChild(figure.root);
+      this.effects.addChild(marks);
+      if (c.side === 1) {
+        figure.root.eventMode = "static";
+        figure.root.cursor = "pointer";
+        figure.root.on("pointertap", () => this.onPick(c.id));
+      }
+      return { ...c, figure, marks, home: { x: 0, y: 0, scale: 1, beside: false, left: 0, right: 0 }, ring: null, shield: 0, bracing: false, labels: new Set(), charging: false, down: false };
+    });
     app.ticker.add((t) => this.frame(Math.min(t.deltaMS, 50)));
     this.observer = new ResizeObserver(() => this.layout());
     this.observer.observe(host);
@@ -105,26 +122,41 @@ export class Stage {
 
   // ───────────── Scene ─────────────
 
-  show(cast: Cast[], setup: BattleSetup | null = null) {
-    this.setup = setup;
-    this.target = null;
-    this.shade.alpha = 0;
-    this.people.removeChildren().forEach((c) => c.destroy({ children: true }));
-    this.effects.removeChildren().forEach((c) => c.destroy({ children: true }));
-    this.sparks = [];
-    this.actors = cast.map((c) => {
-      const figure = drawFigure(c.look, c.elements[0] ?? "ember", c.elements[1] ?? c.elements[0] ?? "ember");
-      const marks = new Graphics();
-      this.people.addChild(figure.root);
-      this.effects.addChild(marks);
-      if (c.side === 1) {
-        figure.root.eventMode = "static";
-        figure.root.cursor = "pointer";
-        figure.root.on("pointertap", () => this.onPick(c.id));
-      }
-      return { ...c, figure, marks, home: { x: 0, y: 0, scale: 1, clear: 0, left: 0, right: 0 }, ring: null, shield: 0, bracing: false, labels: new Set(), charging: false, down: false };
+  /** The fighters walk on. A boss is announced first. */
+  async enter(title: string) {
+    const boss = this.actors.find((a) => setupOf(this.setup, a.id).boss), w = this.host.clientWidth;
+    for (const a of this.actors) { a.figure.root.alpha = 0; if (a !== boss) a.figure.root.x = a.home.x + (a.side === 0 ? -1 : 1) * w * 0.25; }
+    const banner = this.banner(boss ? setupOf(this.setup, boss.id).name : title, boss ? 60 : 40);
+    if (boss) { sound.finalToll(); void this.tween(500, (k) => { this.shade.alpha = 0.7 * k; }); }
+    await this.tween(420, (k) => {
+      for (const a of this.actors) if (a !== boss) { a.figure.root.alpha = Math.min(1, k * 1.6); a.figure.root.x = a.home.x + (a.side === 0 ? -1 : 1) * w * 0.25 * (1 - ease.out(k)); }
     });
-    this.layout();
+    if (boss) {
+      const root = boss.figure.root, tall = boss.figure.height * boss.home.scale;
+      await this.wait(420);
+      sound.warn();
+      this.shake(16);
+      this.fx(900, hitEffect(boss.elements[0] ?? null, this.spot(boss), true));
+      for (let i = 0; i < 40; i++) this.spark(boss.home.x + (Math.random() - 0.5) * tall, boss.home.y, i % 3 ? 0xff7a2d : 0xffd27a, { vx: (Math.random() - 0.5) * 90, vy: -120 - Math.random() * 260, gravity: -30, life: 1 + Math.random(), size: 0.25 + Math.random() * 0.4 });
+      await this.tween(700, (k) => { root.alpha = Math.min(1, k * 2); root.y = boss.home.y + tall * 0.35 * (1 - ease.out(k)); });
+      await this.wait(500);
+      void this.tween(500, (k) => { this.shade.alpha = 0.7 * (1 - k); });
+    } else await this.wait(380);
+    void this.tween(320, (k) => { banner.alpha = 1 - k; }).then(() => banner.destroy({ children: true }));
+  }
+
+  private banner(text: string, size: number): Container {
+    const w = this.host.clientWidth, h = this.host.clientHeight, fit = Math.max(0.5, Math.min(1, w / 1000)), c = new Container();
+    const t = new Text({ text, style: { fontFamily: "Shippori Mincho", fontWeight: "700", fontSize: size * fit, fill: 0xffe3a3, letterSpacing: 2, stroke: { color: 0x0e0c18, width: 7, join: "round" } } });
+    t.anchor.set(0.5);
+    if (t.width > w * 0.9) t.scale.set((w * 0.9) / t.width);
+    const half = Math.min(w * 0.48, t.width / 2 + 90 * fit), cut = new Graphics().poly([-half, 0, 0, -3, half, 0, 0, 3]).fill(0xd2432f);
+    cut.y = t.height * 0.62;
+    c.addChild(cut, t);
+    c.position.set(w / 2, h * 0.42);
+    this.effects.addChild(c);
+    void this.tween(260, (k) => { c.alpha = k; cut.scale.x = ease.out(k); if (!this.calm) t.scale.x = t.scale.y * lerp(1.25, 1, ease.out(k)); });
+    return c;
   }
 
   /** Brings lasting visuals in line with the true state, for example after reopening a fight. */
@@ -140,70 +172,40 @@ export class Stage {
 
   setTarget(id: string | null) { this.target = id; }
 
-  private layout() {
+  /** Places everyone again, after the window or the panels around the scene have changed. */
+  layout() {
     const w = this.host.clientWidth, h = this.host.clientHeight;
     if (!w || !h) return;
     this.app.renderer.resize(w, h);
     this.shade.clear().rect(-60, -60, w + 120, h + 120).fill(0x07060d);
     const ground = h * 0.86;
     const sides = [0, 1].map((s) => this.actors.filter((a) => a.side === s));
-    const alone = sides[1]!.length === 0;
-    // On the start screen the title is at the top, so the moon hangs lower
-    if (alone) this.paintBackdrop(w, h, w * 0.8, h * 0.34); else this.paintBackdrop(w, h, w * 0.62, h * 0.22);
     const size = (n: number) => (n > 2 ? 0.8 : n > 1 ? 0.92 : 1);
-    const covered = this.covered() ?? { height: h * 0.2, left: 0, right: w }, free = covered.right - covered.left;
+    const covered = this.covered() ?? { heights: [h * 0.2, h * 0.2], left: 0, right: w }, free = covered.right - covered.left;
     /** The largest scale at which these fighters fit under what covers the top of the scene. */
     const fit = (team: Actor[], top: number) => Math.min(...team.map((a) => (ground - Math.min(top, h * 0.3) - h * 0.03) / ((a.figure.height + 22) * size(team.length))));
     // Half the room a face needs, and the distance of each duellist from the middle, at scale 1
     const FACE = 32, APART = 140;
     // A single fighter may stand between the panels, which leaves more height. Groups stand below them.
-    const below = Math.min(...sides.filter((t) => t.length).map((t) => fit(t, covered.height)));
+    const below = Math.min(...sides.filter((t) => t.length).map((t) => fit(t, covered.heights[t[0]!.side])));
     const duel = sides.every((t) => t.length === 1), between = Math.min(fit(sides[0]!, 0), duel ? Math.min(fit(sides[1]!, 0), free / 2 / (FACE + APART)) : below);
-    const beside = !alone && (duel ? between > below : free > between * FACE * 2);
+    const beside = duel ? between > below : free > between * FACE * 2;
     const scale = Math.min(w / 470, 1.9, beside ? between : below), face = FACE * scale;
     const apart = Math.min(free / 2 - face, Math.max(w * 0.13, APART * scale));
     const middle = Math.max(covered.left + face + apart, Math.min(w * 0.5, covered.right - face - apart));
     for (const team of sides) team.forEach((a, i) => {
       const n = team.length, spread = Math.min(w * 0.17, 130 * scale), inside = beside && n === 1;
-      let x = w * 0.5;
+      let x: number;
       if (a.side === 1) x = inside ? middle + apart : w * (n < 3 ? 0.76 : 0.71) + (i - (n - 1) / 2) * spread;
-      else if (!alone) x = !inside ? w * 0.23 : duel ? middle - apart : Math.max(covered.left + face, Math.min(w * 0.36, covered.right - face));
+      else x = !inside ? w * 0.23 : duel ? middle - apart : Math.max(covered.left + face, Math.min(w * 0.36, covered.right - face));
       a.home = {
-        x, y: ground - (n > 1 ? (i % 2) * 26 * scale : 0), scale: scale * size(n), clear: inside ? 0 : covered.height,
+        x, y: ground - (n > 1 ? (i % 2) * 26 * scale : 0), scale: scale * size(n), beside: inside,
         left: inside ? covered.left : 0, right: inside ? covered.right : w,
       };
       a.figure.root.position.set(a.home.x, a.home.y);
       a.figure.root.scale.set(a.home.scale * (a.side === 0 ? 1 : -1), a.home.scale);
       a.figure.root.zIndex = a.home.y;
     });
-  }
-
-  /** Kagaribi at night: a caldera rim, kiln chimneys with lit windows, and a low red glow. */
-  private paintBackdrop(w: number, h: number, moonX: number, moonY: number) {
-    this.backdrop.removeChildren().forEach((c) => c.destroy());
-    const sky = new FillGradient({ type: "linear", start: { x: 0, y: 0 }, end: { x: 0, y: 1 }, colorStops: [{ offset: 0, color: 0x14122a }, { offset: 0.5, color: 0x3a2145 }, { offset: 0.8, color: 0x9a4335 }, { offset: 1, color: 0xd9743d }] });
-    const g = new Graphics().rect(-60, -60, w + 120, h * 0.8 + 60).fill(sky);
-    const u = Math.min(w / 900, 1.3), moon = Math.min(w, h) * 0.11;
-    g.circle(moonX, moonY, moon * 1.5).fill({ color: 0xffe2b0, alpha: 0.06 });
-    g.moveTo(moonX + moon * 0.5, moonY - moon * 0.866).arc(moonX, moonY, moon, -Math.PI / 3, Math.PI / 6, true)
-      .quadraticCurveTo(moonX - moon * 0.55, moonY + moon * 0.35, moonX + moon * 0.5, moonY - moon * 0.866).closePath().fill(0xf6deb0);
-    const ridge = (base: number, height: number, color: number, seed: number) => {
-      g.moveTo(-60, h);
-      for (let i = 0; i <= 16; i++) g.lineTo(-60 + ((w + 120) * i) / 16, h * base - Math.abs(Math.sin(i * 1.7 + seed) * 0.6 + Math.sin(i * 0.9 + seed * 2) * 0.4) * h * height);
-      g.lineTo(w + 60, h).closePath().fill(color);
-    };
-    ridge(0.62, 0.2, 0x4a2742, 1.2);
-    ridge(0.7, 0.13, 0x331c36, 4.1);
-    for (let i = 0; i < 9; i++) {
-      const x = w * (0.04 + i * 0.118), tall = h * (0.12 + ((i * 37) % 10) / 90), width = (16 + ((i * 13) % 12)) * u + 6, base = h * 0.78;
-      g.poly([x - width, base, x - width * 0.6, base - tall, x + width * 0.6, base - tall, x + width, base]).fill(0x22142b);
-      g.poly([x - width * 0.95, base - tall, x, base - tall - 12 * u - 4, x + width * 0.95, base - tall]).fill(0x1a0f22);
-      if (i % 3 !== 1) g.roundRect(x - 3, base - tall * 0.6, 6, 9, 2).fill(0xffc46b);
-    }
-    const floor = new FillGradient({ type: "linear", start: { x: 0, y: 0 }, end: { x: 0, y: 1 }, colorStops: [{ offset: 0, color: 0x3b2233 }, { offset: 1, color: 0x15101f }] });
-    g.rect(-60, h * 0.77, w + 120, h * 0.23 + 60).fill(floor);
-    for (let i = 0; i < 6; i++) g.moveTo(-60, h * (0.8 + i * 0.035)).lineTo(w + 60, h * (0.8 + i * 0.035)).stroke({ width: 1 + i * 0.4, color: 0x0d0b15, alpha: 0.35 });
-    this.backdrop.addChild(g);
   }
 
   // ───────────── Every frame ─────────────
@@ -256,6 +258,20 @@ export class Stage {
         g.ellipse(x, mid, (30 + k * 100) * s, (40 + k * 110) * s).stroke({ width: 3, color: 0xff5a1f, alpha: 0.7 * (1 - k) });
       }
     }
+  }
+
+  private spot = (a: Actor): Spot => ({ ...this.centre(a), feet: a.figure.root.y, s: a.home.scale });
+
+  /** Draws an effect over the fighters for a while. */
+  private fx(ms: number, paint: Paint): Promise<void> {
+    const g = new Graphics();
+    this.effects.addChild(g);
+    return this.tween(ms, (k) => { g.clear(); paint(g, k); }).then(() => g.destroy());
+  }
+  /** Lights up the place where something strikes. */
+  private flash(x: number, y: number, color: number, size: number, ms = 260) {
+    if (this.calm) return;
+    void this.fx(ms, (g, k) => { for (let i = 1; i <= 5; i++) g.circle(x, y, (size * i) / 5).fill({ color, alpha: 0.1 * (1 - k) }); });
   }
 
   /** Embers rising through the scene. */
@@ -379,8 +395,7 @@ export class Stage {
         if (!a) return;
         a.charging = true;
         sound.warn();
-        const def = this.setup && actionOf(setupOf(this.setup, e.actor), e.action);
-        this.label(a, `Preparing: ${def?.name ?? ""}`, 0xffb08a, 28);
+        this.label(a, `Preparing: ${actionOf(setupOf(this.setup, e.actor), e.action).name}`, 0xffb08a, 28);
         return this.wait(620);
       }
       case "poiseBreak": {
@@ -393,7 +408,7 @@ export class Stage {
         this.burst(c.x, c.y, 0xd9a441, 40, 420);
         this.shake(14);
         this.label(a, e.cancelled ? "Poise broken! Attack stopped" : "Poise broken!", 0xffdf9a, 30);
-        void this.tween(700, (t) => { a.figure.body.rotation = Math.sin(t * Math.PI) * -0.16; });
+        void this.tween(700, (t) => { a.figure.lean = Math.sin(t * Math.PI) * -0.22; });
         return this.wait(560);
       }
       case "heat": this.actor(e.target)?.figure.setHeat(e.heat); return;
@@ -404,64 +419,92 @@ export class Stage {
         const c = this.centre(a), root = a.figure.root;
         sound.bell(130, 1.6, 0.22);
         this.burst(c.x, c.y, 0x8e86a8, 30, 220);
-        await this.tween(520, (t) => { a.figure.body.rotation = ease.in(t) * -1.2; root.alpha = 1 - ease.in(t); });
+        const big = a.figure.height > 240;
+        if (big) { this.shake(20); this.flash(c.x, c.y, 0xff7a2d, 320 * a.home.scale, 900); }
+        await this.tween(big ? 1300 : 620, (t) => {
+          // People and beasts fall over. Something as heavy as a kiln sinks into the ground
+          if (big) { root.y = a.home.y + ease.in(t) * 60 * a.home.scale; a.figure.lean = Math.sin(t * 40) * 0.03; } else a.figure.body.rotation = ease.in(t) * -1.35;
+          root.alpha = t < 0.45 ? 1 : 1 - ease.in((t - 0.45) / 0.55);
+        });
         a.down = true;
         root.visible = false;
         return;
       }
       case "turn": return this.wait(60);
-      case "end": return this.wait(350);
+      case "end": {
+        const winners = this.actors.filter((a) => a.side === e.winner && !a.down);
+        void this.tween(900, (k) => { for (const a of winners) { a.figure.swing = -1.9 * ease.out(Math.min(1, k * 2.4)); a.figure.root.y = a.home.y - Math.abs(Math.sin(k * Math.PI * 2)) * 14 * a.home.scale * (1 - k); } });
+        return this.wait(900);
+      }
     }
   }
 
   private async perform(actorId: string, actionId: string, targetId: string) {
-    const a = this.actor(actorId), t = this.actor(targetId);
-    const def = this.setup && actionOf(setupOf(this.setup, actorId), actionId);
-    if (!a || !t || !def) return;
+    const a = this.actor(actorId), t = this.actor(targetId), def = actionOf(setupOf(this.setup, actorId), actionId);
+    if (!a || !t) return;
+    const f = a.figure, color = def.element ? COLOR[def.element] : 0xe2a740;
+    this.struck = def.element;
     if (def.kind === "ultimate") return this.finalToll(a, t);
     if (a !== t) this.name(a, def);
     if (def.target === "self") {
       sound.seal(def.element);
-      const c = this.centre(a);
-      if (def.element) this.burst(c.x, c.y, COLOR[def.element], 12, 170);
       if (def.kind !== "windup") this.name(a, def);
-      return this.tween(260, (k) => { a.figure.body.y = Math.sin(k * Math.PI) * -9; });
+      if (def.kind !== "guard") void this.fx(620, castEffect(def.element, this.spot(a)));
+      return this.tween(300, (k) => { f.swing = -1 * Math.sin(k * Math.PI); f.body.y = Math.sin(k * Math.PI) * (def.kind === "guard" ? 5 : -9); });
     }
-    const heavy = def.power >= 180, ranged = a.look === "weaver" || a.look === "moth" || a.look === "kiln-mother";
+    const heavy = def.power >= 180, toward = Math.sign(t.home.x - a.home.x) || 1;
+    // Seals are cast from where you stand. So is everything that belongs to paper, fans, dust and fire
+    const caster = "person" in a.look ? ["weaver", "veil", "mute-bell"].includes(a.look.person.tool) && def.kind !== "strike" : a.look.creature === "moth" || a.look.creature === "kiln-mother";
+    const cast = caster || def.effects.some((e) => e.type === "ring" || e.type === "detonate");
     a.charging = false;
-    const toward = Math.sign(t.home.x - a.home.x) || 1;
+    if (cast) {
+      sound.seal(def.element);
+      void this.fx(heavy ? 640 : 500, castEffect(def.element, this.spot(a)));
+      const c = this.centre(a);
+      for (let i = 0; i < (heavy ? 16 : 9); i++) this.spark(c.x + (Math.random() - 0.5) * 90 * a.home.scale, a.home.y, color, { vx: 0, vy: -90 - Math.random() * 160, gravity: 0, life: 0.5 + Math.random() * 0.3, size: 0.2 + Math.random() * 0.3 });
+      await this.tween(heavy ? 330 : 210, (k) => { f.lean = -0.1 * ease.out(k); f.swing = -1.5 * ease.out(k); });
+      sound.swing(heavy);
+      const from = this.spot(a);
+      from.x += toward * 40 * a.home.scale;
+      void this.fx(200, flight(def.element, from, this.spot(t), heavy));
+      await this.tween(190, (k) => { f.lean = lerp(-0.1, 0.13, ease.out(k)); f.swing = lerp(-1.5, 0.25, ease.out(k)); });
+      void this.wait(heavy ? 160 : 80).then(() => this.tween(240, (k) => { f.lean = lerp(0.13, 0, k); f.swing = lerp(0.25, 0, k); }));
+      return;
+    }
     // Lean back, then go. The pause before a blow is what gives it weight
-    await this.tween(heavy ? 260 : 150, (k) => {
-      a.figure.body.rotation = -0.13 * ease.out(k);
-      a.figure.root.x = a.home.x - toward * 14 * a.home.scale * ease.out(k);
-      if (a.figure.arm) a.figure.arm.rotation = -1.1 * ease.out(k);
+    await this.tween(heavy ? 280 : 150, (k) => {
+      f.lean = -0.16 * ease.out(k);
+      f.root.x = a.home.x - toward * 16 * a.home.scale * ease.out(k);
+      f.swing = -1.25 * ease.out(k);
     });
     sound.swing(heavy);
-    const reach = ranged ? a.home.x + toward * 22 * a.home.scale : t.home.x - toward * 96 * Math.max(a.home.scale, t.home.scale);
-    const start = a.figure.root.x;
-    if (ranged) void this.throwAt(this.centre(a), this.centre(t), def.element ? COLOR[def.element] : 0xf1e7d2, heavy);
-    await this.tween(ranged ? 190 : heavy ? 130 : 95, (k) => {
-      a.figure.root.x = lerp(start, reach, ease.in(k));
-      a.figure.body.rotation = lerp(-0.13, 0.2, k);
-      if (a.figure.arm) a.figure.arm.rotation = lerp(-1.1, 0.55, ease.in(k));
+    const reach = t.home.x - toward * (78 * a.home.scale + ("creature" in t.look && t.look.creature === "kiln-mother" ? 110 : 34) * t.home.scale), start = f.root.x;
+    void this.fx(280, rush(this.spot(a), { ...this.spot(t), x: reach }, color));
+    await this.tween(heavy ? 130 : 95, (k) => {
+      f.root.x = lerp(start, reach, ease.in(k));
+      f.lean = lerp(-0.16, 0.24, k);
+      f.swing = lerp(-1.25, 0.6, ease.in(k));
     });
-    if (!ranged) this.slash(this.centre(t), toward, def.element ? COLOR[def.element] : 0xf1e7d2, heavy);
+    this.slash(this.centre(t), toward, def.element ? color : 0xf1e7d2, heavy);
     // Walk back while the hit plays out
-    void this.wait(heavy ? 190 : 110).then(() => this.tween(230, (k) => {
-      a.figure.root.x = lerp(reach, a.home.x, ease.inOut(k));
-      a.figure.body.rotation = lerp(0.2, 0, k);
-      if (a.figure.arm) a.figure.arm.rotation = lerp(0.55, 0, k);
+    void this.wait(heavy ? 210 : 120).then(() => this.tween(230, (k) => {
+      f.root.x = lerp(reach, a.home.x, ease.inOut(k));
+      f.lean = lerp(0.24, 0, k);
+      f.swing = lerp(0.6, 0, k);
     }));
   }
 
   private async impact(e: Extract<BattleEvent, { type: "hit" }>) {
     const a = this.actor(e.target);
     if (!a) return;
-    const total = e.amount + e.absorbed, max = this.setup ? setupOf(this.setup, e.target).stats.hp : 1000;
+    const total = e.amount + e.absorbed, max = setupOf(this.setup, e.target).stats.hp;
     const heavy = e.crit || total > max * 0.14, c = this.centre(a);
     a.shield = e.shield;
-    sound.hit(heavy, null);
+    sound.hit(heavy, this.struck);
     if (e.absorbed > 0) sound.ward();
+    void this.fx(heavy ? 720 : 560, hitEffect(this.struck, this.spot(a), heavy));
+    if (e.crit && this.struck) void this.fx(360, hitEffect(null, this.spot(a), true));
+    this.flash(c.x, c.y, this.struck ? COLOR[this.struck] : 0xffd27a, (heavy ? 210 : 130) * a.home.scale);
     this.burst(c.x, c.y, e.absorbed > e.amount ? 0xcfe8ff : e.crit ? 0xffd27a : 0xff9d6b, heavy ? 26 : 13, heavy ? 380 : 250);
     this.recoil(a, heavy ? 30 : 16);
     if (!this.calm) { this.frozen = heavy ? 85 : 40; this.shake(heavy ? 13 : 5); }
@@ -503,7 +546,7 @@ export class Stage {
     bell.alpha = 0;
     this.effects.addChildAt(bell, 0);
     this.name(a, { name: "Final Toll" });
-    await this.tween(430, (k) => { this.shade.alpha = 0.72 * k; bell.alpha = k; bell.rotation = -0.34 * ease.out(k); });
+    await this.tween(430, (k) => { a.figure.swing = -1.6 * ease.out(k); this.shade.alpha = 0.72 * k; bell.alpha = k; bell.rotation = -0.34 * ease.out(k); });
     await this.tween(190, (k) => { bell.rotation = lerp(-0.34, 0.22, ease.in(k)); });
     sound.finalToll();
     this.shake(18);
@@ -516,10 +559,11 @@ export class Stage {
     }).then(() => g.destroy());
     await this.wait(260);
     const toward = Math.sign(t.home.x - a.home.x) || 1, reach = t.home.x - toward * 80 * a.home.scale;
-    await this.tween(110, (k) => { a.figure.root.x = lerp(a.home.x, reach, ease.in(k)); });
+    await this.tween(110, (k) => { a.figure.root.x = lerp(a.home.x, reach, ease.in(k)); a.figure.swing = lerp(-1.6, 0.7, k); });
     for (const tilt of [-0.6, 0.6]) this.slash(this.centre(t), toward, COLOR[a.elements[0] ?? "ember"], true, tilt);
     void this.wait(260).then(() => this.tween(420, (k) => {
       a.figure.root.x = lerp(reach, a.home.x, ease.inOut(k));
+      a.figure.swing = lerp(0.7, 0, k);
       this.shade.alpha = 0.72 * (1 - k);
       bell.alpha = 1 - k;
     })).then(() => bell.destroy());
@@ -534,7 +578,7 @@ export class Stage {
     if (!this.calm) a.figure.body.tint = 0xff9d8a;
     void this.tween(260, (t) => {
       a.figure.root.x = a.home.x + back * Math.sin(t * Math.PI) * (1 - t * 0.4);
-      a.figure.body.rotation = -0.12 * Math.sin(t * Math.PI);
+      a.figure.lean = -0.2 * Math.sin(t * Math.PI);
       if (t > 0.35) a.figure.body.tint = 0xffffff;
     });
   }
@@ -548,16 +592,6 @@ export class Stage {
     void this.tween(heavy ? 300 : 210, (t) => {
       const sweep = -1.5 + ease.out(t) * 2.9, tail = Math.max(-1.5, sweep - 1.9 * (1 - t * 0.5));
       g.clear().arc(-r * 0.4, 0, r, tail, sweep).arc(-r * 0.55, 0, r * (0.98 - 0.2 * (1 - t)), sweep, tail, true).closePath().fill({ color: 0xfffaf0, alpha: 1 - t }).stroke({ width: heavy ? 9 : 5, color, alpha: 1 - t });
-    }).then(() => g.destroy());
-  }
-
-  private throwAt(from: { x: number; y: number }, to: { x: number; y: number }, color: number, heavy: boolean) {
-    const g = new Graphics();
-    this.effects.addChild(g);
-    return this.tween(190, (t) => {
-      const x = lerp(from.x, to.x, t), y = lerp(from.y, to.y, t) - Math.sin(t * Math.PI) * 26, r = heavy ? 17 : 11;
-      g.clear().circle(x, y, r * 1.7).fill({ color, alpha: 0.3 }).circle(x, y, r).fill(color).circle(x, y, r * 0.5).fill(0xfffaf0);
-      this.spark(x, y, color, { vx: 0, vy: 20, gravity: 0, life: 0.3, size: 0.5 });
     }).then(() => g.destroy());
   }
 
@@ -577,8 +611,9 @@ export class Stage {
     const fit = Math.max(0.62, Math.min(1, this.host.clientWidth / 640, this.host.clientHeight / 300)), { left, right } = a.home;
     const t = new Text({ text, style: { fontFamily: "Shippori Mincho", fontWeight: "700", fontSize: size * fit, fill: color, stroke: { color: 0x0d0b15, width: 5, join: "round" } } });
     t.anchor.set(0.5);
-    const half = Math.min(t.width / 2 + 6, (right - left) / 2), top = a.home.y - a.figure.height * a.home.scale * 0.96, highest = a.home.clear + size * fit * 0.6;
-    const rise = Math.min(44 * fit, Math.max(26 * fit, top - highest));
+    const half = Math.min(t.width / 2 + 6, (right - left) / 2), top = a.home.y - a.figure.height * a.home.scale * 0.96, cover = a.home.beside ? 0 : this.covered()?.heights[a.side] ?? 0, highest = cover + size * fit * 0.6;
+    // The same for every size of text, or a small line would catch up with a large one above it
+    const rise = Math.min(44 * fit, Math.max(26 * fit, top - cover - 20 * fit));
     let y = Math.max(highest + rise, top + below * fit);
     // Words that would touch line up below each other. All rise equally far, so comparing where they start is enough,
     // except that one placed above an older one also needs room for the older one to rise

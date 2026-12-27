@@ -1,6 +1,6 @@
 # Database design
 
-The full schema is in [0001_core.sql](../apps/server/migrations/0001_core.sql): 34 tables for PostgreSQL 16 or later. This page explains the parts that matter most.
+The schema starts in [0001_core.sql](../apps/server/migrations/0001_core.sql), and [0003](../apps/server/migrations/0003_characters_and_missions.sql) adds missions: 35 tables for PostgreSQL 16 or later. This page explains the parts that matter most.
 
 **Status:** in use, and tested on a real PostgreSQL 19 server. The [checks](../apps/server/test/schema.test.ts) try to break it: double rewards, overspending, unbalanced entries, editing history, exchanging premium currency, selling gear, replayed payment messages, double billing and duplicate turns. They also send 50 identical reward claims at the same moment, of which exactly one is paid.
 
@@ -20,6 +20,8 @@ erDiagram
   characters ||--o{ loadouts : saves
   characters ||--o{ items : carries
   characters ||--o{ wallets : holds
+  characters ||--o{ mission_runs : accepts
+  mission_runs |o--o{ battles : "fought in"
   characters ||--o| clan_members : joins
   clans ||--o{ clan_members : has
   battles ||--o{ battle_participants : includes
@@ -31,15 +33,15 @@ erDiagram
 
 ## Money and rewards
 
-Every change to a balance is a **transaction made of entries that add up to zero**. When a player earns 100 mon, their wallet gains 100 and the system wallet `mint:mission` loses 100. Total currency created is the sum of the mint wallets' entries, so inflation is one query. System wallets keep no running total, because every reward in the game would then queue for the same row.
+Every change to a balance is a **transaction made of entries that add up to zero**. When a player earns 100 Gold (stored as `mon`), their wallet gains 100 and the system wallet `mint:mission` loses 100. Total currency created is the sum of the mint wallets' entries, so inflation is one query. System wallets keep no running total, because every reward in the game would then queue for the same row.
 
 | Problem | What stops it |
 | --- | --- |
-| Same reward claimed twice | `idempotency_key` is unique, for example `battle:<id>:reward` |
+| Same reward claimed twice | `idempotency_key` is unique, for example `mission:<run>:reward` |
 | Currency from nowhere | Transactions that do not add up to zero fail at commit |
 | Spending more than you have | `wallet_not_overdrawn` check |
 | Covering tracks | Ledger rows cannot be edited or deleted; corrections are new transactions |
-| Turning Chimes (premium currency) into mon (earned currency) | A transaction may not mix the two |
+| Turning Chimes (premium currency) into Gold (earned currency) | A transaction may not mix the two |
 | Same item dropped twice | `items.origin_key` is unique |
 | Selling power | `purchases_never_grant_power`: a purchase can grant only cosmetics, Emblem time or Chimes |
 
@@ -57,6 +59,12 @@ A nightly job compares each wallet with the sum of its entries. Any difference p
 - `state_hash` on every action proves the replay matches what happened.
 
 **Size.** At 100,000 monthly players and about 330 actions a second at peak, this is the largest table. Keep 30 days live, then compress finished fights into one row each, and delete them after 180 days unless a player saved them or a dispute is open. Split the table by month before public launch.
+
+## Missions
+
+- `mission_runs` holds one row for each time a mission is accepted. A unique index allows only one active run per character.
+- The run's id is part of the reward's key and of the item's `origin_key`, so finishing one run can never pay twice.
+- `story_progress` counts completions. Daily missions compare its `last_clear` with today's date in UTC.
 
 ## Items
 

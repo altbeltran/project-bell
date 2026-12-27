@@ -7,13 +7,15 @@ import Fastify from "fastify";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { sql } from "kysely";
 import { z } from "zod";
-import { StartBattle, TakeTurn } from "@bell/contracts";
+import { AcceptMission, ChooseElement, CreateCharacter, Enhance, SetAttributes, StartBattle, TakeTurn, WearItem } from "@bell/contracts";
 import type { ApiErrorBody } from "@bell/contracts";
 import { SESSION_DAYS, createGuest, describePlayer, findPlayer } from "./accounts.ts";
 import type { Player } from "./accounts.ts";
-import { currentBattle, forfeit, startBattle, takeTurn } from "./battles.ts";
+import { abandonMission, currentBattle, fightMission, forfeit, startBattle, takeTurn } from "./battles.ts";
+import { chooseElement, createCharacter, enhanceItem, setAttributes, wearItem } from "./characters.ts";
 import type { Db } from "./db.ts";
 import { ApiError } from "./errors.ts";
+import { acceptMission } from "./missions.ts";
 
 const COOKIE = "session";
 
@@ -70,7 +72,7 @@ export async function buildApp({ db, production, behindProxy = false, webRoot, l
     if (!player) throw new ApiError(401, "signed_out", "Your session has ended.");
     return player;
   };
-  const battleId = (request: FastifyRequest) => z.object({ id: z.uuid() }).parse(request.params).id;
+  const idIn = (request: FastifyRequest) => z.object({ id: z.uuid() }).parse(request.params).id;
 
   app.get("/healthz", async () => {
     await sql`select 1`.execute(db);
@@ -89,10 +91,27 @@ export async function buildApp({ db, production, behindProxy = false, webRoot, l
   });
 
   app.get("/api/me", async (request) => describePlayer(db, await playerOf(request)));
+
+  /** A change to the character. The answer is always the player's whole new state, so no screen can fall behind. */
+  const changes = <T>(url: string, body: z.ZodType<T>, change: (player: Player, body: T, request: FastifyRequest) => Promise<void>) =>
+    app.post(url, async (request) => {
+      const player = await playerOf(request);
+      await change(player, body.parse(request.body), request);
+      return describePlayer(db, player);
+    });
+  changes("/api/character", CreateCharacter, (p, body) => createCharacter(db, p, body));
+  changes("/api/character/attributes", SetAttributes, (p, body) => setAttributes(db, p, body));
+  changes("/api/character/element", ChooseElement, (p, body) => chooseElement(db, p, body));
+  changes("/api/character/gear", WearItem, (p, body) => wearItem(db, p, body));
+  changes("/api/items/:id/enhance", Enhance, (p, body, request) => enhanceItem(db, p, idIn(request), body));
+  changes("/api/missions/accept", AcceptMission, (p, body) => acceptMission(db, p, body));
+  changes("/api/missions/abandon", z.unknown(), (p) => abandonMission(db, p));
+  app.post("/api/missions/fight", async (request) => fightMission(db, await playerOf(request)));
+
   app.get("/api/battles/current", async (request) => ({ battle: await currentBattle(db, await playerOf(request)) }));
   app.post("/api/battles", async (request) => startBattle(db, await playerOf(request), StartBattle.parse(request.body)));
-  app.post("/api/battles/:id/turns", async (request) => takeTurn(db, await playerOf(request), battleId(request), TakeTurn.parse(request.body)));
-  app.post("/api/battles/:id/forfeit", async (request) => forfeit(db, await playerOf(request), battleId(request)));
+  app.post("/api/battles/:id/turns", async (request) => takeTurn(db, await playerOf(request), idIn(request), TakeTurn.parse(request.body)));
+  app.post("/api/battles/:id/forfeit", async (request) => forfeit(db, await playerOf(request), idIn(request)));
 
   if (webRoot && existsSync(webRoot)) {
     // Built files carry a content hash in their name, so browsers may keep them for good
