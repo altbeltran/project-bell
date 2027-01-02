@@ -7,12 +7,12 @@ import Fastify from "fastify";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { sql } from "kysely";
 import { z } from "zod";
-import { AcceptMission, ChooseElement, CreateCharacter, Enhance, SetAttributes, StartBattle, TakeTurn, WearItem } from "@bell/contracts";
+import { AcceptMission, ChangeLooks, ChooseElement, CreateCharacter, Enhance, SetAttributes, StartBattle, StartTeamBattle, TakeTurn, WearItem } from "@bell/contracts";
 import type { ApiErrorBody } from "@bell/contracts";
 import { SESSION_DAYS, createGuest, describePlayer, findPlayer } from "./accounts.ts";
 import type { Player } from "./accounts.ts";
-import { abandonMission, currentBattle, fightMission, forfeit, startBattle, takeTurn } from "./battles.ts";
-import { chooseElement, createCharacter, enhanceItem, setAttributes, wearItem } from "./characters.ts";
+import { abandonMission, currentBattle, fightMission, forfeit, startBattle, startTeamBattle, takeTurn } from "./battles.ts";
+import { changeLooks, chooseElement, createCharacter, enhanceItem, setAttributes, wearItem } from "./characters.ts";
 import type { Db } from "./db.ts";
 import { ApiError } from "./errors.ts";
 import { acceptMission } from "./missions.ts";
@@ -100,6 +100,7 @@ export async function buildApp({ db, production, behindProxy = false, webRoot, l
       return describePlayer(db, player);
     });
   changes("/api/character", CreateCharacter, (p, body) => createCharacter(db, p, body));
+  changes("/api/character/appearance", ChangeLooks, (p, body) => changeLooks(db, p, body));
   changes("/api/character/attributes", SetAttributes, (p, body) => setAttributes(db, p, body));
   changes("/api/character/element", ChooseElement, (p, body) => chooseElement(db, p, body));
   changes("/api/character/gear", WearItem, (p, body) => wearItem(db, p, body));
@@ -110,6 +111,7 @@ export async function buildApp({ db, production, behindProxy = false, webRoot, l
 
   app.get("/api/battles/current", async (request) => ({ battle: await currentBattle(db, await playerOf(request)) }));
   app.post("/api/battles", async (request) => startBattle(db, await playerOf(request), StartBattle.parse(request.body)));
+  app.post("/api/battles/team", async (request) => startTeamBattle(db, await playerOf(request), StartTeamBattle.parse(request.body)));
   app.post("/api/battles/:id/turns", async (request) => takeTurn(db, await playerOf(request), idIn(request), TakeTurn.parse(request.body)));
   app.post("/api/battles/:id/forfeit", async (request) => forfeit(db, await playerOf(request), idIn(request)));
 

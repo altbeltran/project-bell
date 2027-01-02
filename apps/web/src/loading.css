@@ -1,0 +1,63 @@
+/* The loading screen: the village, the name of the game, and somebody who runs along a roof. --u is one unit of a picture of 1600 x 900 that fills the frame. */
+
+#root, #loading { grid-area: 1 / 1; }
+#loading { position: relative; z-index: 5; width: 100vw; height: min(100dvh, 75vw); overflow: hidden; container: game / size; background: linear-gradient(#2f8fd6, #a9dcf2 40%, #9cc45e 52%); transition: opacity 0.3s, display 0.3s allow-discrete; }
+#loading.gone { display: none; opacity: 0; pointer-events: none; }
+/* Somebody who was here a moment ago sees only the sky of the village, and soon a sign that the game is on its way. Never an empty dark page: that looks broken */
+#loading:not(.full, .stuck) { background: linear-gradient(#2f8fd6, #cdeefa); }
+#loading:not(.full, .stuck) > :not(.wait), #loading:not(.full, .stuck)::after { display: none; }
+#loading:not(.full) > .wait { animation: load-late 0.2s 0.2s backwards; }
+@keyframes load-late { from { opacity: 0; } }
+#loading > * { position: absolute; --u: calc(max(100cqw, 177.78cqh) / 1600); }
+
+/* The village is larger than the frame, and the view wanders slowly over it */
+.l-town { left: 50%; top: calc((100cqh - 900 * var(--u)) * 0.3 - 110 * var(--u)); width: calc(2000 * var(--u)); height: calc(1125 * var(--u)); margin-left: calc(-1000 * var(--u)); opacity: 0; transition: opacity 0.35s; animation: load-wander 26s ease-in-out infinite alternate; }
+.l-town.here { opacity: 1; }
+.l-town img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.l-clouds { animation: load-clouds 30s ease-in-out infinite alternate; }
+@keyframes load-wander { from { transform: translateX(calc(170 * var(--u))); } to { transform: translateX(calc(-170 * var(--u))); } }
+@keyframes load-clouds { from { transform: translateX(-5%); } to { transform: translateX(7%); } }
+/* A veil keeps the village quiet behind the name, and more so behind the run */
+#loading::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgb(43 22 40 / 0.06) 30%, rgb(43 22 40 / 0.62)); }
+#loading > :is(.logo, .l-roof, .l-runner, .wait, .say) { z-index: 1; }
+
+#loading > .logo { left: 50%; top: 5cqh; width: calc(min(600 * var(--u), 92cqh)); translate: -50%; animation: load-stamp 0.4s 0.1s cubic-bezier(0.2, 1.3, 0.4, 1) backwards; }
+@keyframes load-stamp { from { transform: scale(1.5); opacity: 0; } }
+
+#loading > .logo img { display: block; width: 100%; }
+
+/* The roof rolls by exactly as fast as the feet push it back: 1050 units of the drawing a second (PACE in art/runner.ts), at 0.42 of its size */
+.l-roof { left: 0; bottom: calc(-34 * var(--u)); width: calc(3200 * var(--u)); display: flex; animation: load-roof 3.63s linear infinite; }
+.l-roof img { width: calc(1600 * var(--u)); }
+@keyframes load-roof { to { transform: translateX(-50%); } }
+.l-runner { left: calc(50% - 590 * var(--u)); bottom: calc(98 * var(--u)); width: calc(260.4 * var(--u)); height: calc(289.8 * var(--u)); animation: load-arrive 0.8s ease-out backwards, load-drift 2.6s 0.8s ease-in-out infinite alternate; }
+/* A soft light behind, or the red roofs would swallow the runner */
+.l-runner::before { content: ""; position: absolute; inset: -12% -22% -6%; background: radial-gradient(closest-side, rgb(255 240 205 / 0.55), rgb(255 240 205 / 0.26) 55%, transparent); }
+/* Ten drawings lie side by side in one picture. Each has a small layer of its own, which is painted once, and they take turns. A
+   single wide picture that jumps along behind a window was lighter to write, but phones paint only what can be seen of something
+   so large, and the runner blinked. Each stays for a moment longer than its turn, so that there is never nobody. */
+.l-runner i { --k: 0; position: absolute; inset: 0; overflow: hidden; opacity: 0.001; will-change: opacity; animation: load-film 0.52s calc(var(--k) * 0.052s - 0.52s) linear infinite; }
+.l-runner i:first-child { opacity: 1; }
+.l-runner img { position: absolute; left: calc(var(--k) * -100%); top: 0; width: 1000%; max-width: none; height: 100%; }
+.l-runner i:nth-child(2) { --k: 1; } .l-runner i:nth-child(3) { --k: 2; } .l-runner i:nth-child(4) { --k: 3; }
+.l-runner i:nth-child(5) { --k: 4; } .l-runner i:nth-child(6) { --k: 5; } .l-runner i:nth-child(7) { --k: 6; }
+.l-runner i:nth-child(8) { --k: 7; } .l-runner i:nth-child(9) { --k: 8; } .l-runner i:nth-child(10) { --k: 9; }
+@keyframes load-film { 0%, 10.5% { opacity: 1; } 10.51%, 100% { opacity: 0.001; } }
+@keyframes load-arrive { from { transform: translateX(-60cqw); } }
+@keyframes load-drift { to { transform: translateX(calc(26 * var(--u))); } }
+/* Every part waits for its pictures, see public/loading.js */
+#loading:not(.ready) :is(.logo, .l-roof, .l-runner), .l-runner:not(.here) { visibility: hidden; animation: none; }
+/* All ten begin in the same moment, or they would not take turns */
+.l-runner:not(.here) i { animation: none; }
+
+#loading .wait { right: calc(1rem + env(safe-area-inset-right)); bottom: calc(0.5rem + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: calc(6 * var(--u)); }
+.wait img { height: calc(64 * var(--u)); min-height: 2rem; }
+.wait .star { animation: load-spin 0.9s linear infinite; }
+@keyframes load-spin { to { transform: rotate(1turn); } }
+/* When the server cannot be reached, nobody runs, and the reason stands there instead */
+#loading.stuck :is(.wait, .l-runner) { display: none; }
+#loading.stuck .l-roof { animation-play-state: paused; }
+#loading .say { left: 50%; bottom: 8cqh; translate: -50%; width: max-content; max-width: 90cqw; display: grid; justify-items: center; gap: 0.6rem; text-align: center; }
+#loading .say:empty { display: none; }
+#loading .failure { padding: 0.5rem 1rem; border-radius: 0.5rem; background: rgb(43 22 40 / 0.9); }
+@media (max-width: 559px) { #loading { display: none; } }

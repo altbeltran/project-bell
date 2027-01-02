@@ -1,27 +1,29 @@
-import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { BattleView, Me } from "@bell/contracts";
 import type { BattleEvent } from "@bell/engine";
 import { RequestFailed, api } from "./api.ts";
 import { sound } from "./audio/sound.ts";
 import { go, useRoute } from "./route.ts";
-import { Create } from "./ui/Create.tsx";
+import { Create, Looks } from "./ui/Create.tsx";
 import { Gear } from "./ui/Gear.tsx";
 import { Jutsu } from "./ui/Jutsu.tsx";
+import { Loading, met, painted, stay } from "./ui/Loading.tsx";
 import { Missions } from "./ui/Missions.tsx";
 import { Ninja } from "./ui/Ninja.tsx";
+import { Notices } from "./ui/Notices.tsx";
 import type { Game } from "./ui/pieces.tsx";
 import { Settings } from "./ui/Settings.tsx";
 import { ROOMS, Shell } from "./ui/Shell.tsx";
 import type { Room } from "./ui/Shell.tsx";
-import { Title } from "./ui/Title.tsx";
+import { TITLE_SCENES, Title } from "./ui/Title.tsx";
 import { Training } from "./ui/Training.tsx";
 import { Turn } from "./ui/Turn.tsx";
-import { Village } from "./ui/Village.tsx";
+import { VILLAGE_SCENES, Village } from "./ui/Village.tsx";
 import { WorldMap } from "./ui/WorldMap.tsx";
 
 // Drawing fights takes more code than everything else together, so it is fetched while the player looks around
-const loadBattle = () => import("./ui/Battle.tsx").then((m) => ({ default: m.Battle }), () => { throw new RequestFailed(null); });
-const Battle = lazy(loadBattle);
+let Battle: typeof import("./ui/Battle.tsx").Battle | null = null;
+const loadBattle = () => import("./ui/Battle.tsx").then((m) => { Battle = m.Battle; }, () => { throw new RequestFailed(null); });
 
 interface Fight {
   battle: BattleView;
@@ -38,9 +40,11 @@ export function App() {
   const load = async () => {
     setError(null);
     try {
-      const who = await api.session();
+      const scenes = painted(screen === "" ? TITLE_SCENES : screen === "village" || !(screen in ROOMS) ? VILLAGE_SCENES : []), start = met(), who = await api.session();
       const { battle } = await api.current();
       if (battle) await loadBattle();
+      // A fight brings its own place
+      await Promise.all([battle && screen !== "" ? null : scenes, start]);
       setFight(battle && { battle, opening: [], resumed: true });
       setMe(who);
     } catch (e) {
@@ -49,18 +53,20 @@ export function App() {
   };
   useEffect(() => {
     void load();
-    const unlock = () => sound.unlock();
+    const unlock = () => sound.unlock(), tap = (e: MouseEvent) => sound.tap(e);
     addEventListener("pointerdown", unlock);
     addEventListener("keydown", unlock);
-    return () => { removeEventListener("pointerdown", unlock); removeEventListener("keydown", unlock); };
+    addEventListener("click", tap);
+    return () => { removeEventListener("pointerdown", unlock); removeEventListener("keydown", unlock); removeEventListener("click", tap); };
   }, []);
 
+  useEffect(() => (me ? stay() : undefined), [me !== null]);
   const inside = me?.character != null && screen !== "";
   useEffect(() => { if (inside) loadBattle().catch(() => {}); }, [inside]);
   useEffect(() => {
-    if (screen === "") document.title = "Shinobi Realms";
+    if (screen === "") document.title = "Shadowtoll";
     // Nobody can be in the village before they exist, or be created twice
-    if (me && screen !== "" && !fight) { if (!me.character && screen !== "create") go("create"); else if (me.character && !(screen in ROOMS)) go("village"); }
+    if (me && screen !== "" && !fight) { if (!me.character && screen !== "create") go("create"); else if (me.character && !(screen in ROOMS) && screen !== "looks") go("village"); }
   }, [me, screen, fight]);
 
   const start: Game["fight"] = async (begin) => {
@@ -83,32 +89,27 @@ export function App() {
   const resume = async () => { await load(); go("village"); };
 
   const view = () => {
-    if (screen === "") return <Title me={me} error={error} fighting={fight !== null && me?.character != null} onRetry={load} onResume={resume} onSettings={() => settings.current?.showModal()} />;
     if (error || !me) return <Loading error={error} onRetry={load} />;
-    if (!me.character) return <Create onDone={(created) => { setMe(created); go("village"); }} />;
+    if (screen === "") return <Title me={me} fighting={fight !== null && me.character != null} onResume={resume} onSettings={() => settings.current?.showModal()} />;
+    if (!me.character) return <Create me={me} onDone={(created) => { setMe(created); go("village"); }} />;
     const game: Game = { me, hero: me.character, act: async (change) => setMe(await change()), fight: start };
-    if (fight) return <Suspense fallback={<Loading error={null} onRetry={load} />}><Battle key={fight.battle.id} game={game} start={fight.battle} opening={fight.opening} resumed={fight.resumed} onLeave={leave} /></Suspense>;
+    // It is here before anybody has a fight, so nothing has to fill a gap
+    if (fight && Battle) return <Battle key={fight.battle.id} game={game} start={fight.battle} opening={fight.opening} resumed={fight.resumed} onLeave={leave} />;
+    if (screen === "looks") return <Looks game={game} />;
     const room = (screen in ROOMS ? screen : "village") as Room;
+    if (room === "village") return <Village game={game} onSettings={() => settings.current?.showModal()} />;
     return (
       <Shell game={game} room={room} onSettings={() => settings.current?.showModal()}>
         {{
-          village: () => <Village game={game} />,
           map: () => <WorldMap game={game} />,
           missions: () => <Missions game={game} chosen={detail} />,
           ninja: () => <Ninja game={game} tab={detail} />,
           jutsu: () => <Jutsu game={game} />,
           gear: () => <Gear game={game} />,
-          training: () => <Training game={game} />,
+          training: () => <Training game={game} tab={detail} />,
         }[room]()}
       </Shell>
     );
   };
-  return <>{view()}<Settings dialog={settings} guest={me?.character != null} /><Turn /></>;
+  return <>{view()}<Settings dialog={settings} guest={me?.character != null} /><Notices /><Turn /></>;
 }
-
-const Loading = ({ error, onRetry }: { error: string | null; onRetry: () => void }) => (
-  <main className="notice">
-    <img src="/art/brand/emblem.svg" alt="" className={error ? "" : "tolling"} />
-    {error ? <><p role="alert" className="failure">{error}</p><button className="button gold" onClick={onRetry}>Try again</button></> : <p role="status">Lighting the lanterns…</p>}
-  </main>
-);

@@ -1,5 +1,9 @@
 import { H, Scene, W } from "./brush.ts";
 import type { Mood } from "./brush.ts";
+import { STORY_FIELDS } from "./fields.ts";
+import { LIGHTS, OTHER_FIELDS, OTHER_POSTERS } from "./grounds.ts";
+import { ARENA, BRIDGES, CANAL, KILNS, ROADS, SQUARES } from "../apps/web/src/art/kagaribi.ts";
+import { Ground } from "./ground.ts";
 
 // Every place in the game. One sunlit world: the sun stands at the upper right, shadows are violet and fall to the left.
 // The village and the main menu are painted in layers, so that they can move against each other.
@@ -8,51 +12,117 @@ const DAY: Mood = { haze: "#cfe9ea", sun: "#fff0bd", shadow: "#4b2f72" };
 const GOLDEN: Mood = { haze: "#ffdcae", sun: "#ffeab0", shadow: "#5a2d6a" };
 const MAPLE = "#e2622c", AMBER = "#f0a030", LEAF = "#7fae4a", PINE = "#3f7f5a", TEAL = "#3a8492", RUST = "#c9512f", SLATE = "#566089", PATH = "#e4cfa6";
 
-/** The sky over Kagaribi, with the sleeping mountain. */
+/** The country behind Kagaribi, seen from a hill in front of the gate. */
 function villageSky(): Scene {
   const s = new Scene(11, DAY);
-  s.sky([0, "#3fa3cf"], [0.3, "#8fd3e2"], [0.5, "#e6f3dc"], [0.62, "#ffe6b4"]).glow(1500, 60, 900, "#fff3c4", 0.7);
-  s.at(0.62).mountain(620, 520, 620, 170, "#6f8fb4").mountain(1560, 520, 640, 190, "#6f8fb4").at(0.4).mountain(1130, 560, 880, 400, "#7d7fa8", 0.3);
-  s.at(0.2).smoke(1118, 150, 30, "#fff6ea", 5, 0.7).at(0.42).woods(520, 26, "#6fa071").at(0.3).woods(552, 34, "#79a45c");
-  return s.at(0).mist(470, 120, "#eaf6ea", 0.6);
+  s.sky([0, "#1f86c8"], [0.1, "#5fbfe4"], [0.19, "#c9ecea"], [0.26, "#ffe9b8"]).glow(1500, -20, 860, "#fff3c4", 0.8);
+  s.at(0.55).mountain(330, 250, 620, 150, "#6f8fb4").mountain(1500, 250, 700, 170, "#6f8fb4").mountain(640, 256, 420, 96, "#7f9fc0").at(0.26).mountain(1250, 262, 620, 216, "#7d7fa8", 0.34).at(0.1).smoke(1244, 40, 24, "#fff6ea", 3, 0.75);
+  s.at(0.3).woods(208, 22, "#5f9a72").at(0.16).woods(230, 28, "#6fa55c").at(0.05).woods(258, 32, "#7fae4a");
+  return s.at(0).path(`M0 280H${W}V${H}H0Z`, "#a3bb5c");
 }
 
 /** Clouds that drift along on their own. */
-const villageClouds = (): Scene => new Scene(12, DAY).cumulus(300, 330, 560, 170, "#ffffff", "#a9cfe4").cumulus(1470, 360, 560, 190, "#ffffff", "#a9cfe4").wisp(620, 120, 380).wisp(1080, 90, 300, "#ffffff", 0.5);
+const villageClouds = (): Scene => new Scene(12, DAY).cumulus(300, 150, 420, 92, "#ffffff", "#a9cfe4").cumulus(1420, 132, 380, 84, "#ffffff", "#a9cfe4").wisp(640, 52, 300).wisp(1130, 70, 220, "#ffffff", 0.5);
 
-function village(): Scene {
-  const s = new Scene(29, DAY);
-  // The upper town, on terraces
-  s.at(0.24);
-  for (const [x, base, w, roof] of [[60, 520, 130, RUST], [210, 505, 120, TEAL], [350, 525, 130, SLATE], [1130, 540, 90, RUST], [1350, 530, 120, TEAL], [1480, 520, 140, RUST], [1590, 540, 120, SLATE]] as const) s.house(x, base, w, { roof, floors: 1 + (Math.round(x / 10) % 2), lit: 0.6 });
-  s.chimney(130, 500, 34, 120, "#b5623f", 0.6).chimney(1415, 505, 34, 130, "#b5623f", 0.6).woods(556, 26, LEAF, -30, 760).woods(560, 22, LEAF, 1090, 1640);
-  s.at(0.12).stonework(-20, 560, 1660, 50, "#c9b99f", 24);
-  s.at(0.14).foliage(770, 548, 70, 42, MAPLE).tower(900, 566, 118, 380).foliage(985, 562, 60, 40, AMBER).foliage(828, 574, 54, 34, LEAF);
-  // The square
-  s.at(0).path(`M0 600Q800 575 ${W} 600V${H}H0Z`, s.linear([[0, "#e9d6a6"], [0.4, "#d9bd86"], [1, "#b98f66"]]));
-  s.road(1050, 596, 58, 430, PATH, 7, -110);
-  s.at(0.08).gate(1050, 604, 190, 190).at(0.05);
-  s.house(1236, 640, 216, { roof: TEAL, floors: 3, round: true, noren: "#4b4a9c", lit: 0.7, roofs: 0.26 }).tree(1100, 640, 130, AMBER);
-  s.at(0).house(1452, 700, 300, { roof: SLATE, noren: "#c4492d", lit: 0.8, tall: 0.46, roofs: 0.3 }).chimney(1520, 560, 54, 190).chimney(1372, 560, 40, 120, "#b5623f", 0.4);
-  s.house(660, 690, 400, { roof: RUST, floors: 2, gable: true, noren: "#d8452c", lit: 0.7, bays: 5, tall: 0.4 });
-  s.nobori(434, 720, 230, "#d8452c").nobori(872, 716, 220, "#d8452c").lantern(560, 580, 15).lantern(760, 580, 15).stoneLantern(918, 742, 40).stoneLantern(1196, 720, 34);
-  // The left edge: a tea house, a maple, and the terrace where you stand
-  s.house(210, 700, 330, { roof: TEAL, noren: "#2f7f8a", lit: 0.6, tall: 0.46 }).tree(38, 760, 340, MAPLE).dapple(140, 760, 340, 60, 6, 0.18);
-  s.pot(372, 742, 40).pot(410, 750, 30, "#c4492d").barrel(452, 760, 34).dapple(640, 760, 460, 50, 6, 0.13);
-  // Pots from the kilns, and the training yard on the right
-  s.pot(1318, 738, 34).pot(1350, 744, 26, "#c4492d").crate(1580, 742, 46);
-  s.path(`M1130 ${H}Q1190 800 1330 776H${W}V${H}Z`, "#d8b578").path(`M1130 ${H}Q1190 800 1330 776H${W}V788H1340Q1210 812 1158 ${H}Z`, "#b48a5c", 0.7).fence(790, 52, "#9a6238", 1310, 1610, 30).dummy(1400, 868, 170).target(1530, 800, 38);
-  s.grass(1170, 890, 26, LEAF).grass(1250, 806, 20, LEAF).grass(500, 770, 20, LEAF).grass(960, 720, 16, LEAF).scatter(46, [420, 720, 1300, 890], [MAPLE, AMBER, "#f7c95a"], 6);
-  // Where the player stands: a stone terrace with a wooden deck
-  s.obj(`M-20 806H470L540 ${H + 20}H-20Z`, "#c98d55", [[`M-20 806H470L478 822H-20Z`, "#f0bd80"], [`M-20 806H120V${H + 20}H-20Z`, s.shade("#c98d55", 0.3)]]).line(`M-20 836H484M-20 868H498M130 806L116 ${H}M270 806L272 ${H}M400 806L432 ${H}`, 3, "#7a4a30", 0.7);
-  return s.rays(1640, -60, 5, 0.2).frame(0.24);
+/** The wall in front, the way out for the water, and the gate. */
+function frontWall(s: Ground): Ground {
+  s.rampart([[-20, 880], [220, 852], [520, 836], [800, 832], [936, 836]], 46, "#cfc0a6", TEAL).rampart([[936, 836], [1010, 838]], 46, "#cfc0a6", TEAL).rampart([[1270, 838], [1440, 826], [1620, 806]], 46, "#cfc0a6", TEAL);
+  s.path(`M-20 880L220 852L520 836L800 832L1012 838H1262L1440 826L1620 806V${H + 10}H-20Z`, s.linear([[0.9, "#a3b85a"], [1, "#7f924a"]])).path(`M1068 838H1222Q1258 870 1308 ${H + 10}H988Q1038 870 1068 838Z`, "#e0c48e");
+  s.canal(CANAL.slice(-2)).culvert(972, 850, 56, 30);
+  s.building(1030, 838, { turn: 0, wall: "#d8cbb4", wood: "#9a8f80", lit: 0, shut: true, storeys: [{ w: 62, d: 64, h: 78, roof: TEAL, rise: 20, eave: 9 }] }).building(1260, 838, { turn: 0, wall: "#d8cbb4", wood: "#9a8f80", lit: 0, shut: true, storeys: [{ w: 62, d: 64, h: 78, roof: TEAL, rise: 20, eave: 9 }] });
+  s.gate(1145, 842, 150, 146, RUST);
+  s.meadow(420, 884, 360, 30, "#8fb14c", ["#fff6e0", "#f7c95a"]).meadow(1430, 872, 260, 30, "#8fb14c", ["#fff6e0", "#f08aa0"]);
+  return s;
+}
+/** The same wall once more, for laying it over people: whoever leaves the village goes behind the gate. Its shadows lie on the ground already. */
+function villageWall(): Scene {
+  const s = new Ground(31, DAY);
+  s.shadowOf = s.cast = () => s;
+  return frontWall(s);
 }
 
-/** Leaves and lanterns close to the viewer. */
+/** Kagaribi, village of kilns, inside its walls. Where everything stands is written in kagaribi.ts. */
+function village(): Scene {
+  const s = new Ground(29, DAY), WALL = "#fbe9c6", GRASS = "#a9c25a", LAWN = "#8fb14c", STONE = "#dccdb2", CHERRY = "#f4a3b8";
+  const things: [number, () => unknown][] = [], put = (y: number, draw: () => unknown) => things.push([y, draw]);
+  /** From the back to the front, so that what is nearer hides what is further away. */
+  const paint = () => { for (const [, draw] of things.splice(0).sort((a, b) => a[0] - b[0])) draw(); };
+
+  // The hill behind the walls, and the falls that feed the canal
+  s.at(0.2).cumulus(1040, 268, 620, 104, "#8fc06a", "#4c8f68").at(0.12).cumulus(900, 268, 300, 66, "#9cc765", "#4f8f5c").cumulus(1190, 268, 280, 60, "#9cc765", "#4f8f5c");
+  s.at(0.1).cedar(950, 224, 74, PINE).cedar(984, 212, 60, PINE).cedar(1096, 214, 70, PINE).cedar(1134, 226, 58, PINE);
+  s.at(0.08).obj("M986 268L998 196L1012 172L1026 164H1042L1056 176L1066 204L1078 268Z", "#a8a0ac", [["M986 268L998 196L1012 172L1020 200L1010 268Z", s.shade("#a8a0ac", 0.4)], ["M1050 164L1062 200L1060 268H1090V164Z", s.lit("#a8a0ac", 0.4)]]).falls(1033, 166, 256, 30);
+  s.at(0.12).rampart([[-20, 356], [150, 306], [380, 272], [640, 254], [900, 250], [1170, 256], [1410, 278], [1620, 318]], 40, "#cfc0a6", TEAL);
+  s.at(0).path(`M-20 356L150 306L380 272L640 254L900 250L1170 256L1410 278L1620 318V${H}H-20Z`, s.linear([[0.28, "#b9cf74"], [0.5, GRASS], [1, "#94a94a"]]));
+  s.culvert(1030, 254, 34, 26);
+  for (const [x, y, w, h, bloom] of [[120, 430, 300, 90, 0], [430, 400, 190, 60, 1], [760, 330, 200, 40, 0], [1290, 428, 220, 40, 0], [430, 560, 120, 70, 0], [1500, 560, 240, 80, 0], [90, 740, 260, 90, 1], [574, 780, 200, 40, 1], [1260, 740, 180, 50, 1], [1140, 560, 60, 130, 1], [1390, 712, 260, 40, 0], [826, 460, 380, 60, 1], [600, 560, 60, 80, 1], [1060, 470, 60, 60, 0]] as const) s.meadow(x, y, w, h, LAWN, bloom ? ["#fff6e0", "#f7c95a", "#f08aa0"] : []);
+
+  // Roads and squares, then the water, then the bridges
+  s.roads(ROADS, PATH);
+  for (const q of SQUARES) s.plaza(q.x, q.y, q.rx, q.ry, STONE, "mark" in q ? q.mark : "");
+  s.canal(CANAL).lotus(1062, 654, 9).lotus(1078, 470, 7, 3).lotus(1004, 786, 10);
+  const [upper, lower] = BRIDGES;
+  s.at(0.04).bridge(upper.x, upper.y, upper.w, upper.rise).at(0);
+
+  // The upper town
+  for (const [x, y, roof, turn, size, floors] of [[52, 386, TEAL, 12, 1, 1], [160, 352, RUST, -10, 0.96, 2], [282, 332, SLATE, 8, 0.96, 1], [396, 318, RUST, 14, 0.94, 2], [500, 334, AMBER, -8, 0.86, 1], [762, 296, TEAL, -8, 0.86, 1], [1352, 322, AMBER, -14, 0.86, 1], [1566, 362, RUST, -16, 1, 2]] as const) put(y, () => s.at(0.08).hut(x, y, roof, turn, size, floors).at(0));
+  for (const [x, y, w, h, c] of [[106, 390, 30, 22, MAPLE], [222, 368, 32, 24, AMBER], [338, 350, 28, 20, LEAF], [448, 356, 30, 22, MAPLE], [716, 322, 28, 22, LEAF], [972, 312, 24, 18, LEAF], [1090, 318, 26, 18, AMBER], [1330, 344, 30, 22, MAPLE], [1592, 424, 40, 28, LEAF]] as const) put(y + 10, () => s.at(0.06).foliage(x, y, w, h, c).at(0));
+  put(395, () => s.tree(462, 414, 88, CHERRY)); put(452, () => s.tree(528, 452, 104, AMBER)); put(430, () => s.lamp(566, 440, 44)); put(431, () => s.lamp(714, 410, 42));
+  put(400, () => s.washing(96, 424, 168, 414, 34, ["#fff6e0", "#3f6f9a", "#f7c95a", "#fff6e0"]));
+  // Jutsu Academy: a round tower of learning
+  put(400, () => s.building(638, 364, { size: 1.12, wall: "#f7ecd6", lit: 0.7, noren: "#4b4a9c", footing: 10, storeys: [{ r: 82, h: 42, roof: TEAL, rise: 22 }, { r: 60, h: 30, roof: TEAL, rise: 19 }, { r: 40, h: 26, roof: TEAL, rise: 44, eave: 13 }] }));
+  put(424, () => s.nobori(560, 424, 74, "#4b4a9c").nobori(702, 424, 74, "#4b4a9c"));
+  // The market: a shop with its shutters down, stalls, and lanterns over the square
+  put(380, () => s.building(878, 344, { size: 1.12, turn: -7, wall: "#f3dcae", noren: "#c4492d", lit: 0, shut: true, lanterns: 5, storeys: [{ w: 150, d: 84, h: 40, roof: AMBER, rise: 13 }, { w: 100, d: 56, h: 24, roof: AMBER, rise: 34 }] }).pot(878, 224, 44, "#3f8f97"));
+  put(386, () => s.stall(772, 384, 60, "#3a8492", ["#d8452c", "#f2b33d", "#7fae4a"]).stall(986, 384, 60, "#d8452c", ["#f2b33d", "#fff1d2", "#c4492d"]));
+  put(388, () => s.crate(816, 390, 17).barrel(1024, 388, 15).crate(938, 388, 15));
+  // The elder's hall, on its terrace, with the great bell
+  put(402, () => {
+    s.rampart([[1086, 394], [1176, 404], [1336, 380]], 24, "#d8cbb4", "#b9ad9c").path("M1086 372L1176 383L1336 359L1282 310L1130 316Z", "#e3d3b6");
+    s.building(1184, 360, { size: 1.06, turn: -9, wall: "#f9e3c0", wood: "#8a3a30", noren: "#d8452c", lit: 0.8, footing: 9, lanterns: 5, storeys: [{ w: 152, d: 92, h: 38, roof: SLATE, rise: 17 }, { w: 98, d: 58, h: 24, roof: SLATE, rise: 40 }] }).belfry(1304, 374, 54, RUST);
+    s.steps(1160, 382, 408, 34, 42, 4, "#e3d3b6").pine(1098, 384, 66);
+  });
+  // The clan house is not finished
+  put(440, () => s.building(1452, 398, { size: 1.06, turn: -14, wall: "#e6cfa4", lit: 0, shut: true, storeys: [{ w: 170, d: 100, h: 42, roof: PINE, rise: 17 }, { w: 112, d: 64, h: 26, roof: PINE, rise: 38 }] }).scaffold(1512, 418, 112, 138));
+  put(448, () => s.crate(1372, 442, 24).crate(1396, 448, 18).firewood(1330, 442, 34, 3));
+
+  // Mission Hall, the largest roof in the village
+  put(500, () => s.hut(66, 476, SLATE, 10, 0.94).tree(140, 520, 110, LEAF)); put(560, () => s.tree(44, 590, 150, MAPLE));
+  put(620, () => s.building(330, 556, { size: 1.12, turn: 11, wall: WALL, noren: "#d8452c", lit: 0.75, footing: 12, ridge: 0.62, lanterns: 8, storeys: [{ w: 268, d: 156, h: 54, roof: RUST, rise: 24, eave: 18, lift: 11 }, { w: 190, d: 108, h: 38, roof: RUST, rise: 21, eave: 17, lift: 10 }, { w: 120, d: 68, h: 28, roof: RUST, rise: 50, eave: 16, lift: 9 }] }).dormer(306, 544, 120, "#8f2f24"));
+  put(660, () => s.nobori(178, 652, 118, "#d8452c").nobori(462, 652, 124, "#d8452c").stoneLantern(244, 650, 20).stoneLantern(404, 644, 20));
+  put(640, () => s.torii(76, 660, 84, 76).stoneLantern(24, 668, 18).stoneLantern(130, 664, 18).foliage(20, 630, 34, 26, PINE));
+
+  // The arena, with what one needs before a fight
+  put(480, () => s.pine(592, 536, 66).foliage(610, 516, 20, 14, LEAF)); put(500, () => s.willow(1040, 508, 92).foliage(1010, 474, 24, 16, LEAF));
+  put(690, () => s.arena(ARENA.x, ARENA.y, ARENA.r, RUST, "#d8452c", false));
+  put(700, () => s.lamp(596, 634, 50).dummy(1006, 684, 40).dummy(1034, 668, 36).target(664, 690, 13).barrel(640, 676, 16));
+  put(610, () => s.willow(1138, 616, 80)); put(486, () => s.lamp(1216, 494, 48)); put(692, () => s.lamp(1192, 700, 54)); put(500, () => s.well(1138, 500, 15, RUST));
+  // The forge and its climbing kilns
+  put(500, () => s.hut(1552, 512, TEAL, -12, 1).tree(1468, 512, 92, AMBER));
+  put(640, () => s.building(1326, 580, { size: 1.12, turn: -13, wall: "#d9b48c", wood: "#5c3a30", noren: "#4b4a9c", lit: 0.9, lanterns: 5, storeys: [{ w: 168, d: 110, h: 46, roof: SLATE, rise: 58, eave: 16 }] }).chimney(1280, 520, 28, 86, "#b5623f", 0).anvil(1344, 474, 44));
+  put(645, () => s.climbingKiln(KILNS.x, KILNS.y, KILNS.count, KILNS.dx, KILNS.dy, KILNS.size).chimney(1604, 512, 24, 74, "#b5623f", 0));
+  put(670, () => s.potRack(1452, 660, 56, ["#3f8f97", "#c4492d", "#e2a740", "#7fae4a", "#3f8f97", "#c4492d"]).firewood(1530, 654, 52, 4).barrel(1246, 640, 24).cart(1366, 662, 24, ["#6d7492", "#8a8fa8", "#6d7492"]));
+
+  // Hunting lodge: thatch, hides, and antlers over the door
+  put(745, () => s.building(500, 736, { size: 1.1, turn: 13, wall: "#c98f5c", wood: "#4f3026", noren: "#5f8a4a", lit: 0.8, crest: "#fff1d2", storeys: [{ w: 150, d: 96, h: 40, roof: "#a87440", rise: 62, eave: 17, lift: 3 }] }).chimney(456, 676, 16, 34, "#9a8f80", 0).trophy(488, 686, 25));
+  put(776, () => s.hide(606, 780, 40, "#d9a45c").hide(644, 786, 38, "#b9824e").firewood(398, 790, 44, 3));
+  // Your own house, with a garden
+  put(752, () => s.building(222, 748, { size: 1.12, turn: -10, wall: "#fff3dc", noren: "#3a8492", lit: 0.9, lanterns: 3, storeys: [{ w: 132, d: 86, h: 38, roof: TEAL, rise: 13 }, { w: 84, d: 54, h: 24, roof: TEAL, rise: 34 }] }));
+  put(782, () => s.tree(330, 782, 112, CHERRY).pot(302, 792, 17).stoneLantern(140, 790, 18)); put(770, () => s.field(40, 778, 78, 34, 4, ["#7fae4a", "#e2622c", "#9cc765"]).railing([[34, 784], [128, 784]], 13));
+  // The lower town
+  for (const [x, y, roof, turn, size, floors] of [[34, 744, RUST, 14, 0.94, 1], [1540, 738, RUST, 10, 1.1, 2], [1412, 762, TEAL, -8, 1.08, 1], [1298, 756, SLATE, 9, 0.94, 1], [742, 806, SLATE, 6, 1, 1], [640, 826, TEAL, -10, 0.94, 1], [470, 826, RUST, -8, 0.9, 1], [874, 806, RUST, 8, 0.96, 1]] as const) put(y, () => s.hut(x, y, roof, turn, size, floors));
+  put(800, () => s.tree(1604, 806, 150, AMBER).tree(806, 838, 84, MAPLE).foliage(1476, 786, 34, 24, LEAF).foliage(560, 822, 34, 24, AMBER)); put(724, () => s.washing(1452, 728, 1498, 722, 32, ["#d8452c", "#fff6e0", "#3a8492"]).lamp(1240, 716, 46));
+  put(790, () => s.tree(890, 846, 90, CHERRY).stoneLantern(1072, 768, 20).stoneLantern(1210, 768, 20)); put(716, () => s.cart(700, 762, 22, ["#e2622c", "#7fae4a", "#f7c95a"]));
+  paint();
+  s.bridge(lower.x, lower.y, lower.w, lower.rise);
+  return frontWall(s).scatter(40, [120, 420, 1500, 830], [MAPLE, AMBER, "#f7c95a"], 4.5);
+}
+
+/** What lies over everything: the light of the afternoon, and leaves close to the viewer. */
 function villageFront(): Scene {
-  const s = new Scene(5, DAY);
-  s.branch(W + 30, -6, -1, 380, MAPLE).lanterns(1240, 26, 1640, 40, 26, 4, 20, ["#f0602f", "#ffd27a"], 0.35);
-  return s.foliage(1590, 900, 90, 54, LEAF).foliage(1500, 924, 80, 44, s.shade(LEAF, 0.1)).grass(1420, 902, 30, LEAF);
+  const s = new Scene(5, DAY).rays(1640, -60, 4, 0.14);
+  s.rect(0, H * 0.66, W, H * 0.34, s.linear([[0, DAY.shadow, 0], [1, DAY.shadow, 0.16]]));
+  return s.foliage(-10, 905, 110, 60, MAPLE).foliage(96, 934, 90, 50, AMBER).foliage(1606, 910, 90, 60, MAPLE);
 }
 
 // ───────────── Main menu ─────────────
@@ -61,14 +131,14 @@ function rooftopsSky(): Scene {
   const s = new Scene(3, GOLDEN);
   s.sky([0, "#3b6fae"], [0.26, "#7fb3cc"], [0.46, "#ffd9a0"], [0.62, "#ff9d5c"]).sun(1130, 430, 150, "#fff4d2").rays(1130, 430, 8, 0.12, "#fff0c0");
   s.cumulus(260, 420, 760, 240, "#fff3dc", "#d99a9c").cumulus(1500, 470, 560, 230, "#ffe9cc", "#d98f90").wisp(520, 130, 420, "#fff0d8", 0.7).wisp(1100, 90, 360, "#fff0d8", 0.6);
-  s.at(0.55).mountain(300, 640, 760, 260, "#8a6a9a").at(0.36).mountain(720, 660, 760, 390, "#8a6496", 0.26).at(0.2).smoke(712, 262, 30, "#ffe6cf", 5, 0.7).at(0.5).mountain(1500, 650, 700, 200, "#9a6a92");
+  s.at(0.55).mountain(300, 640, 760, 260, "#8a6a9a").at(0.36).mountain(720, 660, 760, 390, "#8a6496", 0.26).at(0.5).mountain(1500, 650, 700, 200, "#9a6a92");
   return s.at(0).mist(560, 160, "#ffd7a8", 0.75);
 }
 function rooftops(): Scene {
   const s = new Scene(17, GOLDEN);
   s.at(0.44).woods(640, 30, "#8d8a5c").at(0.36);
   for (const [x, base, w, roof] of [[90, 690, 150, RUST], [260, 676, 140, TEAL], [440, 690, 150, SLATE], [620, 680, 130, RUST], [800, 690, 150, TEAL], [1340, 690, 150, RUST], [1520, 680, 160, SLATE]] as const) s.house(x, base, w, { roof, floors: 1 + (Math.round(x / 20) % 2), lit: 0.9 });
-  s.chimney(350, 660, 36, 150, "#b5623f", 0.7).chimney(1440, 670, 38, 150, "#b5623f", 0.7).at(0.2).tower(940, 720, 130, 420);
+  s.chimney(350, 660, 36, 150, "#b5623f", 0).chimney(1440, 670, 38, 150, "#b5623f", 0).at(0.2).tower(940, 720, 130, 420);
   s.at(0.16);
   for (const [x, base, w, roof] of [[150, 800, 260, TEAL], [430, 810, 250, RUST], [690, 800, 220, SLATE]] as const) s.house(x, base, w, { roof, floors: 1, lit: 0.9 });
   s.foliage(290, 800, 80, 60, MAPLE).foliage(560, 806, 70, 54, AMBER).foliage(820, 800, 90, 66, MAPLE).foliage(20, 810, 90, 70, AMBER);
@@ -93,7 +163,7 @@ function academy(): Scene {
   const s = new Scene(41, DAY);
   s.sky([0, "#46a8d3"], [0.36, "#a5dcea"], [0.62, "#fff0cc"]).glow(1500, 40, 800, "#fff3c4", 0.7).cumulus(1180, 340, 720, 220, "#ffffff", "#a9cfe4").cumulus(150, 300, 460, 150, "#ffffff", "#a9cfe4");
   s.at(0.5).mountain(1250, 560, 900, 260, "#7d7fa8", 0.2).at(0.36).woods(540, 34, "#7fae6a").at(0);
-  s.path(`M0 610H${W}V${H}H0Z`, s.linear([[0, "#e9d9ac"], [1, "#c09a6c"]])).road(560, 640, 100, 520, PATH, 7, 40);
+  s.path(`M0 610H${W}V${H}H0Z`, s.linear([[0, "#e9d9ac"], [1, "#c09a6c"]])).dabs(-40, 616, W, 890, 70, "#9a7a5c", 0.28, 80).dabs(-40, 616, W, 890, 40, "#fff6d8", 0.4, 70).road(560, 640, 100, 520, PATH, 7, 40);
   s.at(0.05).house(1240, 660, 420, { roof: SLATE, floors: 1, round: true, bays: 5, tall: 0.3, noren: "#4b4a9c" }).at(0);
   s.house(560, 670, 620, { roof: TEAL, floors: 2, gable: true, round: true, bays: 5, tall: 0.32, noren: "#d8452c", lit: 0.5 }).nobori(214, 700, 250, "#4b4a9c").nobori(860, 700, 250, "#4b4a9c");
   s.tree(90, 760, 420, BLOSSOM).tree(1010, 730, 300, BLOSSOM).tree(1500, 780, 440, BLOSSOM).stoneLantern(300, 752, 44).stoneLantern(826, 752, 44);
@@ -165,7 +235,7 @@ function trainingYard(): Scene {
   const s = new Scene(53, DAY);
   s.sky([0, "#46a8d3"], [0.34, "#a5dcea"], [0.6, "#fff0cc"]).glow(1500, 40, 800, "#fff3c4", 0.7).cumulus(420, 320, 700, 220, "#ffffff", "#a9cfe4").cumulus(1330, 270, 460, 140, "#ffffff", "#a9cfe4");
   s.at(0.5).mountain(980, 560, 900, 280, "#7d7fa8", 0.24).at(0.34).woods(520, 40, "#7fae6a").at(0.2).woods(560, 44, LEAF, -30, 380).woods(556, 44, LEAF, 1210, 1650).at(0);
-  s.path(`M0 610H${W}V${H}H0Z`, s.linear([[0, "#f0dfae"], [0.5, "#dcbf88"], [1, "#b58d60"]]));
+  s.path(`M0 610H${W}V${H}H0Z`, s.linear([[0, "#f0dfae"], [0.5, "#dcbf88"], [1, "#b58d60"]])).dabs(-40, 616, W, 890, 90, "#a07c56", 0.26, 90).dabs(-40, 616, W, 860, 50, "#fff8de", 0.45, 80);
   s.house(800, 650, 640, { roof: TEAL, wall: "#f7e6c4", floors: 1, gable: true, bays: 7, tall: 0.26, noren: "#d8452c", lit: 0.4, roofs: 0.22 }).fence(668, 66, "#a5683f", -10, 460, 36).fence(668, 66, "#a5683f", 1140, 1620, 36);
   s.tree(110, 720, 420, MAPLE).tree(1500, 720, 400, AMBER).nobori(430, 690, 250, "#d8452c").nobori(1130, 690, 250, "#4b4a9c");
   s.dummy(300, 716, 150).dummy(394, 706, 140).target(1240, 660, 40).target(1340, 666, 42).stoneLantern(500, 700, 40).stoneLantern(1100, 700, 40);
@@ -186,7 +256,7 @@ function ashRoad(): Scene {
   s.obj(`M-20 200L90 230L150 330L240 370L290 480L400 540L450 640L430 720H-20Z`, "#a5785e", [["M-20 200L90 230L120 340L190 400L210 520L300 580L330 740H-20Z", s.shade("#a5785e", 0.34)], ["M90 230L150 330L240 370L200 380L120 330Z M290 480L400 540L450 640L400 580L280 520Z", s.lit("#a5785e", 0.5)]], 4);
   s.obj(`M1620 120L1520 180L1480 300L1400 340L1370 460L1270 520L1230 650L1260 720H1620Z`, "#b9876a", [["M1480 300L1400 340L1370 460L1270 520L1230 650L1260 720L1330 640L1340 560L1430 480L1450 380Z", s.shade("#b9876a", 0.36)], ["M1620 120L1520 180L1500 260L1620 220Z M1470 420H1620V480L1440 500Z", s.lit("#b9876a", 0.4)]], 4);
   s.at(0).pine(200, 384, 200, PINE).pine(1410, 360, 210, PINE, -1).foliage(60, 236, 90, 40, "#8f9a52").foliage(1560, 176, 90, 40, "#8f9a52");
-  s.path(`M0 690Q800 650 ${W} 690V${H}H0Z`, s.linear([[0, "#d9ab80"], [1, "#a0705a"]])).path(`M560 676Q800 664 1010 676Q1180 780 1400 ${H}H180Q440 780 560 676Z`, "#ecca9a").path(`M560 676Q440 780 180 ${H}H300Q520 780 620 672Z`, "#c4936c", 0.7);
+  s.path(`M0 690Q800 650 ${W} 690V${H}H0Z`, s.linear([[0, "#d9ab80"], [1, "#a0705a"]])).path(`M560 676Q800 664 1010 676Q1180 780 1400 ${H}H180Q440 780 560 676Z`, "#ecca9a").path(`M560 676Q440 780 180 ${H}H300Q520 780 620 672Z`, "#c4936c", 0.7).dabs(-40, 694, W, 890, 70, "#7d4f52", 0.22, 90).dabs(520, 690, 1080, 890, 40, "#fff2d0", 0.4, 80);
   for (const [x, y, r] of [[120, 780, 70], [330, 730, 40], [1500, 790, 84], [1290, 736, 44], [60, 880, 60], [1420, 884, 40]] as const) s.cast(x, y, r * 2).rock(x, y, r, "#a5806c");
   s.line("M420 760V610", 13, "#7a4a30").box(360, 620, 150, 40, "#c98d55").box(372, 668, 110, 32, "#c98d55").line("M382 640h80M392 684h60", 5, "#7a4a30").stoneLantern(1180, 740, 50).torii(790, 676, 210, 190);
   return s.grass(520, 760, 26, "#a9a552").grass(1110, 780, 26, "#a9a552").grass(250, 860, 30, "#a9a552").grass(1330, 850, 30, "#a9a552").scatter(50, [0, 200, W, 880], ["#f4d8c4", "#c9a9a4"], 5).rays(1600, -40, 5, 0.16).frame(0.28);
@@ -198,11 +268,60 @@ function banditCamp(): Scene {
   s.at(0.5).mountain(1100, 640, 900, 340, "#5a3566").mountain(120, 640, 700, 260, "#5a3566").at(0.3).woods(600, 44, "#4f3f52").at(0.08);
   for (let x = -20; x < W + 20; x += 44) { const h = s.random(150, 186); s.obj(`M${x} 690V${690 - h}l20 -34l20 34V690Z`, "#7a4a3c", [[`M${x} 690V${650 - h}h15V690Z`, s.shade("#7a4a3c", 0.42)], [`M${x + 32} 690V${650 - h}h8V690Z`, s.lit("#7a4a3c", 0.4)]]); }
   s.box(-10, 590, W + 20, 16, "#5c3530").at(0);
-  s.path(`M0 676H${W}V${H}H0Z`, s.linear([[0, "#b5694e"], [1, "#6a3a4c"]])).tower(1420, 700, 150, 430, "#6b3f34", "#7a3038");
+  s.path(`M0 676H${W}V${H}H0Z`, s.linear([[0, "#b5694e"], [1, "#6a3a4c"]])).dabs(-40, 684, W, 890, 80, "#5a2f4a", 0.3, 90).dabs(400, 690, 1100, 860, 40, "#ffb070", 0.32, 80).tower(1420, 700, 150, 430, "#6b3f34", "#7a3038");
   s.tent(260, 716, 330, 260, "#a5503c").tent(1130, 712, 290, 230, "#5f4a72").tent(560, 704, 200, 160, "#8a6a4a").nobori(420, 720, 300, "#3d2340", "#ff9a6a").nobori(1296, 716, 280, "#3d2340", "#ff9a6a");
   s.crate(80, 780, 90).crate(150, 800, 64, "#a56c46").barrel(1530, 790, 80).barrel(1450, 800, 60).line("M744 706l110 -44M744 662l110 44", 14, "#5c3530").fire(800, 700, 78, 0.8);
   for (const [x, a] of [[1372, -70], [1400, -100]] as const) s.blade(x, 770, 130, a, "#5c3530");
   return s.dapple(800, 840, 1300, 60, 8, 0.2).scatter(40, [500, 300, 1100, 680], ["#ffd27a", "#ff9a3c"], 4).frame(0.5, "#2a1240");
+}
+function witheredWood(): Scene {
+  const s = new Scene(83, { haze: "#d9c4a4", sun: "#ffeebc", shadow: "#3d2550" }), BARK = "#6b4a3c";
+  s.sky([0, "#5f7f9c"], [0.3, "#a9b9b4"], [0.62, "#f0d9ac"]).glow(1260, 210, 700, "#fff3c4", 0.75).sun(1260, 250, 44, "#fff6dc").wisp(120, 150, 620, "#f3e6d0", 0.5).wisp(760, 90, 520, "#f3e6d0", 0.45);
+  s.at(0.66).mountain(420, 640, 900, 300, "#7a6a86").at(0.62);
+  for (const [x, h, l] of [[90, 330, 0.05], [260, 380, -0.04], [430, 340, 0.06], [620, 390, 0], [790, 340, -0.05], [960, 370, 0.04], [1130, 330, -0.03], [1330, 390, 0.05], [1500, 350, -0.06]] as const) s.deadTree(x, 640, h, BARK, l);
+  s.at(0).mist(500, 190, "#ead7b4", 0.75).at(0.3);
+  for (const [x, h, l] of [[190, 470, 0.05], [520, 440, -0.06], [1040, 450, 0.05], [1420, 480, -0.05]] as const) s.deadTree(x, 668, h, BARK, l);
+  s.at(0).path(`M0 640Q400 622 800 634T${W} 630V${H}H0Z`, s.linear([[0, "#c08f62"], [0.35, "#a87650"], [1, "#6d4738"]]));
+  s.at(0.06).ruin(676, 128, "#8a6248", -20, 700).ruin(672, 122, "#8a6248", 860, 1620).at(0);
+  for (const [x, y, w] of [[300, 790, 420], [980, 760, 520], [1350, 840, 380], [640, 860, 460]] as const) s.path(`M${x - w / 2} ${y}q${w * 0.2} -16 ${w * 0.5} -12t${w * 0.5} 12q${-w * 0.2} 14 ${-w * 0.5} 12t${-w * 0.5} -12Z`, "#8a5d44", 0.5);
+  s.deadTree(78, 760, 700, BARK, 0.1).deadTree(1530, 756, 720, BARK, -0.11);
+  // Somebody has hung small bells in the branches
+  for (const [x, y1, y2, k] of [[214, 250, 330, 20], [318, 330, 384, 15], [1350, 236, 330, 21], [1246, 340, 398, 15], [1440, 400, 452, 16]] as const) s.line(`M${x} ${y1}V${y2}`, 3).bell(x, y2 - k * 0.3, k, "#b98a3c");
+  for (const [x, y, r] of [[360, 742, 46], [430, 752, 26], [1190, 738, 58], [1276, 752, 34], [760, 700, 24], [40, 850, 70], [1580, 862, 76]] as const) s.cast(x, y, r * 2).rock(x, y, r, "#8f7a74");
+  // A trunk that fell across the way
+  s.cast(980, 726, 250, 30).obj("M856 716Q850 690 872 684L1086 700Q1100 716 1088 734L872 736Z", BARK, [["M850 716H1100V744H850Z", s.shade(BARK, 0.45)], ["M870 684L1086 700V706L870 692Z", s.lit(BARK, 0.4)]]).obj("M872 684Q892 690 890 712Q888 734 872 736Q852 734 854 710Q856 688 872 684Z", "#c99a6c", [["@6,6", "#b98558"], ["@11,12", "#a87248"]]).line("M1020 696l26 -44M1034 672l24 -8", 9, s.shade(BARK, 0.3));
+  s.grass(230, 800, 30, "#b9a25c").grass(540, 742, 24, "#b9a25c").grass(1120, 772, 28, "#b9a25c").grass(1450, 806, 32, "#b9a25c").grass(700, 838, 26, "#a5884e").box(570, 668, 12, 78, "#8a6248", 2.4).box(536, 672, 80, 30, "#a5764e", 2.4).bellMark(576, 687, 9, s.shade(BARK, 0.6));
+  return s.scatter(46, [0, 180, W, 880], ["#c9803c", "#a85a34", "#d9a75c"], 6).rays(1420, -60, 4, 0.13).frame(0.4);
+}
+/** The old hall of the village guard. Its floor has a hatch, and its stairs lead up to the roof. */
+function oldDojo(): Scene {
+  const s = new Scene(89, INSIDE), WOOD = "#8a5230";
+  s.room(560, "#e3bd84", "#b9783f", WOOD);
+  // Panelled wall below, paper windows above
+  for (let x = 0; x < W; x += 58) s.box(x, 398, 54, 146, "#b07a48", 2);
+  s.box(-9, 384, W + 18, 18, WOOD).shoji(180, 150, 330, 214, true, 5, 3).shoji(1092, 150, 180, 214, true, 3, 3);
+  for (const x of [130, 540, 1060, 1470]) s.box(x - 18, 0, 36, 566, "#7a4528");
+  // The alcove, with the scroll that every guard has bowed to
+  s.box(596, 124, 408, 420, "#6b3d28", 4).obj("M614 142H986V528H614Z", "#c9975e", [["M614 142H986V196H614Z", s.shade("#c9975e", 0.4)], ["M614 142H676V528H614Z", s.shade("#c9975e", 0.3)]]);
+  s.cast(780, 470, 180, 20, 0.2).box(708, 158, 184, 292, "#8f2f3a", 2.8).obj("M724 176H876V432H724Z", "#fff3d8", [["M724 176H760V432H724Z", s.shade("#fff3d8", 0.16)]], 2).box(690, 150, 220, 16, "#4a2a22", 2.4).box(690, 442, 220, 16, "#4a2a22", 2.4);
+  s.line("M842 236A62 62 0 1 0 862 296", 15, "#3a2230").bellMark(800, 292, 28, "#c4392b").box(842, 392, 20, 20, "#c4392b", 0);
+  s.box(640, 506, 320, 26, "#8a5230").pot(676, 506, 46, "#3f8f97").stoneLantern(930, 506, 30);
+  // Weapons on the left
+  s.box(196, 412, 300, 14, "#5c3426", 2.4).box(196, 506, 300, 14, "#5c3426", 2.4).box(204, 398, 14, 160, "#5c3426", 2.4).box(476, 398, 14, 160, "#5c3426", 2.4);
+  for (const [x, l, c] of [[244, 190, "#c4492d"], [288, 200, "#3a8492"], [332, 186, "#4b4a9c"], [376, 204, "#c4492d"], [420, 190, "#e2a740"]] as const) s.blade(x, 548, l, -90, c);
+  s.armour(62, 600, 250, "#3a4a7c");
+  // Stairs on the right
+  s.obj("M1296 116H1452V306H1296Z", "#3a2030", [["M1296 116H1330V306H1296Z", "#24121f"]]);
+  s.obj("M1096 562L1420 298H1470V562Z", s.shade("#a5683f", 0.3), [["M1200 562L1470 346V562Z", s.shade("#a5683f", 0.46)]]);
+  for (let i = 0; i < 8; i++) s.box(1096 + i * 41, 530 - i * 33, 52, 11, "#d29a63", 2.2).box(1102 + i * 41, 541 - i * 33, 40, 22, "#9a5f38", 1.6);
+  s.line("M1092 462L1424 190", 15).line("M1092 462L1424 190", 9, "#b9783f").box(1080, 440, 20, 124, "#7a4528");
+  // The hatch in the floor
+  s.obj("M340 636H570L490 724H180Z", "#2a1522", [["M340 636H570L560 650H322Z", "#4a2a2c"]], 4);
+  for (let i = 0; i < 3; i++) s.obj(`M${316 - i * 40} ${654 + i * 22}H${552 - i * 19}l-10 13H${298 - i * 40}Z`, ["#a5683f", "#7a4a36", "#53302c"][i]!, [], 2);
+  s.cast(200, 730, 330, 22, 0.3).obj("M322 632L160 716V726H-120V716L104 632Z", "#c08548", [["M160 716H-120V730H160Z", s.shade("#c08548", 0.5)], ["M104 632H160L-40 716H-120Z", s.shade("#c08548", 0.22)]]).line("M160 632L-46 716M214 632L18 716M268 632L90 716", 2.2).line("M66 646H296M-62 696H198", 9).line("M66 646H296M-62 696H198", 5, "#7b88a8").line("M150 672a14 6 0 1 0 28 0a14 6 0 1 0 -28 0", 4, "#5f6b8a");
+  s.lantern(330, 108, 32, "#ffb14a").lantern(1190, 108, 32, "#ffb14a").lantern(568, 112, 26, "#f0602f").lantern(1032, 112, 26, "#f0602f").banner(566, 200, 46, 170, "#c4392b").banner(1034, 200, 46, 170, "#c4392b");
+  s.barrel(1530, 640, 92).crate(1420, 636, 62).dummy(1556, 760, 180);
+  return s.sunbeam(1120, 190, 260, 560, 0.24).sunbeam(480, 190, 240, 560, 0.2).frame(0.42);
 }
 function forge(): Scene {
   const s = new Scene(83, { haze: "#ffcf96", sun: "#ffe9b0", shadow: "#35204a" });
@@ -229,7 +348,7 @@ function lanternValley(): Scene {
   s.at(0.62).mountain(760, 620, 900, 260, "#4a6a8c").at(0.5).woods(520, 46, "#3f7a6a").at(0.34);
   for (const [x, h] of [[60, 420], [190, 480], [330, 400], [480, 440], [1080, 420], [1230, 470], [1370, 410], [1530, 480]] as const) s.cedar(x, 660, h, "#3f8a6a");
   s.at(0.1).cedar(-10, 730, 640, "#2f7a5e").cedar(170, 720, 560, "#347f60").cedar(1420, 720, 580, "#347f60").cedar(1600, 730, 660, "#2f7a5e").at(0);
-  s.path(`M0 670Q400 640 800 668T${W} 660V${H}H0Z`, s.linear([[0, "#7fae5a"], [1, "#2f6a58"]]));
+  s.path(`M0 670Q400 640 800 668T${W} 660V${H}H0Z`, s.linear([[0, "#7fae5a"], [1, "#2f6a58"]])).dabs(-40, 676, W, 890, 110, "#2c5f58", 0.35, 80).dabs(-40, 676, W, 860, 60, "#b8dc7c", 0.3, 60);
   s.stream([[930, 650], [890, 690], [960, 740], [860, 800], [900, 910]], 40, 330, "#4fb0c0", "#d8f4ee").obj("M690 730Q880 630 1080 726L1080 752Q880 664 690 758Z", "#d8452c", [["M690 722Q880 622 1080 718L1080 726Q880 634 690 734Z", s.lit("#d8452c", 0.5)]]).line("M720 720V680M800 692V650M880 682V640M960 690V648M1046 712V672", 9, "#b0382a").line("M706 688Q880 596 1062 680", 8, "#d8452c");
   s.lanterns(150, 300, 640, 250, 70, 5, 26, ["#ffb14a", "#f0602f"], 0.7).lanterns(1010, 260, 1480, 310, 70, 5, 26, ["#ffb14a", "#f0602f"], 0.7).stoneLantern(330, 790, 70, "#9aa89c", 0.8).stoneLantern(1290, 780, 70, "#9aa89c", 0.8).stoneLantern(620, 716, 40, "#9aa89c", 0.8);
   s.foliage(60, 800, 130, 70, "#3f8a5a").foliage(1540, 810, 130, 70, "#3f8a5a").rock(1130, 786, 40, "#7a8f90").rock(700, 830, 46, "#7a8f90").grass(480, 830, 34, "#6fae5a").grass(1190, 850, 34, "#6fae5a").grass(210, 880, 34, "#6fae5a");
@@ -284,18 +403,24 @@ function map(): Scene {
   s.group("translate(0 16)", () => s.obj(coast, "#2a7f9c", [], 0)).obj(coast, "#f2dca2", [["@0,-10", "#fff0c0"]], 5);
   s.obj("M150 520Q124 400 232 354Q276 238 408 248Q530 150 694 178Q860 100 1004 168Q1156 160 1202 284Q1296 368 1250 498Q1296 630 1188 708Q1112 818 958 800Q820 858 648 820Q484 846 380 764Q222 742 200 646Q144 604 150 520Z", "#a9cc6a", [["M900 0H1400V480Q1100 470 960 380Q900 250 900 0Z", "#c99a70"], ["M480 100H960Q900 330 720 360Q540 330 480 240Z", "#b9b46a"], ["M480 640Q700 590 820 700Q860 800 760 900H420Z", "#6fae5a"], ["M860 600Q1050 560 1220 640V900H820Q800 700 860 600Z", "#7fb89a"]], 2);
   // Ways between the places
-  for (const d of ["M410 610Q330 560 290 470", "M430 590Q500 470 590 430", "M610 420Q700 340 790 300", "M620 430Q760 470 880 510", "M440 620Q520 720 620 740", "M900 530Q960 440 1040 350", "M650 750Q800 770 960 720"]) s.line(d, 13, "#fff3cf").line(d, 5, "#c98a4a");
+  for (const d of ["M410 610Q330 560 290 470", "M430 590Q500 470 590 430", "M610 420Q700 340 790 300", "M620 430Q760 470 880 510", "M440 620Q520 720 620 740", "M900 530Q960 440 1040 350", "M650 750Q800 770 960 720", "M590 410Q540 330 480 320", "M910 530Q1010 600 1110 630", "M880 530Q850 600 790 620", "M1070 350Q1110 410 1180 430"]) s.line(d, 13, "#fff3cf").line(d, 5, "#c98a4a");
   const small = (x: number, y: number, k: number, draw: () => void) => s.group(`translate(${x} ${y}) scale(${k})`, draw);
   small(1060, 330, 0.62, () => { s.mountain(0, 60, 460, 330, "#a5606a", 0.2).smoke(-6, -300, 40, "#fff0e4", 5, 0.9).glow(0, -262, 90, "#ff8a3c", 0.9); });
   small(700, 330, 0.5, () => s.mountain(-190, 70, 330, 260, "#9a86a0", 0.24).mountain(20, 90, 340, 200, "#9a86a0", 0.2));
   small(560, 400, 0.5, () => s.mountain(-60, 30, 300, 200, "#a58c96", 0.2).pine(110, 60, 130));
+  small(470, 300, 0.42, () => { for (const [x, y, h] of [[-120, 20, 190], [-30, -10, 230], [70, 10, 210], [150, 40, 170]] as const) s.deadTree(x, y, h, "#6b4a3c", x * 0.0006); s.ruin(70, 46, "#8a6248", -150, 170, 26); });
+  // The first kilns, and the bridge that leads out of the country
+  small(764, 640, 0.42, () => { s.dome(-120, 10, 210, 170, "#b5694c", 0.3, -0.4).dome(130, 20, 220, 170, "#b5694c").fern(-10, 30, 60, "#5f9a52").fern(-230, 30, 50, "#5f9a52").fern(250, 36, 54, "#5f9a52").group("translate(20 44) rotate(24)", () => s.bell(0, 0, 26, "#7f9a7c")); });
+  s.cumulus(1330, 470, 190, 52, "#ffffff", "#a9d6de");
+  small(1196, 456, 0.42, () => { s.obj("M20 -34L300 -84V-60L20 -4Z", "#a5764a").line("M20 -76Q160 -70 300 -132M60 -40v-32M110 -48v-30M160 -58v-34M210 -66v-38M260 -76v-44", 7, "#6b4a3c").box(4, -110, 26, 120, "#c4492d").line("M-150 24V-210", 14, "#8a5a3a").streamers(-150, -200, 14, -104, 4, 66, ["#e2542f", "#f2b33d", "#3a8492", "#fff3d8"]); });
+  small(1130, 610, 0.42, () => s.house(0, 40, 330, { roof: "#8a5230", wall: "#e3bd84", wood: "#7a4528", noren: "#c4392b", bays: 5 }).barrel(200, 60, 50).nobori(-210, 60, 150, "#c4392b"));
   small(400, 616, 0.42, () => s.house(-150, -40, 210, { roof: TEAL }).tower(40, -40, 100, 300).house(190, -30, 220, { roof: RUST }).chimney(300, -60, 40, 130).house(-60, 60, 280, { roof: RUST, floors: 2, gable: true }).house(230, 70, 200, { roof: SLATE }).tree(-240, 60, 180, MAPLE).tree(360, 70, 170, AMBER));
   small(276, 470, 0.4, () => s.house(0, 0, 330, { roof: TEAL, gable: true }).fence(50, 50, "#a5683f", -230, 230, 34).dummy(-130, 60, 130).target(140, 20, 34));
   small(800, 300, 0.42, () => { for (let x = -210; x < 210; x += 38) s.obj(`M${x} 0v-90l17 -26l17 26v90Z`, "#7a4a3c"); s.tent(-90, 60, 230, 180, "#a5503c").tent(110, 70, 200, 150, "#5f4a72").fire(10, 90, 46, 0.6); });
   small(890, 520, 0.42, () => s.house(0, 40, 320, { roof: SLATE, wall: "#c98a6a" }).chimney(-90, -90, 60, 210).chimney(80, -90, 70, 250).rock(210, 50, 40, "#a5806c"));
   small(640, 760, 0.42, () => { for (const [x, y, h] of [[-220, 0, 230], [-130, -30, 260], [-40, 10, 240], [80, -30, 270], [170, 0, 230], [250, 20, 210]] as const) s.cedar(x, y, h, "#3f8a5a"); s.lanterns(-230, -80, 240, -90, 40, 6, 20, ["#ffb14a", "#f0602f"], 0.7).stoneLantern(0, 80, 50); });
   small(980, 730, 0.42, () => { for (const x of [-170, 170]) s.box(x - 26, -190, 52, 220, "#8fb3a4").box(x - 40, -206, 80, 26, "#8fb3a4"); s.torii(0, 40, 260, 230).steps(0, 30, 90, 90, 130, 3).bell(0, -40, 50).tree(260, 50, 190, "#5f9a6a"); });
-  for (const [x, y, h] of [[210, 610, 70], [520, 520, 66], [330, 700, 74], [760, 620, 64], [1130, 560, 70], [1180, 640, 64], [500, 280, 64], [720, 480, 58]] as const) s.tree(x, y, h, x % 3 ? LEAF : AMBER);
+  for (const [x, y, h] of [[210, 610, 70], [520, 520, 66], [330, 700, 74], [860, 640, 58], [1200, 540, 60], [1050, 560, 58], [720, 480, 58]] as const) s.tree(x, y, h, x % 3 ? LEAF : AMBER);
   // The other realms begin where the map ends
   s.cumulus(1420, 260, 420, 130, "#ffffff", "#a9d6de").cumulus(1500, 640, 460, 150, "#ffffff", "#a9d6de").cumulus(70, 180, 340, 110, "#ffffff", "#a9d6de").cumulus(90, 890, 380, 110, "#ffffff", "#a9d6de");
   return s.frame(0.24);
@@ -303,7 +428,12 @@ function map(): Scene {
 
 export const SCENES: Record<string, () => Scene> = {
   "rooftops-sky": rooftopsSky, rooftops, "rooftops-front": rooftopsFront,
-  "village-sky": villageSky, "village-clouds": villageClouds, village, "village-front": villageFront,
+  "village-sky": villageSky, "village-clouds": villageClouds, village, "village-wall": villageWall, "village-front": villageFront,
   academy, hall, archive, armoury, outfitter, "training-yard": trainingYard,
-  "ash-road": ashRoad, "bandit-camp": banditCamp, forge, "lantern-valley": lanternValley, "old-temple": oldTemple, "kiln-heart": kilnHeart, map,
+  "ash-road": ashRoad, "withered-wood": witheredWood, "old-dojo": oldDojo, "bandit-camp": banditCamp, forge, "lantern-valley": lanternValley, "old-temple": oldTemple, "kiln-heart": kilnHeart, map, ...OTHER_POSTERS,
+  ...Object.fromEntries(Object.entries({ ...STORY_FIELDS, ...OTHER_FIELDS }).flatMap(([place, paint]) => {
+    const [far, ground, front] = paint();
+    return [[`field-${place}-far`, () => far], [`field-${place}`, () => ground], [`field-${place}-front`, () => front]];
+  })),
+  ...Object.fromEntries(Object.entries(LIGHTS).map(([place, paint]) => [`field-${place}-light`, paint])),
 };

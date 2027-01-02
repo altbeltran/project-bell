@@ -53,9 +53,9 @@ packages/
 apps/
   server/      modules: accounts, characters, battles, inventory, ledger, missions,
                clans, pvp, social, commerce, liveops, admin
-  web/         ui/ (screens), art/ (characters, icons), stage/ (PixiJS), audio/
+  web/         ui/ (screens), art/ (characters, icons), stage/ (PixiJS), motion/ (skeleton, clips), fx/ (drawn effects), audio/
   admin/       Staff console, separate login
-art/           Scenes, logo and frames, built into web/public/art
+art/           Scenes, logo, loading screen and frames, built into web/public/art
 docs/
 ```
 
@@ -74,7 +74,7 @@ applyAction(setup: BattleSetup, state: BattleState, action: Action, rng: Rng): {
 ```
 
 - **Deterministic.** The same seed and actions always give the same result. All arithmetic uses whole numbers.
-- **Event-based.** The engine emits events such as "damage 214, critical" or "resonance: Wildfire". The stage turns events into animation, so rules never wait for graphics and can change without touching them.
+- **Event-based.** The engine emits events such as "damage 214, critical" or "resonance: Wildfire". The stage turns events into animation, so rules never wait for graphics and can change without touching them. One table, `stage/moves.ts`, says which movement shows what, and a test finds any action or event it forgets. A second table, `stage/looks.ts`, says what is seen around the fighters. Its pictures are drawn by a background worker, so the fight never waits for them longer than half a second.
 - **Reusable.** The same code runs live fights, AI allies, Shadow Duels, replays, balance simulations and cheat investigations.
 
 ## How a turn works
@@ -100,7 +100,7 @@ sequenceDiagram
 | Situation | Behaviour |
 | --- | --- |
 | Double click or network retry | The turn number no longer matches; the server returns the current state and nothing happens twice |
-| Browser closed mid-fight | The fight waits. Solo fights last 24 hours; live duels use a 20-second turn timer, then Guard automatically |
+| Browser closed mid-fight | The fight waits. Solo fights last 24 hours; live duels use a 20-second turn timer, then Dodge automatically |
 | Server crashes mid-turn | The transaction rolls back; the player sends the action again |
 | New version released mid-fight | Each fight records its engine and content version. Until launch, a fight from an older engine is set aside with no loss. After launch the server ships the current and previous engine, so running fights finish on the rules they started with |
 
@@ -154,6 +154,7 @@ Content lives in the repository as typed data files and is reviewed like code. C
 | Level | Covers | Runs |
 | --- | --- | --- |
 | Rules | Every jutsu and status; randomised fights never crash, stall or go below zero | Every change |
+| Movement | Every clip in every weapon style: no sliding feet, no jumps, a clip for every action and event | Every change |
 | Balance | Thousands of simulated fights per matchup | Every change to rules or content |
 | Server | Each route with a real database: success, wrong user, repeat, bad input | Every change |
 | Concurrency | Simultaneous reward claims, spends and turns on real PostgreSQL | Every change |

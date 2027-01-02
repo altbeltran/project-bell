@@ -2,12 +2,14 @@ import { useState } from "react";
 import { ATTRIBUTES, ATTRIBUTE_INFO, DISCIPLINE_INFO, ELEMENT_NAMES, HOME, LEVEL_CAP, MISSIONS, NO_POINTS, POINTS_PER_LEVEL, POINT_LIMIT, SLOTS, SLOT_NAMES, characterStats, itemById, nextRank, pointsAt, rankOf, spent } from "@bell/content";
 import type { Attribute, Attributes } from "@bell/content";
 import type { Stats } from "@bell/engine";
+import { suggestPoints } from "../advice.ts";
 import { api } from "../api.ts";
 import { SLOT_SIGN } from "../art/icons.ts";
 import type { SignId } from "../art/icons.ts";
 import { sound } from "../audio/sound.ts";
 import { ElementMark, beatenBy, beats } from "./bits.tsx";
-import { Failure, ItemPicture, ItemWords, Person, Tipped, heroLook, pointsLeft, useTask } from "./pieces.tsx";
+import { say } from "./Notices.tsx";
+import { Failure, Hold, ItemPicture, ItemWords, Person, Scroll, Tipped, heroLook, pointsLeft, useTask } from "./pieces.tsx";
 import type { Game } from "./pieces.tsx";
 import { Sign } from "./Sign.tsx";
 
@@ -54,12 +56,13 @@ export function Ninja({ game, tab }: { game: Game; tab: string | undefined }) {
     <div className="ninja-room">
       <section className="hero" aria-label="Your ninja">
         <Person look={heroLook(me, hero)} />
-        <div className="panel dark plate"><b>{me.name}</b><small>Level {hero.level} {rankOf(hero.level)} of {HOME.name}</small></div>
+        <div className="panel dark plate"><b>{me.name}</b><small><span>Level {hero.level} {rankOf(hero.level)}<span className="from"> of {HOME.name}</span></span></small></div>
       </section>
       <section className="panel folder">
         <nav className="tabs" aria-label="Your ninja">
           <a href="#/ninja" aria-current={points ? undefined : "page"}>Profile</a>
           <a href="#/ninja/attributes" aria-current={points ? "page" : undefined}>Attributes{free > 0 && <span className="count">{free}<span className="sr-only"> points to spend</span></span>}</a>
+          <a className="button small" href="#/looks"><Sign id="scarf" />Looks</a>
         </nav>
         {points ? <Points key={hero.level} game={game} /> : <Profile game={game} />}
       </section>
@@ -70,10 +73,9 @@ export function Ninja({ game, tab }: { game: Game; tab: string | undefined }) {
 function Profile({ game }: { game: Game }) {
   const { me, hero } = game, rank = nextRank(hero.level), feats = featsOf(game);
   return (
-    <div className="scroll profile">
+    <Scroll className="profile">
       <section className="path">
-        <h2>{DISCIPLINE_INFO[hero.discipline].name}</h2>
-        <p>{DISCIPLINE_INFO[hero.discipline].line}</p>
+        <div><h2>{DISCIPLINE_INFO[hero.discipline].name}</h2><p>{DISCIPLINE_INFO[hero.discipline].line}</p></div>
         <ul>{hero.elements.map((e) => <li key={e} className={e}><ElementMark element={e} label /><small>Beats {ELEMENT_NAMES[beats(e)]}, fears {ELEMENT_NAMES[beatenBy(e)]}</small></li>)}</ul>
       </section>
       <StatTable now={characterStats(hero, me.items)} />
@@ -99,35 +101,41 @@ function Profile({ game }: { game: Game }) {
           ); })}
         </ul>
       </section>
-    </div>
+    </Scroll>
   );
 }
+
+/** What a point in each attribute changes. */
+const RAISES: Record<Attribute, keyof Stats> = { strength: "attack", vitality: "hp", resolve: "defence", swiftness: "speed", precision: "crit" };
 
 function Points({ game }: { game: Game }) {
   const { me, hero } = game, { busy, error, run } = useTask();
   const [draft, setDraft] = useState<Attributes>(hero.attributes);
   const left = pointsAt(hero.level) - spent(draft), changed = ATTRIBUTES.some((a) => draft[a] !== hero.attributes[a]);
-  const add = (a: Attribute, by: number) => { setDraft((d) => ({ ...d, [a]: d[a] + by })); sound.press(); };
+  const now = characterStats(hero, me.items), then = characterStats({ ...hero, attributes: draft }, me.items);
+  // A held button can be faster than the screen, so each step looks at the latest numbers
+  const add = (a: Attribute, by: number) => setDraft((d) => (d[a] + by < 0 || d[a] + by > POINT_LIMIT || spent(d) + by > pointsAt(hero.level) ? d : { ...d, [a]: d[a] + by }));
   return <>
-    <div className="scroll">
-      <p className="points"><b>{left}</b> {left === 1 ? "point" : "points"} to spend <small>{hero.level < LEVEL_CAP ? `${POINTS_PER_LEVEL} more at every level` : "You are at the highest level"}</small></p>
+    <Scroll>
       <ul className="attributes">
-        {ATTRIBUTES.map((a) => (
-          <li key={a}><Sign id={a} /><div><b>{ATTRIBUTE_INFO[a].name}</b><p>{ATTRIBUTE_INFO[a].line}</p></div>
+        {ATTRIBUTES.map((a) => { const { name, line } = ATTRIBUTE_INFO[a], [key, stat, , unit] = STATS.find(([k]) => k === RAISES[a])!, diff = then[key] - now[key]; return (
+          <li key={a}><Sign id={a} /><div><b>{name}</b><p>{line}</p></div>
+            <dl className={diff > 0 ? "up" : diff < 0 ? "down" : ""}><dt>{stat}</dt><dd>{now[key]}{unit}{diff !== 0 && <><span className="sr-only"> becomes </span><b>{then[key]}{unit}</b></>}</dd></dl>
             <span className="stepper">
-              <button className="button" aria-label={`Less ${ATTRIBUTE_INFO[a].name}`} disabled={draft[a] <= 0} onClick={() => add(a, -1)}>−</button>
-              <output aria-label={ATTRIBUTE_INFO[a].name}>{draft[a]}</output>
-              <button className="button" aria-label={`More ${ATTRIBUTE_INFO[a].name}`} disabled={left <= 0 || draft[a] >= POINT_LIMIT} onClick={() => add(a, 1)}>+</button>
+              <Hold className="button" aria-label={`Less ${name}`} disabled={draft[a] <= 0} onStep={() => add(a, -1)}>−</Hold>
+              <output aria-label={name}>{draft[a]}</output>
+              <Hold className="button" aria-label={`More ${name}`} disabled={left <= 0 || draft[a] >= POINT_LIMIT} onStep={() => add(a, 1)}>+</Hold>
             </span>
           </li>
-        ))}
+        ); })}
       </ul>
-      <StatTable now={characterStats(hero, me.items)} then={characterStats({ ...hero, attributes: draft }, me.items)} />
-    </div>
+    </Scroll>
     <footer>
+      <p className="points"><b>{left}</b> <span>{left === 1 ? "point" : "points"} to spend<small>{hero.level < LEVEL_CAP ? `${POINTS_PER_LEVEL} more at every level` : "You are at the highest level"}</small></span></p>
       <Failure>{error}</Failure>
-      <button className="button" disabled={busy || spent(draft) === 0} onClick={() => setDraft(NO_POINTS)}>Take all back</button>
-      <button className="button gold" disabled={busy || !changed} onClick={() => run(async () => { await game.act(() => api.attributes(draft)); sound.seal(hero.elements[0]!); })}>{busy ? "Saving…" : "Save"}</button>
+      {spent(draft) > 0 && <button className="button" title="Take all points back" disabled={busy} onClick={() => setDraft(NO_POINTS)}>Reset</button>}
+      {left > 0 && <button className="button" title={`Spend the rest the way ${DISCIPLINE_INFO[hero.discipline].name} often does. You can still change it`} disabled={busy} onClick={() => setDraft(suggestPoints(hero, draft))}>Suggest</button>}
+      <button className="button gold" disabled={busy || !changed} onClick={() => run(async () => { await game.act(() => api.attributes(draft)); sound.play("seal", hero.elements[0]!); say("Attributes saved"); })}>{busy ? "Saving…" : "Save"}</button>
     </footer>
   </>;
 }

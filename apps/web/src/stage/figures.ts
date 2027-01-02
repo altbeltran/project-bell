@@ -1,147 +1,64 @@
-import { Container, Graphics, Sprite, Texture } from "pixi.js";
-import { CREATURES, CREATURE_SIZE, HEARTH } from "../art/creatures.ts";
-import type { CreatureId, Motion } from "../art/creatures.ts";
+import type { Container, Texture } from "pixi.js";
+import { CREATURES, CREATURE_SIZE } from "../art/creatures.ts";
+import type { CreatureId } from "../art/creatures.ts";
 import { faceOf } from "../art/cast.ts";
 import type { Body } from "../art/cast.ts";
-import { GRID, dataUrl, svg } from "../art/pen.ts";
-import type { Point } from "../art/pen.ts";
-import { LAYERS, PIVOT, drawPerson } from "../art/person.ts";
-import type { Layer, Mood, PersonLook } from "../art/person.ts";
+import type { PersonLook } from "../art/person.ts";
+import { createActor } from "../motion/actor.ts";
+import type { Animator } from "../motion/animator.ts";
+import { TOUCH } from "../motion/beasts.ts";
+import { tipOf } from "../motion/blade.ts";
+import { STYLES, STYLE_OF } from "../motion/clips.ts";
+import type { Move } from "../motion/clips.ts";
+import { createBeast } from "../motion/creature.ts";
+import { sample } from "../motion/pose.ts";
+import { solve } from "../motion/skeleton.ts";
+import { textureOf } from "./surface.ts";
 
-// Drawn layers become sprites that turn around fixed points. Every figure stands with its feet at (0, 0) and faces right.
+// Who stands on the stage: people from motion/actor.ts and beasts from motion/creature.ts. The stage treats both alike.
+// Every figure stands with its feet at (0, 0) and faces right.
 
 /** One unit of the drawing grid on the stage. A person is 610 units tall. */
 const UNIT = 205 / 610;
-const FEET: Point = [248, 700], HIP: Point = [248, 420];
+const FEET = [248, 700] as const;
+/** From the front of somebody to their middle. */
+const HALF = 38;
 
 export interface Figure {
   root: Container;
-  /** Moves for falls and flinches; `root` moves for position. */
+  /** Everything but the shadow: for tints, and for pictures of somebody who has already moved on. */
   body: Container;
   height: number;
-  /** Forwards is positive. Set by whoever plays the fight, and added to the breathing. */
-  lean: number;
-  /** The striking arm, wing or jaw. Lifting it is negative. */
-  swing: number;
-  /** Legs apart, for a step or a leap. Positive when the far leg leads. */
-  stride: number;
-  /** Called every frame with seconds since the start. */
-  idle(t: number): void;
+  /** One unit of a pose on the stage. */
+  unit: number;
+  /** Never touches the ground, so it raises no dust. */
+  flies: boolean;
+  /** Plays the movements. Beasts have the same list as people, so nobody has to ask who it is. */
+  animator: Animator<Move>;
+  /** How far away the other one stands when this blow lands. */
+  reach(clip: Move): number;
+  /** Called every frame. `wind` is how fast the air goes by, and `clock` the seconds since the start. */
+  update(dt: number, wind: number, clock: number): void;
+  /** One moment of a movement, at rest. */
+  seek(clip: Move, time: number): void;
   setHeat(level: number): void;
-  /** A passing expression. Creatures keep the face they have. */
-  setMood(mood: Mood | null): void;
-  /** Pictures that are not on the stage right now, and would be forgotten when it closes. */
-  spare: Texture[];
+  /** Draws what is not needed at once, piece by piece, with a `pause` before each. */
+  finish(pause?: () => Promise<void>): Promise<void>;
+  destroy(): void;
 }
-
-/** Turns a layer into a texture that is sharp at the size it will be shown. */
-async function raster(art: string, zoom: number): Promise<Texture> {
-  const image = new Image();
-  await new Promise<void>((done, fail) => {
-    image.onload = () => done();
-    image.onerror = () => fail(new Error("A layer could not be drawn"));
-    image.src = dataUrl(svg(art, undefined, zoom));
-  });
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.ceil(GRID.width * zoom);
-  canvas.height = Math.ceil(GRID.height * zoom);
-  canvas.getContext("2d")!.drawImage(image, 0, 0, canvas.width, canvas.height);
-  return Texture.from(canvas, true);
-}
-
-/** A sprite that turns around `turn`, placed relative to `origin`. */
-function piece(texture: Texture, turn: Point, origin: Point, unit: number): Sprite {
-  const s = new Sprite(texture);
-  s.anchor.set(turn[0] / GRID.width, turn[1] / GRID.height);
-  s.position.set((turn[0] - origin[0]) * unit, (turn[1] - origin[1]) * unit);
-  s.scale.set((unit * GRID.width) / texture.width);
-  return s;
-}
-
-const shadow = (width: number, alpha = 0.42) => new Graphics().ellipse(0, 0, width, width * 0.16).fill({ color: 0x07050f, alpha }).ellipse(0, 0, width * 0.68, width * 0.1).fill({ color: 0x07050f, alpha });
 
 async function person(look: PersonLook, zoom: number): Promise<Figure> {
-  const moods = look.traits?.includes("mouthless") ? [] : (["hurt", "shout", "joy"] as const);
-  const faces = Object.fromEntries(await Promise.all(moods.map(async (mood) => [mood, await raster(drawPerson({ ...look, mood }).head, zoom)]))) as Partial<Record<Mood, Texture>>;
-  const art = drawPerson(look), texture = Object.fromEntries(await Promise.all(LAYERS.filter((k) => art[k]).map(async (k) => [k, await raster(art[k], zoom)]))) as Partial<Record<Layer, Texture>>;
-  const root = new Container(), body = new Container(), behind = new Container(), front = new Container();
-  for (const c of [behind, front]) c.position.set((HIP[0] - FEET[0]) * UNIT, (HIP[1] - FEET[1]) * UNIT);
-  const put = (to: Container, k: Layer, origin: Point) => { const t = texture[k]; if (!t) return null; const s = piece(t, PIVOT[k], origin, UNIT); to.addChild(s); return s; };
-  const back = put(behind, "back", HIP), farArm = put(behind, "farArm", HIP);
-  body.addChild(behind);
-  const farLeg = put(body, "farLeg", FEET), nearLeg = put(body, "nearLeg", FEET);
-  const torso = put(front, "torso", HIP), head = put(front, "head", HIP), arm = put(front, "arm", HIP), float = put(front, "float", HIP);
-  body.addChild(front);
-  root.addChild(shadow(58), body);
-  const headY = head?.y ?? 0, floatY = float?.y ?? 0, size = torso?.scale.y ?? 1;
-  const figure: Figure = {
-    root, body, height: 205, lean: 0, swing: 0, stride: 0, spare: [...Object.values(faces), ...(texture.head ? [texture.head] : [])], setHeat: () => {},
-    setMood(mood) { const t = mood ? faces[mood] : texture.head; if (head && t) head.texture = t; },
-    idle(t) {
-      const breath = Math.sin(t * 2.1);
-      behind.rotation = front.rotation = figure.lean + breath * 0.008;
-      if (torso) torso.scale.y = size * (1 + breath * 0.007);
-      if (head) { head.y = headY + breath * 1.1; head.rotation = -figure.lean * 0.5 + Math.sin(t * 1.3) * 0.012; }
-      if (arm) arm.rotation = figure.swing + breath * 0.022;
-      if (farArm) farArm.rotation = -figure.swing * 0.3 - breath * 0.02;
-      if (farLeg) farLeg.rotation = -figure.stride;
-      if (nearLeg) nearLeg.rotation = figure.stride;
-      // Hair and scarves follow late
-      if (back) back.rotation = Math.sin(t * 2.6 - 0.8) * 0.035 - figure.lean * 0.35;
-      if (float) { float.y = floatY + Math.sin(t * 1.4) * 5; float.rotation = Math.sin(t * 0.9) * 0.05 + figure.swing * 0.2; }
-    },
-  };
-  return figure;
+  const { root, body, animator, update, seek, loadFaces, destroy } = await createActor(look, UNIT, zoom), { reach, own } = STYLES[STYLE_OF[look.tool]];
+  // Whoever has blows of their own lands them with the point of the weapon, wherever it is in that moment
+  const lands = (clip: Move) => { const move = animator.move(clip), at = move.marks?.find((m) => m.mark === "impact")?.t; return own && at !== undefined ? tipOf(look, solve(sample(move, at), look.frame))[0] - FEET[0] + HALF : reach + (clip === "special" ? 60 : 0); };
+  return { root, body, animator, seek, destroy, height: 205, unit: UNIT, flies: false, reach: (clip) => lands(clip) * UNIT, update: (dt, wind) => update(dt, wind), setHeat: () => {}, finish: loadFaces };
 }
 
 async function creature(id: CreatureId, zoom: number): Promise<Figure> {
-  const { parts, height } = CREATURES[id](), unit = UNIT * CREATURE_SIZE[id];
-  const textures = await Promise.all(parts.map((p) => raster(p.art, zoom * CREATURE_SIZE[id])));
-  const root = new Container(), body = new Container(), aura = new Graphics(), fire = new Graphics(), steam = new Graphics();
-  const boss = id === "kiln-mother", flying = id === "moth", phase = Math.random() * 6;
-  body.addChild(aura);
-  const moving: { s: Sprite; motion: Motion; sx: number; sy: number }[] = parts.map((p, i) => {
-    const s = piece(textures[i]!, p.turn, FEET, unit);
-    body.addChild(s);
-    // The live fire burns in the mouth of the kiln, behind her arm and head
-    if (boss && p.motion === "breathe") { fire.position.set((HEARTH.x - FEET[0]) * unit, (HEARTH.y - FEET[1]) * unit); body.addChild(fire); }
-    return { s, motion: p.motion, sx: s.scale.x, sy: s.scale.y };
-  });
-  body.addChild(steam);
-  root.addChild(shadow(boss ? 150 : flying ? 40 : 74, flying ? 0.25 : 0.42), body);
-  let heat = 0;
-  const tall = height * unit;
-  const figure: Figure = {
-    root, body, height: tall, lean: 0, swing: 0, stride: 0, spare: [], setMood: () => {},
-    setHeat(level) { heat = level; },
-    idle(t) {
-      const breath = Math.sin(t * (boss ? 1.6 : 2.6) + phase);
-      for (const { s, motion, sx, sy } of moving) {
-        if (motion === "breathe") s.scale.y = sy * (1 + breath * 0.012);
-        if (motion === "nod") s.rotation = breath * 0.03 - figure.lean * 0.3;
-        if (motion === "swing") s.rotation = -breath * 0.05;
-        if (motion === "sway") { s.rotation = Math.sin(t * 5 + phase) * 0.06; s.scale.y = sy * (1 + Math.sin(t * 7 + phase) * 0.05); }
-        if (motion === "flap") s.scale.x = sx * (0.8 + Math.sin(t * 9 + phase) * 0.24);
-        if (motion === "arm") s.rotation = figure.swing * (id === "hound" ? 0.4 : 0.6) + breath * 0.025;
-      }
-      body.skew.x = -figure.lean * 0.7;
-      if (flying) body.y = -10 + Math.sin(t * 2 + phase) * 8;
-      if (!boss) return;
-      const h = (62 + heat * 17) * unit * 1.5, wide = (HEARTH.width / 2) * unit;
-      fire.clear();
-      for (const [i, color] of [[0, 0xd8431f], [1, 0xff8a3d], [2, 0xffd27a]] as const) {
-        const k = 1 - i * 0.27, w = wide * k;
-        fire.moveTo(-w, 0);
-        for (let x = 0; x <= 6; x++) fire.lineTo(-w + (w * x) / 3, -(x % 2 ? h * k * (1 + Math.sin(t * 11 + x * 2 + i) * 0.22) : h * k * 0.42) * Math.sin(((x + 1) / 8) * Math.PI) ** 0.4);
-        fire.lineTo(w, 0).closePath().fill(color);
-      }
-      aura.clear();
-      if (heat > 0) for (let i = 3; i > 0; i--) aura.ellipse(0, -tall * 0.42, 96 + heat * 9 + i * 16 + Math.sin(t * 5) * 3, 130 + heat * 7 + i * 16).fill({ color: 0xff5a1f, alpha: 0.03 * heat });
-      steam.clear();
-      if (heat >= 3) for (let i = 0; i < 4; i++) { const k = (t * 0.6 + i / 4) % 1; steam.circle(-50 + i * 32 + Math.sin(t * 2 + i) * 8, -tall * 0.78 - k * 80, 8 + k * 14).fill({ color: 0xffffff, alpha: 0.14 * (1 - k) }); }
-    },
-  };
-  return figure;
+  const size = CREATURE_SIZE[id], unit = UNIT * size, { root, body, animator, update, seek, setHeat, loadFaces, destroy } = await createBeast(id, unit, zoom * size);
+  // Nobody has to guess how far away the foe is: the skeleton says where teeth and tongs are when the blow lands
+  const reach = (clip: Move) => { const move = animator.move(clip), at = move.marks?.find((m) => m.mark === "impact")?.t ?? 0; return (TOUCH[id](sample(move, at), clip)[0] - FEET[0]) * unit; };
+  return { root, body, animator, seek, setHeat, destroy, reach, height: CREATURES[id]().height * unit, unit, flies: id === "moth", update: (dt, wind) => update(dt, wind), finish: loadFaces };
 }
 
 /** `zoom` is how many pixels one unit of the drawing grid covers on the screen. */
@@ -158,5 +75,5 @@ export async function createPortrait(look: Body, size: number): Promise<Texture>
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = Math.ceil(size);
   canvas.getContext("2d")!.drawImage(image, 0, 0, canvas.width, canvas.height);
-  return Texture.from(canvas, true);
+  return textureOf(canvas);
 }

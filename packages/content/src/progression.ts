@@ -35,10 +35,10 @@ export const spent = (a: Attributes): number => ATTRIBUTES.reduce((n, k) => n + 
 
 /** Fully grown fighters. Also used at the Training Yard, where everybody is equal. */
 export const DISCIPLINE_STATS: Record<Discipline, Stats> = {
-  edge: { hp: 1400, attack: 280, defence: 113, speed: 104, crit: 18 },
-  weaver: { hp: 1570, attack: 316, defence: 80, speed: 100, crit: 10 },
-  veil: { hp: 1540, attack: 312, defence: 87, speed: 112, crit: 12 },
-  warden: { hp: 1770, attack: 275, defence: 115, speed: 95, crit: 8 },
+  edge: { hp: 2270, attack: 280, defence: 113, speed: 104, crit: 18 },
+  weaver: { hp: 2560, attack: 316, defence: 80, speed: 100, crit: 10 },
+  veil: { hp: 2425, attack: 312, defence: 87, speed: 112, crit: 12 },
+  warden: { hp: 2930, attack: 275, defence: 115, speed: 95, crit: 8 },
 };
 
 /** Share of full health and attack at a level, in thousandths: 40% at level 1, all of it at the cap. */

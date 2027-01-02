@@ -1,26 +1,35 @@
 import "../battle.css";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, MouseEvent } from "react";
-import { PLAYER_ID, RESONANCES, describe, encounterById, missionById, placeOf } from "@bell/content";
+import { ELEMENT_NAMES, PLAYER_ID, RESONANCES, describe, encounterById, formatById, isArt, missionById, placeOf, rankOf } from "@bell/content";
 import type { BattleView } from "@bell/contracts";
-import { RULES, actionOf, blow, legalActions, setupOf, stateOf, timeline, whyNot } from "@bell/engine";
-import type { ActionDef, BattleEvent, FighterSetup, FighterState, TimelineEntry } from "@bell/engine";
+import { RULES, actionOf, blow, comboBonus, coverOf, legalActions, poiseDamage, setupOf, stateOf, timeline, whyNot } from "@bell/engine";
+import type { ActionDef, BattleEvent, BattleSetup, FighterSetup, FighterState, TimelineEntry } from "@bell/engine";
 import { RequestFailed, api } from "../api.ts";
-import { foeBody } from "../art/cast.ts";
+import { bodyOf, figureOf } from "../art/cast.ts";
 import { sound } from "../audio/sound.ts";
 import { disciplineOf, displayNames, numberIn, sentence, showEvent, untouched } from "../playback.ts";
-import type { Cast, Stage } from "../stage/stage.ts";
-import { Bar, Conditions, ElementMark, tint } from "./bits.tsx";
-import { Face, heroLook } from "./pieces.tsx";
+import type { PersonLook } from "../art/person.ts";
+import type { Cast, Place, Stage } from "../stage/stage.ts";
+import { Bar, Conditions, ElementMark, GOOD, tint } from "./bits.tsx";
+import { Face, Gold, Person, heroLook } from "./pieces.tsx";
 import type { Game } from "./pieces.tsx";
 import { Result } from "./Result.tsx";
-import { isFast, setFast as saveFast } from "./Settings.tsx";
+import { isFast, setFast as saveFast, useAudible } from "./Settings.tsx";
+import { Gauge } from "./Shell.tsx";
 import { JutsuSign, Sign } from "./Sign.tsx";
 import { StageView } from "./StageView.tsx";
+import { Versus } from "./Versus.tsx";
 
-const AHEAD = 8;
-const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "q", "w", "r"];
-const pace = (time: number) => (time < 90 ? "Quick" : time > 110 ? "Slow" : "Normal speed");
+/** How many turns ahead the bar looks. In a big team it has to reach past everybody. */
+const aheadOf = (setup: BattleSetup) => Math.max(8, setup.fighters.length + 4);
+/** The more people take a turn before you do, the faster they move. */
+const paceOf = (setup: BattleSetup, fast: boolean) => (fast ? 1.8 : 1) * (1 + Math.max(0, setup.fighters.length - 4) * 0.14);
+/** The key of an action depends on its place on the screen, so it stays the same when more jutsu are learned. */
+const ART_KEYS = "1234", GIFT_KEYS = "5678", KIND_KEYS: Partial<Record<ActionDef["kind"], string>> = { strike: "q", guard: "w", charge: "e", ultimate: "r" };
+/** What everybody can always do. Fights that began before Dodge and Charge existed still have Guard. */
+const BASIC: readonly ActionDef["kind"][] = ["strike", "guard", "charge"];
+const pace = (time: number) => (time < 90 ? " Quick." : time > 110 ? " Slow." : "");
 
 /** Why an action cannot be used, in the player's words. */
 function obstacle(f: FighterState, a: ActionDef): string | null {
@@ -32,6 +41,9 @@ function obstacle(f: FighterState, a: ActionDef): string | null {
     default: return "Not available";
   }
 }
+
+/** What is written on the banner across the top while a jutsu is used. */
+interface Call { n: number; side: 0 | 1; lead: string; name: string; element: ActionDef["element"] }
 
 /** One action and everything that followed from it. */
 interface LogEntry {
@@ -50,26 +62,39 @@ interface Props {
 /** What the fight is called, on the title card and in the log. */
 function nameOf(encounter: string): string {
   const [mission = "", stage] = encounter.split("/");
-  return missionById(mission)?.stages[Number(stage)]?.name ?? encounterById(encounter)?.name ?? "";
+  const format = formatById(encounter);
+  return missionById(mission)?.stages[Number(stage)]?.name ?? encounterById(encounter)?.name ?? (format ? `${format.name} ${format.id}` : "");
 }
 
 export function Battle({ game, start, opening, resumed, onLeave }: Props) {
   const { setup } = start;
-  const you = setupOf(setup, PLAYER_ID), enemies = setup.fighters.filter((f) => f.side === 1);
-  const names = useMemo(() => displayNames(setup), [setup]);
+  // A server from before there were teams does not say which fighter is yours
+  const seat = start.seat ?? PLAYER_ID, you = setupOf(setup, seat), enemies = setup.fighters.filter((f) => f.side !== you.side);
+  const team = setup.fighters.length - enemies.length > 1, reach = aheadOf(setup);
+  /** In practice by the rules of the arena everybody else is played by the AI, and nobody should take them for people. */
+  const arena = formatById(start.encounter) !== undefined;
+  /** Your side is always shown on the left, whichever it is for the server. */
+  const sideOf = (id: string): 0 | 1 => (setupOf(setup, id).side === you.side ? 0 : 1);
+  const names = useMemo(() => displayNames(setup, seat), [setup]);
   const cast = useMemo(() => setup.fighters.map((f): Cast => {
     const discipline = disciplineOf(f);
-    return { id: f.id, side: f.side, elements: f.elements, look: f.side === 0 ? { person: heroLook(game.me, game.hero, { discipline: discipline ?? game.hero.discipline, elements: f.elements }) } : foeBody(f.id, discipline) };
+    return { id: f.id, side: sideOf(f.id), row: f.row, mine: f.id === seat, elements: f.elements, look: f.id === seat ? { person: heroLook(game.me, game.hero, { discipline: discipline ?? game.hero.discipline, elements: f.elements }) } : bodyOf(f, discipline) };
   }), [setup]);
   const actions = useMemo(() => {
     const of = (...kinds: ActionDef["kind"][]) => you.actions.filter((a) => kinds.includes(a.kind));
-    return [...of("jutsu"), ...of("strike"), ...of("guard"), ...of("ultimate")];
+    return [...of("jutsu"), ...of(...BASIC), ...of("ultimate")];
   }, [you]);
 
   /** The server's word on the fight. `shown` trails behind it while events play. */
   const [battle, setBattle] = useState(start);
   const [shown, setShown] = useState(() => (opening.length ? untouched(setup) : start.state.fighters));
-  const [queue, setQueue] = useState<TimelineEntry[]>(() => timeline(setup, start.state, AHEAD));
+  const [queue, setQueue] = useState<TimelineEntry[]>(() => {
+    // Whoever acts before the player's first choice is still on the way when the fight opens
+    const line = timeline(setup, start.state, reach), order = opening.flatMap((e) => (e.type === "turn" ? [e.fighter] : [])), now = line[0]?.at ?? 0;
+    return [...order.slice(0, -1).map((fighter, i) => ({ fighter, at: now - (order.length - 1 - i) * 45, certain: true })), ...line];
+  });
+  /** How often everybody has reached the end of the bar, and whether they are running now. */
+  const [laps, setLaps] = useState<Record<string, number>>({}), [racing, setRacing] = useState(false);
   const [busy, setBusy] = useState(true);
   const [over, setOver] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
@@ -79,21 +104,35 @@ export function Battle({ game, start, opening, resumed, onLeave }: Props) {
   const [spoken, setSpoken] = useState("");
   const [fast, setFast] = useState(isFast);
   const [log, setLog] = useState<LogEntry[]>([]), [reading, setReading] = useState(false);
-  const [audible, setAudible] = useState(sound.enabled);
-  const stage = useRef<Stage | null>(null), gone = useRef(false), leaving = useRef<HTMLDialogElement>(null), panels = useRef<HTMLDivElement>(null), vitals = useRef<HTMLElement>(null);
+  const audible = useAudible();
+  const [places, setPlaces] = useState<Record<string, Place>>({}), [called, setCalled] = useState<Call | null>(null);
+  /** The fighters are presented first, while the stage gets ready behind the picture. */
+  // Who returns to a fight sees the field at once, and the fighters as soon as they are drawn
+  const [presenting, setPresenting] = useState(!resumed), [returning, setReturning] = useState(resumed), presented = useRef<() => void>(() => {});
+  const stage = useRef<Stage | null>(null), gone = useRef(false), skipped = useRef(false), leaving = useRef<HTMLDialogElement>(null);
+  const field = useRef<HTMLElement>(null), vitals = useRef<HTMLElement>(null), corner = useRef<HTMLDivElement>(null);
 
   const { state } = battle;
   const alive = enemies.filter((e) => (shown.find((f) => f.id === e.id)?.hp ?? 0) > 0);
-  const target = alive.find((e) => e.id === aim)?.id ?? alive[0]?.id ?? null;
-  const me = shown.find((f) => f.id === PLAYER_ID)!;
-  const warned = shown.find((f) => f.id !== PLAYER_ID && f.announced);
-  const choosing = !busy && state.active === PLAYER_ID;
+  /** Percent less damage that somebody takes because others stand in front of them. */
+  const cover = (id: string) => coverOf(setup, { ...state, fighters: shown }, id);
+  // Without a choice you aim at somebody who has nobody in front of them
+  const target = (alive.find((e) => e.id === aim) ?? alive.find((e) => !cover(e.id)) ?? alive[0])?.id ?? null;
+  const me = shown.find((f) => f.id === seat)!;
+  const warned = shown.find((f) => f.id !== seat && f.announced);
+  /** Your team fights on without you. */
+  const watching = team && busy && !over && me.hp <= 0 && battle.result !== null;
+  const choosing = !busy && !over && state.active === seat;
   const selected = actions.find((a) => a.id === (hovered ?? picked)) ?? null;
-  const aimedAt = (a: ActionDef) => (a.target === "self" ? PLAYER_ID : target);
+  const aimedAt = (a: ActionDef) => (a.target === "self" ? seat : target);
   const usable = (a: ActionDef) => choosing && legalActions(setup, state).some((x) => x.action === a.id && x.target === aimedAt(a));
-  const forecast = (a: ActionDef) => (choosing && target && a.target === "enemy" && a.power > 0 ? blow(setup, state, PLAYER_ID, a, target) : null);
+  const forecast = (a: ActionDef) => (choosing && target && a.target === "enemy" && a.power > 0 ? blow(setup, state, seat, a, target) : null);
   const expected = selected && forecast(selected);
-  const ahead = choosing && selected && usable(selected) ? timeline(setup, state, AHEAD, { actor: PLAYER_ID, action: selected.id, target: aimedAt(selected)! }) : queue;
+  const pressure = (a: ActionDef) => (choosing && target && a.target === "enemy" ? poiseDamage(setup, state, a, target) : 0);
+  const breaks = (a: ActionDef) => pressure(a) > 0 && pressure(a) >= stateOf(state, target!).poise;
+  /** Using one of the last attacks again would end the combo. */
+  const repeats = (a: ActionDef) => choosing && me.combo > 1 && a.power > 0 && me.trail.includes(a.id);
+  const ahead = choosing && selected && usable(selected) ? timeline(setup, state, reach, { actor: seat, action: selected.id, target: aimedAt(selected)! }) : queue;
 
   // ───────────── Showing what happened ─────────────
 
@@ -102,16 +141,36 @@ export function Battle({ game, start, opening, resumed, onLeave }: Props) {
     setPicked(null);
     setBattle(next);
     const said: string[] = [];
-    for (const e of events) {
+    // Nobody has acted yet when a fight opens
+    let acting = events === opening ? null : battle.state.active;
+    const last = events.findLast((e) => e.type === "turn");
+    for (const [i, e] of events.entries()) {
       if (gone.current) return;
       setShown((f) => showEvent(f, e));
-      if (e.type === "turn") setQueue((q) => { const i = q.findIndex((x, at) => at > 0 && x.fighter === e.fighter); return i > 0 ? q.slice(i) : q; });
+      if (e.type === "turn") {
+        if (acting) {
+          const done = acting;
+          setLaps((l) => ({ ...l, [done]: (l[done] ?? 0) + 1 }));
+          // The last turn leads to the state that the server sent, so from there the places are exact
+          setQueue((q) => { if (e === last) return timeline(setup, next.state, reach); const i = q.findIndex((x, at) => at > 0 && x.fighter === e.fighter); return i > 0 ? q.slice(i) : q; });
+        }
+        acting = e.fighter;
+        setRacing(true);
+      }
       if (e.type === "defeat") setQueue((q) => q.filter((x) => x.fighter !== e.target));
-      const line = sentence(setup, names, e);
+      if (e.type === "action") {
+        const a = actionOf(setupOf(setup, e.actor), e.action);
+        // The next turn brings the exact number. Until then the bar already shows what this costs or gives
+        setShown((f) => f.map((x) => (x.id === e.actor ? { ...x, chakra: Math.max(0, Math.min(RULES.chakraMax, x.chakra - a.chakra)) } : x)));
+        if (!BASIC.includes(a.kind)) setCalled((c) => ({ n: (c?.n ?? 0) + 1, side: sideOf(e.actor), lead: a.element ? `${ELEMENT_NAMES[a.element]} jutsu: ` : "", name: a.name, element: a.element }));
+      }
+      if (e.type === "rally") setCalled((c) => ({ n: (c?.n ?? 0) + 1, side: sideOf(e.target), lead: `${names[e.target]!}: `, name: e.name, element: null }));
+      const line = sentence(setup, names, e, seat);
       if (line) said.push(line);
-      if (line && e.type !== "turn") setLog((l) => (e.type === "action" ? [...l, { side: setupOf(setup, e.actor).side, lines: [line] }] : l.length ? [...l.slice(0, -1), { ...l.at(-1)!, lines: [...l.at(-1)!.lines, line] }] : [{ side: 1, lines: [line] }]));
+      if (line && e.type !== "turn") setLog((l) => (e.type === "action" ? [...l, { side: sideOf(e.actor), lines: [line] }] : l.length ? [...l.slice(0, -1), { ...l.at(-1)!, lines: [...l.at(-1)!.lines, line] }] : [{ side: 1, lines: [line] }]));
       // A hidden tab has no animation frames to wait for
-      if (stage.current && !document.hidden) await stage.current.play(e);
+      if (stage.current && !document.hidden && !skipped.current) await stage.current.play(e, events.slice(i + 1));
+      setRacing(false);
     }
     if (gone.current) return;
     setSpoken(said.join(" "));
@@ -122,12 +181,15 @@ export function Battle({ game, start, opening, resumed, onLeave }: Props) {
   const settle = (next: BattleView) => {
     setBattle(next);
     setShown(next.state.fighters);
-    setQueue(timeline(setup, next.state, AHEAD));
+    setQueue(timeline(setup, next.state, reach));
     stage.current?.sync(next.state.fighters);
     setBusy(false);
     if (next.result) {
       setOver(true);
-      if (next.result.winner === 0) sound.won(); else sound.lost();
+      if (next.result.winner !== "draw") sound.play(next.result.winner === you.side ? "won" : "lost");
+    } else {
+      const full = (b: BattleView) => b.state.fighters.some((f) => f.id === seat && f.gauge >= RULES.gaugeMax);
+      sound.play(full(next) && !full(battle) ? "charged" : "turn");
     }
   };
 
@@ -139,35 +201,51 @@ export function Battle({ game, start, opening, resumed, onLeave }: Props) {
     stage.current = s;
     if (s) {
       s.covered = () => {
-        const foes = panels.current?.getBoundingClientRect(), mine = vitals.current?.getBoundingClientRect(), scene = panels.current?.parentElement?.getBoundingClientRect();
-        return foes && mine && scene ? { heights: [mine.bottom - scene.top, foes.bottom - scene.top], left: mine.right - scene.left, right: foes.left - scene.left } : null;
+        const all = field.current?.getBoundingClientRect(), [mine, other] = [vitals, corner].map((r) => r.current?.getBoundingClientRect());
+        // On a wide screen the tools lie at the bottom, and nothing covers that side
+        return all && mine && other ? [mine.bottom - all.top, other.top - all.top < all.height / 2 ? other.bottom - all.top : 0] : [0, 0];
       };
+      s.onNight = (dark) => { field.current?.toggleAttribute("data-night", dark); };
+      s.onLayout = setPlaces;
       s.layout();
-      s.speed = fast ? 1.8 : 1;
-      s.onPick = setAim;
+      s.speed = paceOf(setup, fast);
+      s.onPick = (id) => { setAim(id); sound.play("press"); };
+    }
+    if (presenting && !document.hidden) await new Promise<void>((done) => { presented.current = done; if (shut.current) done(); });
+    setPresenting(false);
+    if (gone.current) return;
+    setReturning(false);
+    if (s) {
       if (resumed) s.sync(start.state.fighters);
-      else if (!document.hidden) await s.enter(nameOf(start.encounter));
+      else if (!document.hidden) await s.enter();
       if (gone.current) return;
     }
     if (opening.length) void show(opening, start);
     else settle(start);
   };
+  const shut = useRef(false);
   // Notices clear by themselves, because on a phone they lie over the scene
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(null), 6000);
     return () => clearTimeout(timer);
   }, [notice]);
+  // Taken away by a clock and not by its animation, because some players switch animations off
+  useEffect(() => {
+    if (!called) return;
+    const timer = setTimeout(() => setCalled(null), 1900);
+    return () => clearTimeout(timer);
+  }, [called]);
   useEffect(() => { stage.current?.setTarget(choosing && enemies.length > 1 ? target : null); }, [target, choosing]);
 
   // ───────────── Acting ─────────────
 
   const use = async (a: ActionDef) => {
     const at = aimedAt(a);
-    if (!usable(a) || !at) return;
+    if (!usable(a) || !at) return sound.play("deny");
     setBusy(true);
     setNotice(null);
-    setQueue(timeline(setup, state, AHEAD, { actor: PLAYER_ID, action: a.id, target: at }));
+    setQueue(timeline(setup, state, reach, { actor: seat, action: a.id, target: at }));
     try {
       const { battle: next, events } = await api.turn(battle.id, { turn: battle.turn, action: a.id, target: at });
       await show(events, next);
@@ -183,7 +261,6 @@ export function Battle({ game, start, opening, resumed, onLeave }: Props) {
   const press = (a: ActionDef) => {
     if (selected?.id === a.id) return void use(a);
     setPicked(a.id);
-    sound.press();
   };
   const giveUp = async () => {
     leaving.current?.close();
@@ -194,12 +271,16 @@ export function Battle({ game, start, opening, resumed, onLeave }: Props) {
     }
   };
 
+  // The arts of a discipline surround the seal. The gifts of the elements wait on the ground, one element on each side
+  const jutsu = actions.filter((a) => a.kind === "jutsu"), arts = jutsu.filter((a) => isArt(a.id)), gifts = jutsu.filter((a) => !isArt(a.id)), ultimate = actions.find((a) => a.kind === "ultimate");
+  const keyOf = (a: ActionDef) => KIND_KEYS[a.kind] ?? (arts.includes(a) ? ART_KEYS[arts.indexOf(a)] : GIFT_KEYS[gifts.indexOf(a)]);
+
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   keys.current = (e) => {
     // Nothing may happen unseen while the player is asked to turn the phone
-    if (panels.current?.offsetParent === null) return;
-    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || over || leaving.current?.open) return;
-    const a = actions[KEYS.indexOf(e.key.toLowerCase())];
+    if (field.current?.offsetParent === null) return;
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || over || presenting || leaving.current?.open) return;
+    const a = actions.find((x) => keyOf(x) === e.key.toLowerCase());
     if (a) {
       // Focus follows, so that Enter then uses this action and not the one clicked last
       document.getElementById(`action-${a.id}`)?.focus();
@@ -219,90 +300,140 @@ export function Battle({ game, start, opening, resumed, onLeave }: Props) {
     return () => removeEventListener("keydown", listen);
   }, []);
 
-  return (
-    <main className="battle" aria-busy={busy}>
-      <Timeline entries={ahead} setup={setup.fighters} cast={cast} names={names} preview={ahead !== queue}>
-        <button className="tool" aria-pressed={fast} title="Animation speed" onClick={() => { const f = !fast; setFast(f); saveFast(f); if (stage.current) stage.current.speed = f ? 1.8 : 1; }}>
-          <span aria-hidden="true">{fast ? "2×" : "1×"}</span><span className="sr-only">Fast animations</span>
-        </button>
-        <button className="tool" aria-pressed={audible} title="Sound" onClick={() => setAudible(sound.toggle())}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" />{audible ? <path className="line" d="M16 9q2 3 0 6m3-9q4 6 0 12" /> : <path className="line" d="m16 9 6 6m0-6-6 6" />}</svg>
-          <span className="sr-only">Sound</span>
-        </button>
-        <button className="tool" aria-pressed={reading} title="Fight log" onClick={() => setReading(!reading)}><Sign id="log" /><span className="sr-only">Fight log</span></button>
-        <button className="tool" title="Give up" disabled={busy} onClick={() => leaving.current?.showModal()}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path className="line" d="M6 21V4h11l-2 4 2 4H6" /></svg><span className="sr-only">Give up</span>
-        </button>
-      </Timeline>
+  /** What is worth knowing right now. In the first fights each turn also explains one thing. */
+  const advice = (): string => {
+    const reeling = alive.find((f) => shown.find((x) => x.id === f.id)!.broken > 0), foe = enemies.find((f) => f.id === target);
+    if (warned) return `${names[warned.id]} is preparing ${actionOf(setupOf(setup, warned.id), warned.announced!).name}. Dodge it, or break their poise to stop it.`;
+    if (reeling) return `${names[reeling.id]} is off balance and takes ${RULES.poise.broken - 100}% more damage. Strike now!`;
+    const lessons = [
+      "Your turn. Choose an action to see what it does, then press it again to use it.",
+      foe?.poise ? "The golden bar is their poise. Every blow wears it down, and strong elements and great attacks do it faster." : null,
+      "Do not repeat yourself: every new attack makes your combo stronger.",
+      foe?.poise ? "Break their poise and you get your breath back. Then your blows do far more damage." : null,
+      team && enemies.some((f) => f.row === "back") ? `A shield beside a name means cover: ${RULES.cover.percent}% less damage, while others stand in front.` : null,
+      "Dodge makes half of all attacks miss, and you strike back each time.",
+    ].filter((x) => x !== null);
+    return (game.me.record.won + game.me.record.lost < 3 && lessons[me.turns - 1]) || "Your turn. Choose an action.";
+  };
 
-      <StageView cast={cast} setup={setup} place={placeOf(start.encounter)} onReady={onReady}>
-        <div className="enemies" ref={panels} data-count={enemies.length}>
-          {enemies.map((e) => (
-            <Enemy key={e.id} setup={e} look={cast.find((c) => c.id === e.id)!.look} state={shown.find((f) => f.id === e.id)!} name={names[e.id]!} aimed={enemies.length > 1 && e.id === target}
-              ghost={expected && e.id === target && selected && usable(selected) ? expected.damage : 0}
-              threat={(heavy) => blow(setup, { ...state, fighters: shown }, e.id, heavy, PLAYER_ID).damage} onAim={() => setAim(e.id)} />
+  const button = (a: ActionDef) => {
+    const why = obstacle(me, a), resonance = forecast(a)?.resonance ?? null, on = selected?.id === a.id, wait = me.cooldowns[a.id] ?? 0, tile = a.kind === "jutsu", art = arts.indexOf(a);
+    return (
+      <button key={a.id} id={`action-${a.id}`} className={`action ${tile ? "tile" : a.kind === "ultimate" ? "core" : `orb ${a.id}`} ${a.kind}${on ? " on" : ""}${resonance && !why ? " resonant" : ""}`} style={{ ...tint(a.element), ...(art >= 0 && { "--i": art }) } as CSSProperties}
+        aria-disabled={!usable(a)} aria-describedby={on ? undefined : `why-${a.id}`}
+        onPointerEnter={(e) => { if (e.pointerType === "mouse") setHovered(a.id); }} onPointerLeave={() => setHovered(null)}
+        onFocus={(e) => { if (e.currentTarget.matches(":focus-visible")) setPicked(a.id); }} onClick={() => press(a)}>
+        <span className="pane">{a.kind === "ultimate" && <i className="charge" style={{ height: `${me.gauge}%` }} />}<JutsuSign id={a.id} /></span>
+        <span className="name">{a.name}</span>
+        {(a.kind === "ultimate" || a.chakra !== 0) && <span className="cost">{a.kind === "ultimate" ? `${me.gauge}%` : a.chakra > 0 ? a.chakra : `+${-a.chakra}`}{a.element && <ElementMark element={a.element} />}<span className="sr-only">{a.kind === "ultimate" ? " charged" : " chakra"}</span></span>}
+        {resonance && !why && <svg className="bell" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c-4 0-6 3-6 8 0 4-1 5-3 7h18c-2-2-3-3-3-7 0-5-2-8-6-8zm-2 17a2 2 0 0 0 4 0z" /></svg>}
+        {repeats(a) && !why && <svg className="again" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.500-5.400M17 2v5h-5" /></svg>}
+        {wait > 0 && <span className="wait">{wait}</span>}
+        {picked === a.id && hovered !== a.id && usable(a) && <span className="use" aria-hidden="true">Use</span>}
+        <kbd>{keyOf(a)?.toUpperCase()}</kbd>
+        <span className="sr-only" id={`why-${a.id}`}>{why ?? [resonance && `Sets off ${RESONANCES[resonance].name}`, breaks(a) && "Breaks their poise", repeats(a) && "Ends your combo"].filter(Boolean).join(". ")}</span>
+      </button>
+    );
+  };
+  /** Jutsu that are still to be learned leave their frame empty. */
+  const row = (from: number) => <div className="tiles">{[0, 1].map((i) => { const a = gifts[from + i]; return a ? button(a) : <span key={i} className="socket" aria-hidden="true" />; })}</div>;
+
+  return (
+    <main className={`battle${team ? " teams" : ""}`} aria-busy={busy} data-returning={returning || undefined} ref={field}>
+      <StageView cast={cast} setup={setup} place={placeOf(start.encounter, setup.fighters)} onReady={onReady}>
+        <div className="plates">
+          {team ? setup.fighters.map((f) => (
+            <Member key={f.id} setup={f} state={shown.find((x) => x.id === f.id)!} name={names[f.id]!} who={f.id === seat ? "you" : sideOf(f.id) === 0 ? "ally" : "foe"} place={places[f.id]} cover={cover(f.id)} aimed={choosing && f.id === target}
+              ghost={expected && f.id === target && selected && usable(selected) ? expected.damage : 0} onAim={() => setAim(f.id)} />
+          )) : setup.fighters.map((f) => (
+            <Plate key={f.id} setup={f} state={shown.find((x) => x.id === f.id)!} name={names[f.id]!} mine={f.id === seat} ai={arena && f.controller === "ai"} level={game.hero.level} place={places[f.id]} nth={enemies.indexOf(f)} of={enemies.length} aimed={enemies.length > 1 && f.id === target}
+              ghost={expected && f.id === target && selected && usable(selected) ? expected.damage : 0} pressure={f.id === target && selected && usable(selected) ? pressure(selected) : 0}
+              threat={(heavy) => blow(setup, { ...state, fighters: shown }, f.id, heavy, seat).damage} onAim={() => setAim(f.id)} />
           ))}
         </div>
-        {notice && <p className="toast" role="status">{notice}</p>}
-        {reading && <Log entries={log} onClose={() => setReading(false)} />}
       </StageView>
 
-      <section className="you" ref={vitals} aria-label="You">
-        <Face of={cast.find((c) => c.id === PLAYER_ID)!.look} />
-        <b className="you-name">{game.me.name}<small>Level {game.hero.level}</small></b>
-        <div className="vital"><span>Health</span><b>{me.hp}<small> / {you.stats.hp}</small></b><Bar kind="hp" value={me.hp} max={you.stats.hp} extra={me.shield} label="Your health" /></div>
-        <div className="vital"><span>Chakra</span><b>{me.chakra}</b><Bar kind="chakra" value={me.chakra} max={RULES.chakraMax} ghost={selected && choosing ? Math.max(0, Math.min(selected.chakra, me.chakra)) : 0} label="Your chakra" /></div>
-        <Conditions fighter={me} />
+      <section className="plank hud you" ref={vitals} aria-label="You">
+        <span className="round"><Face of={cast.find((c) => c.id === seat)!.look} /><span className="lv"><small>Lv</small>{game.hero.level}</span></span>
+        <span className="who-am-i"><b>{game.me.name}</b><small>{rankOf(game.hero.level)}</small></span>
+        <Gauge sign="vitality" kind="hp" value={me.hp} max={you.stats.hp} extra={me.shield} label="Your health">{me.hp} / {you.stats.hp}</Gauge>
+        <Gauge sign="chakra" kind="chakra" value={me.chakra} max={RULES.chakraMax} ghost={selected && choosing ? Math.max(0, Math.min(selected.chakra, me.chakra)) : 0} label="Your chakra">{me.chakra} / {RULES.chakraMax}</Gauge>
+        <Gauge sign="bell" kind="xp" value={me.gauge} max={RULES.gaugeMax} label="Final Toll">{me.gauge} / {RULES.gaugeMax}</Gauge>
       </section>
+      <div className="own-state"><Conditions fighter={{ ...me, combo: 0 }} /></div>
+      {me.combo > 1 && <p className="combo" key={me.combo} aria-hidden="true"><b>{me.combo}</b><span>Combo<small>+{me.combo * RULES.combo.step}%</small></span></p>}
 
-      <section className={`detail${selected || choosing ? "" : " quiet"}`} aria-live="off" style={tint(selected?.element ?? null)}>
-        {selected ? (
-          <>
-            <h2>{selected.element && <ElementMark element={selected.element} />} {selected.name}<small>{selected.chakra > 0 ? `${selected.chakra} chakra, ` : ""}{pace(selected.time).toLowerCase()}</small></h2>
-            <p className="rule">{describe(selected)}</p>
-            <p className="forecast">
-              {!usable(selected) ? choosing ? obstacle(stateOf(state, PLAYER_ID), selected) : "Wait for your turn"
-                : expected ? <>
-                  About <b>{expected.damage}</b> to {names[target!]}
-                  {expected.matchup && (expected.matchup === "strong" ? ", strong element" : ", weak element")}
-                  {expected.resonance && <>. Sets off <b>{RESONANCES[expected.resonance].name}</b></>}
-                </> : null}
-            </p>
-          </>
-        ) : <p className="idle">{over || !choosing ? log.at(-1)?.lines.at(-1) ?? "" : warned ? `${names[warned.id]} is preparing a heavy attack. Guard against it, or empty the poise bar to stop it.` : game.me.record.won + game.me.record.lost > 0 ? "Your turn. Choose an action." : "Your turn. Choose an action to see what it does, then press it again to use it."}</p>}
-      </section>
-
-      <div className="actions" style={{ "--half": Math.ceil(actions.filter((a) => a.kind === "jutsu").length / 2) } as CSSProperties}>
-        {actions.map((a, i) => {
-          const why = obstacle(me, a), resonance = forecast(a)?.resonance ?? null, on = selected?.id === a.id;
-          const wait = me.cooldowns[a.id] ?? 0;
-          return (
-            <button key={a.id} id={`action-${a.id}`} className={`action ${a.kind}${on ? " on" : ""}${resonance && !why ? " resonant" : ""}`} style={tint(a.element)}
-              aria-disabled={!usable(a)} aria-describedby={on ? undefined : `why-${a.id}`}
-              onPointerEnter={(e) => { if (e.pointerType === "mouse") setHovered(a.id); }} onPointerLeave={() => setHovered(null)}
-              onFocus={(e) => { if (e.currentTarget.matches(":focus-visible")) setPicked(a.id); }} onClick={() => press(a)}>
-              {a.kind === "ultimate" && <i className="charge" style={{ height: `${me.gauge}%` }} />}
-              <JutsuSign id={a.id} />
-              <span className="name">{a.name}</span>
-              <span className="cost">
-                {a.element && <ElementMark element={a.element} />}
-                {a.kind === "ultimate" ? `${me.gauge}%` : a.chakra > 0 ? a.chakra : `+${-a.chakra}`}
-              </span>
-              {resonance && !why && <svg className="bell" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c-4 0-6 3-6 8 0 4-1 5-3 7h18c-2-2-3-3-3-7 0-5-2-8-6-8zm-2 17a2 2 0 0 0 4 0z" /></svg>}
-              {wait > 0 && <span className="wait">{wait}</span>}
-              <kbd>{KEYS[i]!.toUpperCase()}</kbd>
-              <span className="sr-only" id={`why-${a.id}`}>{why ?? (resonance ? `Sets off ${RESONANCES[resonance].name}` : "")}</span>
-            </button>
-          );
-        })}
+      <div className="plank purse"><Gold>{game.me.gold}</Gold></div>
+      <div className="corner" ref={corner}>
+        <img className="mark" src="/art/brand/name.webp" alt="" draggable={false} />
+        <div className="tools">
+          <button className="tool" aria-pressed={reading} title="Fight log" onClick={() => setReading(!reading)}><Sign id="log" /><span className="caption">Log</span></button>
+          <button className="tool" aria-pressed={fast} title="Animation speed" onClick={() => { const f = !fast; setFast(f); saveFast(f); if (stage.current) stage.current.speed = paceOf(setup, f); }}>
+            <b aria-hidden="true">{fast ? "2×" : "1×"}</b><span className="caption">Speed</span>
+          </button>
+          <button className="tool" aria-pressed={audible} title="Sound" onClick={() => sound.toggle()}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" />{audible ? <path className="line" d="M16 9q2 3 0 6m3-9q4 6 0 12" /> : <path className="line" d="m16 9 6 6m0-6-6 6" />}</svg>
+            <span className="caption">Sound</span>
+          </button>
+        </div>
       </div>
+      {reading && <Log entries={log} />}
+      {called && (
+        <p key={called.n} className={`call ${called.side === 0 ? "ally" : "foe"}`} style={tint(called.element)} aria-hidden="true">
+          <svg viewBox="0 0 240 40">{[34, 27, 20, 13, 6].map((r) => <circle key={r} cx="60" cy="20" r={r} />)}{[26, 19, 12, 5].map((r) => <circle key={r} cx="190" cy="26" r={r} />)}</svg>
+          {called.element && <ElementMark element={called.element} />}<span>{called.lead}<b>{called.name}</b></span>
+        </p>
+      )}
+      {watching && <div className="fallen-you" role="status"><p>You have fallen. Your team fights on.</p><button className="button" onClick={() => { skipped.current = true; stage.current?.hurry(); }}>Skip to the end</button></div>}
+      {notice && <p className="toast" role="status">{notice}</p>}
+
+      <section className={`choices${choosing ? "" : " away"}`} aria-label="Your actions">
+        <div className="ring" style={tint(ultimate?.element ?? you.elements[0] ?? null)}>
+          <svg className="great-seal" viewBox="-100 -100 200 200" aria-hidden="true">
+            <circle r="96" /><circle className="line" r="82" /><g>{Array.from({ length: 24 }, (_, i) => <path key={i} transform={`rotate(${i * 15})`} d={i % 3 ? "M0 -72v-12" : "M0 -68l6 -9l-6 -9l-6 9z"} />)}</g>
+          </svg>
+          {ultimate ? button(ultimate) : <span className="core shut" aria-hidden="true"><Sign id="bell" /></span>}
+          {[0, 1, 2, 3].map((i) => arts[i] ? button(arts[i]) : <span key={i} className="socket" style={{ "--i": i } as CSSProperties} aria-hidden="true" />)}
+        </div>
+        <div className="controls">
+          {row(0)}
+          <div className="orbs">
+            {actions.filter((a) => BASIC.includes(a.kind)).map(button)}
+            <button className="action orb run" disabled={busy} onClick={() => leaving.current?.showModal()}><span className="pane"><Sign id="flee" /></span><span className="name">Run</span></button>
+          </div>
+          {row(2)}
+        </div>
+      </section>
+
+      <div className="deck">
+        <section className={`detail${selected ? " about" : choosing ? "" : " quiet"}`} aria-live="off" style={tint(selected?.element ?? null)}>
+          {selected ? (
+            <>
+              <h2>{selected.element && <ElementMark element={selected.element} />} {selected.name}{selected.chakra > 0 && <small>{selected.chakra} chakra</small>}</h2>
+              <p className="rule">{describe(selected)}<span className="pace">{pace(selected.time)}</span></p>
+              <p className="forecast">
+                {!usable(selected) ? choosing ? obstacle(stateOf(state, seat), selected) : "Wait for your turn"
+                  : expected ? <>
+                    <em>About </em><b>{expected.damage}</b><span> to {names[target!]}{cover(target!) > 0 && ", in cover"}</span>
+                    {expected.matchup && <i>, {expected.matchup}<span> element</span></i>}
+                    {breaks(selected) && <span>, <b>breaks poise</b></span>}
+                    {expected.resonance && <span>. Sets off <b>{RESONANCES[expected.resonance].name}</b></span>}
+                    {repeats(selected) ? <span>. Used lately, so your combo starts over</span> : comboBonus(me, selected) > 0 && <span>. Combo +{comboBonus(me, selected)}%</span>}
+                  </> : null}
+              </p>
+            </>
+          ) : <p className="idle">{over || !choosing ? log.at(-1)?.lines.at(-1) ?? "" : advice()}</p>}
+        </section>
+        <ActionBar entries={ahead} seat={seat} team={team} cast={cast} names={names} preview={ahead !== queue} yours={choosing} laps={laps} racing={racing} />
+      </div>
+      {presenting && <Versus title={nameOf(start.encounter)} arena={arena} setup={setup} cast={cast} onDone={() => { shut.current = true; presented.current(); }} />}
 
       <p className="sr-only" aria-live="polite">{spoken}</p>
 
       <dialog ref={leaving} aria-labelledby="give-up">
-        <h2 id="give-up">Give up this fight?</h2>
+        <h2 id="give-up">Run from this fight?</h2>
         <p>{missionById(battle.encounter.split("/")[0]!) && battle.encounter.includes("/") ? "It counts as a loss, but the mission stays yours." : "It counts as a loss."} If you only need a break, close the page. The fight waits for 24 hours.</p>
-        <div className="row"><button className="button" onClick={() => leaving.current?.close()}>Keep fighting</button><button className="button red" onClick={giveUp}>Give up</button></div>
+        <div className="row"><button className="button" onClick={() => leaving.current?.close()}>Keep fighting</button><button className="button red" onClick={giveUp}>Run</button></div>
       </dialog>
 
       {over && battle.result && <Result battle={battle} game={game} onLeave={onLeave} />}
@@ -310,49 +441,91 @@ export function Battle({ game, start, opening, resumed, onLeave }: Props) {
   );
 }
 
-function Timeline({ entries, setup, cast, names, preview, children }: { entries: TimelineEntry[]; setup: readonly FighterSetup[]; cast: Cast[]; names: Record<string, string>; preview: boolean; children: React.ReactNode }) {
-  const seen: Record<string, number> = {};
-  const returning = preview ? entries.findIndex((e, i) => i > 0 && e.fighter === PLAYER_ID) : -1;
+/** The time that the whole bar stands for. Whoever has just acted starts again near its beginning. */
+const BAR_TIME = 135;
+
+/** Everybody runs along one bar, and whoever reaches the end acts. A chosen action shows where it would put you afterwards. */
+function ActionBar({ entries, seat, team, cast, names, preview, yours, laps, racing }: { entries: TimelineEntry[]; seat: string; team: boolean; cast: Cast[]; names: Record<string, string>; preview: boolean; yours: boolean; laps: Record<string, number>; racing: boolean }) {
+  const track = useRef<HTMLDivElement>(null), [size, setSize] = useState({ wide: 560, pin: 30 });
+  useLayoutEffect(() => {
+    const observer = new ResizeObserver(() => { const pin = track.current!.querySelector<HTMLElement>(".token"); if (pin) setSize({ wide: track.current!.clientWidth, pin: pin.offsetWidth }); });
+    observer.observe(track.current!);
+    return () => observer.disconnect();
+  }, []);
+  const now = entries[0]?.at ?? 0, back = preview ? entries.findIndex((e, i) => i > 0 && e.fighter === seat) : -1;
+  const pins = entries.map((e, i) => ({ ...e, i, again: i === back })).filter((e) => e.again || entries.findIndex((x) => x.fighter === e.fighter) === e.i);
+  // Distance stands for time. Pins that would cover each other are pushed apart, and then everything has to fit again
+  const room = size.wide - size.pin, steps = pins.reduce<number[]>((all, e, n) => [...all, n ? Math.max(all[n - 1]! + size.pin * 0.86, ((e.at - now) / BAR_TIME) * room) : 0], []), squeeze = Math.min(1, room / Math.max(1, steps.at(-1) ?? 1));
   return (
-    <header className="timeline">
-      <ol aria-label="Turn order">
-        {entries.map((e, i) => {
-          const f = setup.find((x) => x.id === e.fighter)!, n = (seen[e.fighter] = (seen[e.fighter] ?? 0) + 1);
-          const name = names[e.fighter]!;
+    <div className={`action-bar${racing ? " racing" : ""}`}>
+      <span className="start" aria-hidden="true"><Sign id="bell" /></span>
+      <div className="track" ref={track} aria-hidden="true">
+        {pins.map((e, n) => {
+          const { look, side, mine } = cast.find((c) => c.id === e.fighter)!, number = side === 1 && numberIn(names[e.fighter]!);
           return (
-            <li key={`${e.fighter}-${n}`} className={`token ${f.side === 0 ? "ally" : "foe"}${i === 0 ? " now" : ""}${e.certain ? "" : " unsure"}${i === returning ? " return" : ""}`} style={tint(f.elements[0] ?? null)}
-              title={e.certain ? name : `${name}, if everyone acts at normal speed`}>
-              <Face of={cast.find((c) => c.id === e.fighter)!.look} />{numberIn(name) && f.side === 1 && <i aria-hidden="true">{numberIn(name)}</i>}<span className="sr-only">{name}{e.certain ? "" : ", likely"}</span>
-            </li>
+            <span key={e.again ? "again" : `${e.fighter}-${laps[e.fighter] ?? 0}`} className={`token ${side === 0 ? "ally" : "foe"}${team ? " coin" : ""}${mine ? " mine" : ""}${e.i === 0 ? " now" : ""}${e.again ? " again" : ""}`} style={{ translate: `${-Math.round(steps[n]! * squeeze)}px` }}>
+              {e.again || team ? <Face of={look} /> : <Runner of={look} />}{number && <i>{number}</i>}
+            </span>
           );
         })}
-      </ol>
-      <div className="tools">{children}</div>
-    </header>
+      </div>
+      <span className={`finish${yours ? " yours" : ""}`} aria-hidden="true">
+        <svg viewBox="0 0 200 90" preserveAspectRatio="none"><path d="M3 47Q22 40 34 28Q30 15 45 19Q64 8 88 14Q104 1 121 12Q150 4 163 18Q184 14 181 29Q199 35 192 47Q200 61 180 64Q176 80 154 73Q133 86 113 76Q92 88 74 76Q50 83 43 68Q24 66 3 47Z" /><path d="M18 20a5 4 0 1 0 .1 0ZM30 78a6 4.500 0 1 0 .1 0ZM188 10a5 4 0 1 0 .1 0ZM171 82a4 3 0 1 0 .1 0Z" /></svg>
+        <b>Action!</b>
+      </span>
+      <ol className="sr-only" aria-label="Turn order">{entries.map((e, i) => <li key={i}>{names[e.fighter]}{e.certain ? "" : ", likely"}</li>)}</ol>
+    </div>
   );
 }
+const Runner = ({ of }: { of: Cast["look"] }) => { const beast = "person" in of ? null : figureOf(of); return beast ? <img className="beast" src={beast.src} alt="" draggable={false} /> : <Person look={(of as { person: PersonLook }).person} className="runs" />; };
 
-function Enemy({ setup, look, state, name, aimed, ghost, threat, onAim }: { setup: FighterSetup; look: Cast["look"]; state: FighterState; name: string; aimed: boolean; ghost: number; threat: (heavy: ActionDef) => number; onAim: () => void }) {
-  const heavy = state.announced ? actionOf(setup, state.announced) : null, heat = setup.boss?.heat;
-  const fallen = state.hp <= 0;
-  const aim = (e: MouseEvent) => { e.stopPropagation(); onAim(); };
-  return (
-    <button className={`enemy${aimed ? " aimed" : ""}`} aria-pressed={aimed} disabled={fallen} aria-label={`${name}, ${state.hp} health`} onClick={aim}>
-      <span className="who"><Face of={look} /><b>{setup.name}{numberIn(name) && ` ${numberIn(name)}`}</b>{setup.elements[0] && <ElementMark element={setup.elements[0]} />}<small>{fallen ? "Fallen" : state.hp}</small></span>
+/** Name and health under the feet of a fighter. Pressing the sign of a foe aims at it. */
+function Plate({ setup, state, name, mine, ai, level, place, nth, of, aimed, ghost, pressure, threat, onAim }: { setup: FighterSetup; state: FighterState; name: string; mine: boolean; ai: boolean; level: number; place: Place | undefined; nth: number; of: number; aimed: boolean; ghost: number; pressure: number; threat: (heavy: ActionDef) => number; onAim: () => void }) {
+  const heavy = state.announced ? actionOf(setup, state.announced) : null, heat = setup.boss?.heat, fallen = state.hp <= 0;
+  const aim = (e: MouseEvent) => { e.stopPropagation(); sound.play("press"); onAim(); };
+  // Without graphics nobody stands anywhere, but the signs still need a place
+  // The middle one of three stands behind the others, so its sign hangs over its head
+  const over = of > 2 && nth === 1 && place, style = place ? { left: place.x, top: over ? place.top : place.y, "--room": `${place.room}px`, "--head": `${place.y - place.top}px`, "--feet": `${place.y}px` } : { left: mine ? "22%" : `${of > 1 ? 58 + nth * 17 : 78}%`, top: "63%", "--room": "16cqw", "--head": "9rem", "--feet": "63cqh" };
+  const inside = (
+    <>
+      {heavy && !fallen && <span className="threat">Next: <b>{heavy.name}</b><span>about {threat(heavy)} damage</span></span>}
+      <span className="who"><b>{mine && `Lv${level} `}{setup.name}{!mine && numberIn(name) && ` ${numberIn(name)}`}</b>{ai && <i className="ai">AI</i>}</span>
       <Bar kind="hp foe" value={state.hp} max={setup.stats.hp} extra={state.shield} ghost={ghost} label={`${name} health`} />
-      {setup.boss && <span className="boss"><span>Poise</span><Bar kind="poise" value={state.poise} max={setup.boss.poise} label="Poise" />{heat && <span className="heat" role="img" aria-label={`Heat ${state.heat} of ${heat.max}`}>Heat{Array.from({ length: heat.max }, (_, i) => <i key={i} className={i < state.heat ? "on" : ""} />)}</span>}</span>}
-      {!fallen && <Conditions fighter={state} />}
-      {heavy && <span className="threat">Next: <b>{heavy.name}</b>, about {threat(heavy)} damage</span>}
-    </button>
+      {!mine && setup.elements[0] && <span className="gem" style={tint(setup.elements[0])}><ElementMark element={setup.elements[0]} /></span>}
+      <small className="left">{fallen ? "Fallen" : state.hp}</small>
+      {setup.poise && !fallen && <span className={`stance${pressure > 0 && pressure >= state.poise ? " giving" : ""}`}>{state.broken > 0 ? <b className="reeling">Off balance</b> : <Bar kind="poise" value={state.poise} max={setup.poise} ghost={pressure} label={`${name} poise`} />}{heat && <span className="heat" role="img" aria-label={`Heat ${state.heat} of ${heat.max}`}>Heat{Array.from({ length: heat.max }, (_, i) => <i key={i} className={i < state.heat ? "on" : ""} />)}</span>}</span>}
+      {!mine && !fallen && <Conditions fighter={state} />}
+    </>
   );
+  const kind = `name-sign${setup.boss ? " great" : ""}${of > 2 && !mine ? " crowd" : ""}${over ? " over" : ""}${aimed ? " aimed" : ""}${fallen ? " fallen" : ""}`;
+  return mine ? <div className={kind} style={style as CSSProperties} aria-hidden="true">{inside}</div>
+    : <button className={kind} style={style as CSSProperties} aria-pressed={aimed} disabled={fallen} aria-label={`${name}${ai ? ", played by AI" : ""}, ${state.hp} health`} onClick={aim}>{inside}</button>;
 }
 
-function Log({ entries, onClose }: { entries: LogEntry[]; onClose: () => void }) {
+/** One of many on the field: a name, who plays them, their health and what weighs on them. Pressing a foe aims at them. */
+function Member({ setup, state, name, who, place, cover, aimed, ghost, onAim }: { setup: FighterSetup; state: FighterState; name: string; who: "you" | "ally" | "foe"; place: Place | undefined; cover: number; aimed: boolean; ghost: number; onAim: () => void }) {
+  const fallen = state.hp <= 0, ai = setup.controller === "ai", bad = state.statuses.filter((s) => !GOOD.has(s.id)).length, good = state.statuses.length - bad + (state.shield > 0 ? 1 : 0);
+  const pips = [...(state.ring ? ["ringing"] : []), ...Array<string>(bad).fill("bad"), ...Array<string>(good).fill("good")];
+  const inside = (
+    <>
+      <span className="who"><b>{name}</b>{ai && <i className="ai">AI</i>}{cover > 0 && !fallen && <Sign id="resolve" />}</span>
+      <Bar kind={`hp ${who}`} value={state.hp} max={setup.stats.hp} extra={state.shield} ghost={ghost} label={`${name} health`} />
+      {setup.elements[0] && <span className="gem" style={tint(setup.elements[0])}><ElementMark element={setup.elements[0]} /></span>}
+      {!fallen && (aimed ? <Conditions fighter={{ ...state, combo: 0 }} /> : pips.length > 0 && <span className="pips" aria-hidden="true">{pips.map((kind, i) => <i key={i} className={kind} style={kind === "ringing" ? tint(state.ring) : undefined} />)}</span>)}
+    </>
+  );
+  // Without graphics nobody stands anywhere, and the names lie in two lists
+  const kind = `name-sign squad ${who}${aimed ? " aimed" : ""}${fallen ? " fallen" : ""}${place ? "" : " listed"}`, style = { "--nth": Number(setup.id.slice(1)) - 1, ...(place && { left: place.x, top: place.y, "--room": `${place.room}px` }) } as CSSProperties;
+  const words = `${name}${who === "ally" ? ", on your side" : ""}${ai ? ", played by AI" : ""}, ${fallen ? "fallen" : `${state.hp} health`}${cover > 0 && !fallen ? ", in cover" : ""}`;
+  return who === "foe" ? <button className={kind} style={style} aria-pressed={aimed} disabled={fallen} aria-label={words} onClick={(e) => { e.stopPropagation(); sound.play("press"); onAim(); }}>{inside}</button>
+    : <div className={kind} style={style} role="group" aria-label={words}>{inside}</div>;
+}
+
+function Log({ entries }: { entries: LogEntry[] }) {
   const end = useRef<HTMLLIElement>(null);
   useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [entries]);
   return (
-    <aside className="panel log" aria-label="Fight log">
-      <header><h2>Fight log</h2><button className="tool" onClick={onClose}><span aria-hidden="true">×</span><span className="sr-only">Close the log</span></button></header>
+    <aside className="log" aria-label="Fight log">
       <ol className="scroll" tabIndex={0}>
         {entries.map((e, i) => <li key={i} className={e.side === 0 ? "ally" : "foe"}><b>{e.lines[0]}</b> {e.lines.slice(1).join(" ")}</li>)}
         {!entries.length && <li>Nothing has happened since you arrived.</li>}

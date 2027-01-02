@@ -1,6 +1,6 @@
 # Audit, architecture and roadmap
 
-How the "Project Bell" combat prototype becomes SHINOBI REALMS. The audit describes the repository before Milestone 1 began (commit `98871bb`). The [roadmap](#5-roadmap) is kept up to date.
+How the "Project Bell" combat prototype becomes SHADOWTOLL (called Shinobi Realms until 2027-01-02). The audit describes the repository before Milestone 1 began (commit `98871bb`). The [roadmap](#5-roadmap) is kept up to date.
 
 ## 1. What was there
 
@@ -44,7 +44,7 @@ How the "Project Bell" combat prototype becomes SHINOBI REALMS. The audit descri
 | Email or social login | Tables only | Before public launch |
 | Emblem membership, events, payments | Tables only | M5 |
 
-## 3. Architecture for SHINOBI REALMS
+## 3. Architecture for SHADOWTOLL
 
 The shape stays: one TypeScript codebase, one server program, one PostgreSQL database, one rules engine. Details are in [05-architecture.md](05-architecture.md).
 
@@ -119,9 +119,10 @@ The browser sends only choices: which mission, which action, how many points whe
 | **M0** Audit and design | This document and the [art direction](02-art-direction.md) | Decisions are written down | Done |
 | **M1** Playable RPG | Brand, main menu, character creation, village, profile, levels, attributes, unlocks, mission board, chapter one, rewards, gear, new combat scenes | A new player can go from the title to a boss kill and feel stronger for it | Built, not yet tested by players |
 | **Visual overhaul** | New characters, places, screens, fight effects and a map of the first region, in the [art direction](02-art-direction.md) of a sunlit ink cartoon. The [visual audit](visual-audit.md) compares before and after | Every screen follows the direction, on phones too | Done in code-drawn art. Painted art is still needed |
+| **Character wardrobe** | 26 kinds of pieces in one manifest, a new creator, changing looks later, pieces earned by playing. See [Characters and looks](characters.md) | One ninja can be customized, saved, reloaded and seen unchanged on every screen | Done in code-drawn art |
 | **M2** Depth | Jutsu upgrades and loadouts, Support, shops, materials and drops, A and S rank missions, more bosses | Two players at the same level can have clearly different builds | Next |
 | **M3** World | More regions on the map, conversations, side stories | Every region has its own people, enemies and boss | |
-| **M4** People | Login, friends, clans, Shadow Duels, ratings, seasons | A match is fair and a result cannot be faked | |
+| **M4** People | Login, friends, clans, ratings, seasons, battles from 1v1 to 5v5, cities and clan wars. It has grown into a plan of its own in seven phases: [Multiplayer, clans and Clan Dominion](multiplayer-roadmap.md) | A match is fair and a result cannot be faked | Planned, nothing built |
 | **M5** Live service | Emblem, cosmetics, events, payments, operations tools | Purchases are verified by the server and never sell power | |
 
 **Before M2:** let five to ten people play chapter one, and watch where they stop.

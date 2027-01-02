@@ -36,9 +36,9 @@ function effectText(e: Effect, a: ActionDef): string {
         case "slow": return `Slows by ${e.amount}% for ${times(n)}.`;
         case "sunder": return `Lowers defence by ${e.amount}% for ${times(n)}.`;
         case "blind": return `Attacks miss ${e.amount}% of the time for ${times(n)}.`;
-        case "guard": return `Take ${e.amount}% less damage until your next turn.`;
+        case "guard": return `Take ${e.amount}% less damage${a.effects.some((x) => x.type === "status" && x.status === "evade") ? " from the rest" : " until your next turn"}.`;
         case "might": return `Hit ${e.amount}% harder for your next ${times(n)}.`;
-        case "evade": return `Dodge ${e.amount}% of attacks until your turn after next.`;
+        case "evade": return `Dodge ${e.amount}% of attacks until your ${e.turns === 1 ? "next turn" : "turn after next"}, and strike back each time.`;
         case "riposte": return `Until your next turn, take 20% less and return ${e.amount}% of each hit.`;
       }
     }

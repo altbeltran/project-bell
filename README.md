@@ -1,14 +1,14 @@
 <img src="apps/web/public/art/brand/icon.svg" alt="" width="88">
 
-# Shinobi Realms
+# Shadowtoll
 
 *Forge Your Legacy. Master Your Destiny.*
 
 ![The village of Kagaribi, before and after the visual overhaul](docs/images/village.webp)
 
-An original online ninja RPG for the browser, on a phone held sideways or on a computer. Create a ninja, take missions from the village of Kagaribi, win short turn-based fights, and grow stronger for the next one. The server decides every result.
+An original online ninja RPG for the browser, on a phone held sideways or on a computer. Create a ninja, take missions from the village of Kagaribi, win turn-based fights, and grow stronger for the next one. The server decides every result.
 
-**Playable today:** character creation, a village to walk into, a world map, 14 missions with a first story chapter and a boss, levels, attributes, a jutsu library, gear that can be strengthened, and a training yard. **Not there yet:** a login (your ninja lives in one browser), shops, clans and duels. See the [roadmap](docs/01-audit-and-roadmap.md#5-roadmap).
+**Playable today:** a character creator with 26 kinds of pieces to combine and eight ready-made ninjas, a village seen from above whose buildings are the menu, a world map, 14 missions with a first story chapter and a boss, levels, attributes, a jutsu library, gear that can be strengthened, and a training yard, where you can also practise in teams, from 1v1 to 5v5, with allies and rivals played by the AI. **Not there yet:** a login (your ninja lives in one browser), shops, clans and fights between people. See the [roadmap](docs/01-audit-and-roadmap.md#5-roadmap).
 
 ## Run it
 
@@ -24,13 +24,14 @@ Open http://localhost:5173. Your progress is kept in `.data/`; delete that folde
 | Command | Does |
 | --- | --- |
 | `npm run dev` | Game with live reload |
-| `npm run dev -- --lan` | The same, also reachable from a phone on your network. Only use it on a network you trust |
+| `npm run dev -- --lan` | The game, also reachable from a phone on your network, without live reload: load the page again to see a change. Only use it on a network you trust |
+| `cd phone`, `npm install`, `npm start` | A code to scan, which opens the running game full screen in Expo Go. Needs `npm run dev -- --lan` at the same time |
 | `npm run preview` | The built client, served as in production |
 | `npm run check` | Everything CI checks except the build, dependency audit and secret scan |
 | `npm test` | Rules, server and database tests |
-| `npm run fuzz -- 100000` | Random fights, looking for crashes, stalls and impossible values |
-| `npm run balance` | Win rates. Fails if a discipline or element leaves 45–55%, or a mission is too hard for its level |
-| `npm run art` | Builds the scenes, logo and frames again after a change in `art/` |
+| `npm run fuzz -- 100000` | Random fights, from missions to 5v5, looking for crashes, stalls and impossible values |
+| `npm run balance` | Win rates. Fails if a discipline or element leaves 45–55% in any format, acting first matters in teams, a tank becomes useless or compulsory, or a mission is too hard for its level |
+| `npm run art` | Builds the scenes, loading screen and frames again after a change in `art/`. The logo is [made in Blender](docs/02-art-direction.md) |
 
 ## Where things are
 
@@ -40,13 +41,16 @@ Open http://localhost:5173. Your progress is kept in `.data/`; delete that folde
 | `packages/content` | Disciplines, jutsu, enemies, missions, items, levels, and the text that explains them |
 | `packages/contracts` | What the browser and server say to each other |
 | `apps/server` | Accounts, characters, missions, fights, the currency ledger, and database migrations |
-| `apps/web` | Screens, the drawn characters and stage, and sound |
-| `art` | Source of the scenes, logo and frames |
+| `apps/web` | Screens, the drawn characters and stage, and sound. Voices of people made with [ElevenLabs](https://elevenlabs.io) |
+| `phone` | A small Expo app that opens the game on a phone, for testing. It stands apart from the other packages |
+| `art` | Source of the scenes, logo, loading screen and frames |
 | `scripts` | Development server, balance report, random-fight test, art builder, import guard |
 
 The packages are called `@bell/...` after the project's first code name. Players never see it.
 
-Changing something? Read the [combat rules](docs/combat-rules.md), [how to add a jutsu](docs/adding-a-jutsu.md) and the [decision log](docs/decisions.md). For the bigger picture, see the [audit and roadmap](docs/01-audit-and-roadmap.md), [art direction](docs/02-art-direction.md), [visual audit](docs/visual-audit.md), [architecture](docs/05-architecture.md) and [database design](docs/06-database-design.md).
+**New here?** Start with [everything that is in the game](docs/features.md) and [how sound works](docs/sound.md).
+
+Changing something? Read the [combat rules](docs/combat-rules.md), [how to add a jutsu](docs/adding-a-jutsu.md), [how characters and their pieces work](docs/characters.md) and the [decision log](docs/decisions.md). For the bigger picture, see the [audit and roadmap](docs/01-audit-and-roadmap.md), the [plan for multiplayer, clans and territory](docs/multiplayer-roadmap.md), [art direction](docs/02-art-direction.md), [visual audit](docs/visual-audit.md), [architecture](docs/05-architecture.md) and [database design](docs/06-database-design.md).
 
 ## Run it on a server
 

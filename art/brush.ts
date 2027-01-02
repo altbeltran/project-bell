@@ -1,6 +1,7 @@
 import { dark, light, mix } from "../apps/web/src/art/pen.ts";
 
-// Tools for scenes: 1600 × 900, sunlight from the upper right, ink lines that grow thin and pale with distance.
+// Tools for scenes: 1600 × 900, sunlight from the upper right. Backgrounds are painted, not inked: an edge is only a
+// darker tone of the thing itself, so that the inked people in front of them stand out.
 
 export const W = 1600, H = 900;
 const n = (x: number) => String(Math.round(x * 10) / 10);
@@ -19,11 +20,11 @@ export interface Mood {
 }
 
 export class Scene {
-  private body = "";
+  protected body = "";
   private defs = "";
   private ids = 0;
   private seed: number;
-  private away = 0;
+  protected away = 0;
   readonly mood: Required<Mood>;
   constructor(seed: number, mood: Mood) { this.seed = seed; this.mood = { ink: "#2b1628", lamp: "#ffc768", ...mood }; }
 
@@ -31,6 +32,12 @@ export class Scene {
   random(from = 0, to = 1): number {
     this.seed = (this.seed * 1103515245 + 12345) % 2147483648;
     return from + (this.seed / 2147483648) * (to - from);
+  }
+  private strokes = 7;
+  /** For brush marks. They have a sequence of their own, so that adding some moves nothing else. */
+  private loose(from: number, to: number): number {
+    this.strokes = (this.strokes * 48271) % 2147483647;
+    return from + (this.strokes / 2147483647) * (to - from);
   }
   /** How far away the following things are, from 0 (here) to 1 (gone in the haze). */
   at(distance: number): this { this.away = distance; return this; }
@@ -52,14 +59,13 @@ export class Scene {
   // ───────────── Marks ─────────────
 
   path(d: string, fill: string, opacity = 1): this { this.body += `<path d="${d}" fill="${this.tone(fill)}"${opacity < 1 ? ` opacity="${opacity}"` : ""}/>`; return this; }
-  line(d: string, width: number, color = this.mood.ink, opacity = 1): this { this.body += `<path d="${d}" fill="none" stroke="${this.tone(color)}" stroke-width="${n(width)}" stroke-linecap="round" stroke-linejoin="round"${opacity < 1 ? ` opacity="${opacity}"` : ""}/>`; return this; }
+  line(d: string, width: number, color = this.mood.ink, opacity = 1): this { if (color === this.mood.ink) width *= 0.72; this.body += `<path d="${d}" fill="none" stroke="${this.tone(color)}" stroke-width="${n(width)}" stroke-linecap="round" stroke-linejoin="round"${opacity < 1 ? ` opacity="${opacity}"` : ""}/>`; return this; }
   rect(x: number, y: number, w: number, h: number, fill: string, opacity = 1): this { return this.path(`M${n(x)} ${n(y)}h${n(w)}v${n(h)}h${n(-w)}Z`, fill, opacity); }
   oval(x: number, y: number, rx: number, ry: number, fill: string, opacity = 1): this { this.body += `<ellipse cx="${n(x)}" cy="${n(y)}" rx="${n(rx)}" ry="${n(ry)}" fill="${this.tone(fill)}"${opacity < 1 ? ` opacity="${Math.round(opacity * 100) / 100}"` : ""}/>`; return this; }
   /** An object: a brushed outline, a colour, and light and shadow cut to its shape. */
   obj(d: string, fill: string, inside: Inside = [], weight = 3): this {
-    const id = `o${this.ids++}`, w = weight * (1 - this.away * 0.8), ink = this.tone(this.mood.ink);
+    const id = `o${this.ids++}`, w = weight * (1 - this.away * 0.8), edge = this.tone(fill.startsWith("url") ? this.mood.ink : mix(this.shade(fill, 0.6), this.mood.ink, 0.25));
     this.defs += `<path id="${id}" d="${d}"/>`;
-    if (w > 0.8) this.body += `<use href="#${id}" x="-1" y="1.5" fill="${ink}" stroke="${ink}" stroke-width="${n(w * 1.3)}" stroke-linejoin="round"/>`;
     this.body += `<use href="#${id}" fill="${this.tone(fill)}"/>`;
     if (inside.length) {
       this.defs += `<clipPath id="c${id}"><use href="#${id}"/></clipPath>`;
@@ -68,7 +74,7 @@ export class Scene {
         return moved ? `<use href="#${id}" x="${n(moved[0]!)}" y="${n(moved[1]!)}" ${paint}` : `<path d="${p}" ${paint}`;
       }).join("")}</g>`;
     }
-    if (w > 0.8) this.body += `<use href="#${id}" fill="none" stroke="${ink}" stroke-width="${n(w * 0.6)}" stroke-linejoin="round"/>`;
+    if (w > 0.8) this.body += `<use href="#${id}" fill="none" stroke="${edge}" stroke-width="${n(w * 0.5)}" stroke-linejoin="round"/>`;
     return this;
   }
   box(x: number, y: number, w: number, h: number, fill: string, weight = 3): this {
@@ -187,11 +193,28 @@ export class Scene {
     return this;
   }
 
+  /** Flat brush strokes on the ground. They grow and spread towards the viewer. */
+  dabs(x1: number, y1: number, x2: number, y2: number, count: number, color: string, opacity = 0.3, size = 60): this {
+    let d = "";
+    for (let i = 0; i < count; i++) { const t = this.loose(0, 1) ** 0.8, w = size * (0.3 + t) * this.loose(0.5, 1.3), h = Math.max(1.5, w * this.loose(0.05, 0.1)), x = this.loose(x1, x2), y = y1 + (y2 - y1) * t; d += `M${Math.round(x)} ${Math.round(y)}q${n(w * 0.4)} ${n(-h)} ${n(w)} ${n(-h * 0.2)}q${n(-w * 0.45)} ${n(h * 1.3)} ${n(-w)} ${n(h * 0.2)}Z`; }
+    return this.path(d, color, opacity);
+  }
+
   // ───────────── Trees ─────────────
+
+  /** Single leaves, painted with the tip of the brush. `edge` puts them along the outline. */
+  private leaves(x: number, y: number, rx: number, ry: number, count: number, size: number, edge = false): string {
+    let d = "";
+    for (let i = 0; i < count; i++) { const a = this.loose(0, 6.28), k = edge ? this.loose(0.9, 1.08) : Math.sqrt(this.loose(0, 1)), q = size * this.loose(0.7, 1.3), t = this.loose(-0.5, 0.9), c = Math.cos(t) * q, v = Math.sin(t) * q; d += `M${Math.round(x + Math.cos(a) * rx * k)} ${Math.round(y + Math.sin(a) * ry * k)}q${Math.round(c * 0.5 + v * 0.45)} ${Math.round(v * 0.5 - c * 0.45)} ${Math.round(c)} ${Math.round(v)}q${Math.round(-c * 0.5 - v * 0.35)} ${Math.round(-v * 0.5 + c * 0.35)} ${Math.round(-c)} ${Math.round(-v)}Z`; }
+    return d;
+  }
 
   foliage(x: number, y: number, rx: number, ry: number, color: string, bumps = 11): this {
     this.obj(this.puff(x, y, rx, ry, bumps), this.shade(color, 0.36), [[this.puff(x + rx * 0.14, y - ry * 0.2, rx * 0.92, ry * 0.84, bumps), color], [this.puff(x + rx * 0.3, y - ry * 0.42, rx * 0.62, ry * 0.46, 9), this.lit(color, 0.36)]]);
-    if (this.away < 0.45) for (let i = 0; i < Math.min(9, rx / 11); i++) { const lx = x + this.random(-0.65, 0.6) * rx, ly = y + this.random(-0.5, 0.6) * ry, s = Math.max(3, rx * 0.06); this.line(`M${n(lx - s)} ${n(ly)}q${n(s)} ${n(s * 1.1)} ${n(s * 2)} 0`, 1.8, i % 3 ? this.shade(color, 0.6) : this.lit(color, 0.6), 0.6); }
+    if (this.away > 0.3 || rx < 26) return this;
+    const q = Math.max(5, Math.min(13, rx * 0.13)), k = Math.min(1.5, rx / 70);
+    this.path(this.leaves(x, y, rx, ry, 16 * k, q, true), this.shade(color, 0.3)).path(this.leaves(x - rx * 0.2, y + ry * 0.35, rx * 0.72, ry * 0.5, 14 * k, q), this.shade(color, 0.5), 0.8);
+    this.path(this.leaves(x + rx * 0.1, y - ry * 0.1, rx * 0.8, ry * 0.7, 16 * k, q), this.lit(color, 0.16)).path(this.leaves(x + rx * 0.3, y - ry * 0.45, rx * 0.6, ry * 0.42, 14 * k, q), this.lit(color, 0.62));
     return this;
   }
   private trunk(points: readonly Pt[], from: number, to: number, bark: string): this {
@@ -206,6 +229,18 @@ export class Scene {
     this.trunk([[x, y], [x + h * 0.025, y - h * 0.2], [x - h * 0.02, y - h * 0.42], [x + h * 0.02, y - h * 0.62]], h * 0.085, h * 0.04, bark).trunk([[x - h * 0.01, y - h * 0.36], [x + h * 0.1, y - h * 0.5], [x + h * 0.18, y - h * 0.62]], h * 0.04, h * 0.02, bark).trunk([[x, y - h * 0.32], [x - h * 0.11, y - h * 0.46], [x - h * 0.2, y - h * 0.54]], h * 0.036, h * 0.018, bark);
     for (const [dx, dy, r, tone] of [[-0.62, 0.26, 0.6, 0.18], [0.66, 0.3, 0.6, 0.12], [0, 0.12, 0.8, 0.1], [-0.42, -0.36, 0.66, 0], [0.46, -0.3, 0.66, 0], [0.04, -0.78, 0.62, 0]] as const) this.foliage(x + dx * s * 1.1, y - h * 0.66 + dy * s, s * r, s * r * 0.76, this.shade(color, tone));
     return this;
+  }
+  /** A tree that has lost everything but its branches. They fork until they are twigs. */
+  deadTree(x: number, y: number, h: number, bark = "#5c4136", lean = 0): this {
+    this.cast(x, y, h * 0.4);
+    const grow = (from: Pt, angle: number, long: number, thick: number, depth: number): void => {
+      const bend = this.random(-0.2, 0.2), a: Pt = [from[0] + Math.cos(angle) * long * 0.5, from[1] + Math.sin(angle) * long * 0.5], b: Pt = [a[0] + Math.cos(angle + bend) * long * 0.5, a[1] + Math.sin(angle + bend) * long * 0.5];
+      if (thick < 7) this.line(`M${n(from[0])} ${n(from[1])}Q${n(a[0])} ${n(a[1])} ${n(b[0])} ${n(b[1])}`, thick + 1.5, this.shade(bark, 0.55));
+      if (depth < 4) for (const side of depth ? [-1, 1] : [-1, 1, -1]) grow(depth ? b : [from[0] + (b[0] - from[0]) * this.random(0.5, 1), from[1] + (b[1] - from[1]) * this.random(0.72, 1)], angle + side * this.random(0.3, 0.75), long * this.random(0.55, 0.78), thick * 0.56, depth + 1);
+      if (thick >= 7) this.trunk([from, a, b], thick, thick * 0.6, bark);
+    };
+    grow([x, y - h * 0.02], -Math.PI / 2 + lean, h * 0.48, h * 0.09, 0);
+    return this.obj(`M${n(x - h * 0.1)} ${n(y)}Q${n(x - h * 0.05)} ${n(y - h * 0.02)} ${n(x - h * 0.043)} ${n(y - h * 0.1)}H${n(x + h * 0.043)}Q${n(x + h * 0.05)} ${n(y - h * 0.02)} ${n(x + h * 0.11)} ${n(y + 2)}L${n(x + h * 0.03)} ${n(y - h * 0.012)}L${n(x - h * 0.01)} ${n(y + h * 0.016)}Z`, bark, [[`M${n(x - h * 0.12)} ${n(y + h * 0.03)}V${n(y - h * 0.12)}H${n(x - h * 0.012)}V${n(y + h * 0.03)}Z`, this.shade(bark, 0.5)]], 2.4);
   }
   /** A garden pine: a crooked trunk with flat clouds of needles. */
   pine(x: number, y: number, h: number, color = "#3f7a55", lean = 1): this {
@@ -335,6 +370,16 @@ export class Scene {
   fence(y: number, h: number, color: string, from = 0, to = W, gap = 34): this {
     this.box(from, y - h * 0.8, to - from, h * 0.12, this.shade(color, 0.2), 2).box(from, y - h * 0.34, to - from, h * 0.12, this.shade(color, 0.2), 2);
     for (let x = from; x < to; x += gap) this.obj(`M${n(x)} ${n(y)}V${n(y - h)}l${n(gap * 0.3)} ${n(-gap * 0.3)}l${n(gap * 0.3)} ${n(gap * 0.3)}V${n(y)}Z`, color, [[`M${n(x)} ${n(y)}V${n(y - h * 1.3)}h${n(gap * 0.22)}V${n(y)}Z`, this.shade(color, 0.36)]], 2);
+    return this;
+  }
+  /** What is left of a wall of planks: leaning, broken, and full of gaps. */
+  ruin(y: number, h: number, color: string, from: number, to: number, gap = 40): this {
+    for (const k of [0.74, 0.3]) for (let x = from; x < to; x += gap * 4) if (this.random() > 0.22) { const a = this.random(-9, 9), l = gap * this.random(3.4, 4.6); this.obj(`M${n(x)} ${n(y - h * k)}l${n(l)} ${n(a)}v${n(h * 0.09)}l${n(-l)} ${n(-a)}Z`, this.shade(color, 0.3), [], 2.4); }
+    for (let x = from; x < to; x += gap) {
+      if (this.random() < 0.16) continue;
+      const tilt = this.random(-0.09, 0.09) * h, top = h * (this.random() < 0.34 ? this.random(0.4, 0.7) : this.random(0.88, 1.08)), w = gap * 0.86, d = `M${n(x)} ${n(y + 4)}L${n(x + tilt)} ${n(y - top)}l${n(w * 0.22)} ${n(-h * this.random(0.02, 0.14))}l${n(w * 0.2)} ${n(h * this.random(0.02, 0.1))}l${n(w * 0.26)} ${n(-h * this.random(0, 0.12))}L${n(x + w + tilt)} ${n(y - top + h * this.random(-0.02, 0.1))}L${n(x + w)} ${n(y + 4)}Z`, tone = this.shade(color, this.random(0, 0.2));
+      this.obj(d, tone, [[`M${n(x - 9)} ${n(y + 9)}L${n(x + tilt - 9)} ${n(y - h * 1.3)}h${n(w * 0.3 + 9)}L${n(x + w * 0.3)} ${n(y + 9)}Z`, this.shade(tone, 0.36)]], 2.8).line(`M${n(x + w * 0.62)} ${n(y - 6)}l${n(tilt * 0.5)} ${n(-top * 0.5)}`, 1.6, this.shade(tone, 0.55), 0.7);
+    }
     return this;
   }
   torii(x: number, base: number, w: number, h: number, color = "#d8452c"): this {
@@ -514,7 +559,74 @@ export class Scene {
     return this.obj(t(s * 0.5, s * 1.4, 0), "#e8482a", [[t(s * 0.36, s * 1.02, s * 0.03), "#ff9a3c"], [t(s * 0.2, s * 0.62, s * 0.05), "#ffe9a0"]]);
   }
 
+  // ───────────── For battlefields ─────────────
+
+  /** Falling water with foam at its foot. */
+  falls(x: number, top: number, bottom: number, w: number, color = "#dff6f4", deep = "#7cc3d2"): this {
+    const streaks = Array.from({ length: Math.max(4, Math.round(w / 9)) }, () => { const at = x + this.random(-0.5, 0.46) * w, t = this.random(1.6, 5), y = top + this.random(-0.05, 0.5) * (bottom - top), l = this.random(0.3, 0.8) * (bottom - top); return [`M${n(at)} ${n(y)}q${n(t)} ${n(l * 0.5)} 0 ${n(l)}q${n(-t)} ${n(-l * 0.5)} 0 ${n(-l)}Z`, this.random() > 0.4 ? deep : "#ffffff", 0.7] as const; });
+    this.obj(`M${n(x - w * 0.42)} ${n(top)}Q${n(x)} ${n(top - w * 0.12)} ${n(x + w * 0.42)} ${n(top)}Q${n(x + w * 0.5)} ${n(top + w * 0.3)} ${n(x + w * 0.54)} ${n(bottom)}H${n(x - w * 0.54)}Q${n(x - w * 0.5)} ${n(top + w * 0.3)} ${n(x - w * 0.42)} ${n(top)}Z`, color, [[`M${n(x - w)} ${n(top - w)}h${n(w * 0.72)}V${n(bottom)}h${n(-w * 0.72)}Z`, deep, 0.5], ...streaks], 0);
+    for (let i = 0; i < 5; i++) this.oval(x + (i - 2) * w * 0.25, bottom - this.random(0, 6), w * this.random(0.16, 0.24), w * this.random(0.07, 0.12), "#ffffff", 0.7);
+    return this;
+  }
+  /** One of the first kilns: a round hill of bricks with a mouth. `gone` says how much of its top is missing. */
+  dome(x: number, base: number, w: number, h: number, color: string, gone = 0, lean = 0): this {
+    const top = base - h, cut = base - h * (1 - gone), half = (y: number) => (w / 2) * Math.sqrt(Math.max(0, 1 - ((base - y) / h) ** 2.4)), jag = gone ? Array.from({ length: 9 }, (_, i) => { const t = i / 8 - 0.5; return `L${n(x + t * 2 * half(cut))} ${n(cut + (i % 2 ? h * 0.07 : 0) + (t + lean) * h * 0.22 + this.random(-6, 6))}`; }).join("") : `Q${n(x - w * 0.2)} ${n(top)} ${n(x)} ${n(top)}Q${n(x + w * 0.2)} ${n(top)} ${n(x + half(cut))} ${n(cut)}`;
+    let courses = "", joints = "";
+    for (let y = base - 15, r = 0; y > top; y -= 17, r++) { const l = half(y); courses += `M${n(x - l)} ${n(y)}h${n(l * 2)}v2.4h${n(-l * 2)}Z`; for (let bx = x - l + (r % 2) * 17; bx < x + l; bx += 34) joints += `M${n(bx)} ${n(y)}h2.4v17h-2.4Z`; }
+    const m = w * 0.2, mh = h * 0.42;
+    this.cast(x, base, w * 1.05).obj(`M${n(x - w / 2)} ${n(base)}Q${n(x - w / 2)} ${n(base - h * 0.4)} ${n(x - half(cut))} ${n(cut)}${jag}Q${n(x + w / 2)} ${n(base - h * 0.4)} ${n(x + w / 2)} ${n(base)}Z`, color, [[`M${n(x - w)} ${n(base)}V${n(top)}H${n(x - w * 0.16)}Q${n(x - w * 0.3)} ${n(base - h * 0.4)} ${n(x - w * 0.2)} ${n(base)}Z`, this.shade(color, 0.4)], [`M${n(x + w * 0.3)} ${n(top)}Q${n(x + w * 0.42)} ${n(base - h * 0.4)} ${n(x + w * 0.38)} ${n(base)}H${n(x + w)}V${n(top)}Z`, this.lit(color, 0.4)], [courses + joints, this.shade(color, 0.55), 0.55]], 4);
+    return this.obj(`M${n(x - m)} ${n(base)}V${n(base - mh * 0.5)}Q${n(x - m)} ${n(base - mh)} ${n(x)} ${n(base - mh)}Q${n(x + m)} ${n(base - mh)} ${n(x + m)} ${n(base - mh * 0.5)}V${n(base)}Z`, this.shade(color, 0.86), [[`M${n(x + m * 0.6)} ${n(base)}V${n(base - mh)}H${n(x + m * 2)}V${n(base)}Z`, this.shade(color, 0.6)]], 4);
+  }
+  /** A brass rod with rings, which calls the lightning. */
+  rod(x: number, base: number, h: number, brass = "#d9a441", on = 0.6): this {
+    const w = h * 0.045;
+    this.cast(x, base, h * 0.3).obj(`M${n(x - w * 2.4)} ${n(base)}l${n(w * 0.9)} ${n(-h * 0.09)}h${n(w * 3)}l${n(w * 0.9)} ${n(h * 0.09)}Z`, "#6a6690").box(x - w * 0.5, base - h * 0.86, w, h * 0.78, brass, 2.4);
+    for (const [k, r] of [[0.3, 1.5], [0.38, 1.3], [0.46, 1.1], [0.74, 1.7]] as const) this.obj(`M${n(x - w * r)} ${n(base - h * k)}q${n(w * r)} ${n(w * 0.9)} ${n(w * r * 2)} 0v${n(w * 0.7)}q${n(-w * r)} ${n(w * 0.9)} ${n(-w * r * 2)} 0Z`, this.lit(brass, 0.25), [[`M${n(x - w * r)} ${n(base - h)}h${n(w * r * 0.7)}v${n(h)}h${n(-w * r * 0.7)}Z`, this.shade(brass, 0.4)]], 2.2);
+    if (on) this.glow(x, base - h * 0.93, h * 0.34, this.mood.lamp, on);
+    return this.oval(x, base - h * 0.89, w * 1.1, w * 1.1, this.shade(brass, 0.3)).oval(x + w * 0.16, base - h * 0.895, w * 0.86, w * 0.86, this.lit(brass, 0.5)).obj(`M${n(x - w * 0.4)} ${n(base - h * 0.92)}L${n(x)} ${n(base - h * 1.06)}L${n(x + w * 0.4)} ${n(base - h * 0.92)}Z`, this.lit(brass, 0.4), [], 2);
+  }
+  /** A cord with strips of cloth that the wind pulls to one side. */
+  streamers(x1: number, y1: number, x2: number, y2: number, count: number, l: number, colors: readonly string[], blow = 1): this {
+    const sag = Math.abs(x2 - x1) * 0.1;
+    this.line(`M${n(x1)} ${n(y1)}Q${n((x1 + x2) / 2)} ${n((y1 + y2) / 2 + sag)} ${n(x2)} ${n(y2)}`, 3, "#6b4a4a");
+    for (let i = 1; i <= count; i++) {
+      const t = i / (count + 1), x = x1 + (x2 - x1) * t, y = (1 - t) ** 2 * y1 + 2 * t * (1 - t) * ((y1 + y2) / 2 + sag) + t * t * y2, k = l * this.random(0.8, 1.15), w = l * 0.17, c = colors[i % colors.length]!;
+      this.obj(`M${n(x)} ${n(y)}q${n(blow * k * 0.3)} ${n(k * 0.34)} ${n(blow * k * 0.62)} ${n(k * 0.3)}t${n(blow * k * 0.4)} ${n(k * 0.22)}l${n(-blow * w * 0.3)} ${n(w)}q${n(-blow * k * 0.24)} ${n(-k * 0.2)} ${n(-blow * k * 0.42)} ${n(-k * 0.16)}q${n(-blow * k * 0.4)} ${n(k * 0.06)} ${n(-blow * k * 0.62)} ${n(-k * 0.34)}Z`, c, [[`@${n(blow * w * 0.2)},${n(w * 0.55)}`, this.shade(c, 0.3)]], 2);
+    }
+    return this;
+  }
+  /** Reeds in a bunch, some with brown heads. */
+  reeds(x: number, y: number, h: number, count: number, color: string, lean = 0, heads = "#8a5238"): this {
+    for (let i = 0; i < count; i++) {
+      const bx = x + (i - count / 2) * h * 0.07 + this.random(-4, 4), k = h * this.random(0.6, 1.05), dx = lean * k + this.random(-0.16, 0.16) * k, w = h * 0.026;
+      this.obj(`M${n(bx - w)} ${n(y)}Q${n(bx + dx * 0.2 - w)} ${n(y - k * 0.6)} ${n(bx + dx)} ${n(y - k)}Q${n(bx + dx * 0.3 + w)} ${n(y - k * 0.5)} ${n(bx + w)} ${n(y)}Z`, i % 2 ? color : this.shade(color, 0.3), [], 1.4);
+      if (i % 3 === 1) this.group(`translate(${n(bx + dx * 0.72)} ${n(y - k * 0.84)}) rotate(${n(dx / k * 40)})`, () => this.obj(`M${n(-w * 1.5)} 0q0 ${n(-h * 0.02)} ${n(w * 1.5)} ${n(-h * 0.02)}t${n(w * 1.5)} ${n(h * 0.02)}v${n(h * 0.14)}q0 ${n(h * 0.02)} ${n(-w * 1.5)} ${n(h * 0.02)}t${n(-w * 1.5)} ${n(-h * 0.02)}Z`, heads, [], 1.6));
+    }
+    return this;
+  }
+  /** A fern that opens like a hand. */
+  fern(x: number, y: number, r: number, color: string, count = 7, from = -2.7, to = -0.45): this {
+    for (let i = 0; i < count; i++) {
+      const a = from + ((to - from) * i) / (count - 1) + this.random(-0.06, 0.06), k = r * this.random(0.8, 1.08), at = (t: number): Pt => [x + Math.cos(a) * k * t, y + Math.sin(a) * k * t + k * 0.42 * t * t * Math.abs(Math.cos(a))], c = i % 2 ? color : this.shade(color, 0.24);
+      let l = "", back = "";
+      for (let j = 0; j <= 9; j++) { const t = j / 9, [px, py] = at(t), w = r * 0.12 * Math.sin(Math.PI * (0.12 + t * 0.88)) ** 0.7, nx = -Math.sin(a), ny = Math.cos(a); l += `L${n(px + nx * w * (j % 2 ? 1 : 0.42))} ${n(py + ny * w * (j % 2 ? 1 : 0.42))}`; back = `L${n(px - nx * w * (j % 2 ? 1 : 0.42))} ${n(py - ny * w * (j % 2 ? 1 : 0.42))}${back}`; }
+      this.obj(`M${n(x)} ${n(y)}${l}${back}Z`, c, [], 1.6);
+    }
+    return this;
+  }
+  /** Tall grass, all bent the same way. */
+  blades(x: number, y: number, h: number, count: number, color: string, lean = 0.4): this {
+    let a = "", b = "";
+    for (let i = 0; i < count; i++) { const bx = x + (i / count - 0.5) * h * 1.6, k = h * this.random(0.5, 1.05), dx = k * lean * this.random(0.7, 1.4), w = h * 0.035, d = `M${n(bx - w)} ${n(y)}Q${n(bx)} ${n(y - k * 0.7)} ${n(bx + dx)} ${n(y - k)}Q${n(bx + w * 1.6)} ${n(y - k * 0.6)} ${n(bx + w)} ${n(y)}Z`; if (i % 2) a += d; else b += d; }
+    return this.path(b, this.shade(color, 0.34)).path(a, color);
+  }
+  /** Paint for what stands close to the viewer: the colour, deep in shadow. */
+  close = (c: string, t = 0.62) => mix(c, dark(this.mood.shadow, 0.34), t);
+  mix = mix;
+
+  /** How much is painted beyond the edges, as a part of the picture. The page shows such a picture larger by twice as much, so that it can move without showing where it ends. */
+  bleed = 0;
   /** Only what was drawn, for pictures that are laid on top of others. */
-  toString(): string { return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice"><defs>${this.defs}</defs>${this.body}</svg>\n`; }
+  toString(): string { const b = this.bleed; return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n(-W * b)} ${n(-H * b)} ${n(W * (1 + 2 * b))} ${n(H * (1 + 2 * b))}" preserveAspectRatio="xMidYMid slice"><defs>${this.defs}</defs>${this.body}</svg>\n`; }
 }
 export { dark, light, mix };

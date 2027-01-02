@@ -1,5 +1,5 @@
 import type { BattleSetup, FighterSetup } from "@bell/engine";
-import { cinderMoth, deserterSmith, hushedAcolyte, kilnMother, reiTsuzumi, roadBandit, slagHound, strawSentinel, weakened } from "./foes.ts";
+import { alone, cinderMoth, deserterSmith, hushedAcolyte, kilnMother, reiTsuzumi, roadBandit, slagHound, strawSentinel, weakened } from "./foes.ts";
 import { weaponOf } from "./items.ts";
 import type { Discipline } from "./jutsu.ts";
 import { foeAt } from "./progression.ts";
@@ -54,28 +54,28 @@ export const MISSIONS: readonly MissionDef[] = [
     id: "first-toll", name: "First Toll", rank: "D", category: "story", level: 1, difficulty: 1, from: "doju", repeat: "story", xp: 100, gold: 40,
     brief: "You say you trained in a village nobody remembers. Fine. Show me what it taught you.",
     objective: "Defeat the Straw Sentinel", after: "That was no beginner's strike. Who are you?",
-    stages: [stage("The Straw Sentinel", "training-yard", () => [strawSentinel()])],
+    stages: [stage("The Straw Sentinel", "training-yard", () => [alone(strawSentinel())])],
   },
   {
     id: "ash-road", name: "Smoke on the Ash Road", rank: "D", category: "story", level: 1, difficulty: 1, from: "sae", needs: { mission: "first-toll" }, repeat: "story", xp: 170, gold: 60, item: "ash-sandals",
     brief: "Slag hounds never leave the caldera. One is sitting on my road and eating my deliveries.",
     objective: "Drive off the slag hound", after: "It was running from something. So what frightens a hound made of fire?",
-    stages: [stage("The Hungry Hound", "ash-road", () => [slagHound()])],
+    stages: [stage("The Hungry Hound", "ash-road", () => [alone(slagHound())])],
   },
   {
     id: "toll-thieves", name: "The Toll Thieves", rank: "D", category: "story", level: 2, difficulty: 2, from: "sae", needs: { mission: "ash-road" }, repeat: "story", xp: 240, gold: 80, item: "wardens-hood",
     brief: "Somebody is robbing travellers, and only taking the bells from their belts. Find out who.",
     objective: "Defeat the lookout, then the thieves", after: "A sack of little bells, every one stuffed with wax. Who would pay for silence?",
     stages: [
-      stage("The Lookout", "ash-road", () => [roadBandit()]),
-      stage("The Camp", "bandit-camp", () => [roadBandit("bandit-1"), roadBandit("bandit-2")]),
+      stage("The Lookout", "ash-road", () => [alone(roadBandit())]),
+      stage("The Camp", "bandit-camp", () => ["bandit-1", "bandit-2"].map((id) => weakened(roadBandit(id), 88))),
     ],
   },
   {
     id: "rivals-courtesy", name: "A Rival's Courtesy", rank: "D", category: "story", level: 3, difficulty: 3, from: "doju", needs: { mission: "toll-thieves" }, repeat: "story", xp: 330, gold: 100, item: 2,
     brief: "Rei Tsuzumi has asked to test the newcomer. Politely. That is what worries me.",
     objective: "Win a duel with Rei Tsuzumi", after: "“Not bad, for somebody from nowhere. Take this. You will need it below.”",
-    stages: [stage("Rei Tsuzumi", "training-yard", () => [reiTsuzumi(3)])],
+    stages: [stage("Rei Tsuzumi", "old-dojo", () => [reiTsuzumi(3)])],
   },
   {
     id: "broken-forge", name: "The Broken Forge", rank: "C", category: "story", level: 4, difficulty: 3, from: "sae", needs: { mission: "rivals-courtesy" }, repeat: "story", xp: 500, gold: 140, item: "forge-wraps",
@@ -89,7 +89,7 @@ export const MISSIONS: readonly MissionDef[] = [
     objective: "Clear the lanterns of cinder moths", after: "In the last lantern sat a small white mask, still warm.",
     stages: [
       stage("The Lower Lanterns", "lantern-valley", () => [cinderMoth("moth-1"), cinderMoth("moth-2")]),
-      stage("The Great Lantern", "lantern-valley", () => ["moth-1", "moth-2", "moth-3"].map((id) => weakened(cinderMoth(id), 92))),
+      stage("The Great Lantern", "lantern-valley", () => ["moth-1", "moth-2", "moth-3"].map((id) => weakened(cinderMoth(id), 86))),
     ],
   },
   {
@@ -97,40 +97,40 @@ export const MISSIONS: readonly MissionDef[] = [
     brief: "There is singing under the old kiln, and it stops whenever our bell rings. Go and listen.",
     objective: "Stop the Hushed ritual", after: "They were not breaking the bell. They were waking something with it.",
     stages: [
-      stage("Hired Knives", "forge", () => [roadBandit("bandit-1"), roadBandit("bandit-2")]),
+      stage("Hired Knives", "first-kilns", () => [roadBandit("bandit-1"), roadBandit("bandit-2")]),
       stage("The Hushed", "old-temple", () => [hushedAcolyte()]),
     ],
   },
   {
     id: "kiln-mother", name: "The Kiln Mother", rank: "B", category: "boss", level: 7, difficulty: 5, from: "homare", needs: { mission: "voices-below" }, repeat: "story", xp: 1200, gold: 400, item: 3,
-    brief: "She fired the first bell of Kagaribi, and she sleeps in the heart of the kiln. She is awake now. Cool her, or guard her breath.",
+    brief: "She fired the first bell of Kagaribi, and she sleeps in the heart of the kiln. She is awake now. Cool her, or dodge her breath.",
     objective: "Defeat the Kiln Mother", after: "Her fire burns low and even again. And far away, a second bell rings backwards.",
-    stages: [stage("The Kiln Mother", "kiln-heart", () => [weakened(kilnMother, 88)])],
+    stages: [stage("The Kiln Mother", "kiln-heart", () => [weakened(kilnMother, 93)])],
   },
   // ───────────── Side missions ─────────────
   {
     id: "form-practice", name: "Form Practice", rank: "D", category: "training", level: 1, difficulty: 1, from: "doju", needs: { mission: "first-toll" }, repeat: "always", xp: 45, gold: 15,
     brief: "The sentinel does not get bored. You will. Do it anyway.",
     objective: "Defeat the Straw Sentinel", after: "Again tomorrow.",
-    stages: [stage("Morning Forms", "training-yard", () => [strawSentinel()])],
+    stages: [stage("Morning Forms", "training-yard", () => [alone(strawSentinel())])],
   },
   {
     id: "night-watch", name: "Night Watch", rank: "D", category: "daily", level: 2, difficulty: 2, from: "sae", needs: { mission: "ash-road" }, repeat: "daily", xp: 150, gold: 80,
     brief: "Walk the road until dawn. Whatever is out there should be more afraid than you are.",
     objective: "Keep the Ash Road safe tonight", after: "A quiet road. Same again tomorrow night.",
-    stages: [stage("Eyes in the Dark", "ash-road", () => [slagHound()]), stage("Before Dawn", "ash-road", () => [roadBandit()])],
+    stages: [stage("Eyes in the Dark", "ash-road", () => [alone(slagHound())]), stage("Before Dawn", "withered-wood", () => [alone(roadBandit())])],
   },
   {
     id: "hound-hunt", name: "Hound Hunt", rank: "D", category: "hunting", level: 3, difficulty: 2, from: "sae", needs: { mission: "toll-thieves" }, repeat: "always", xp: 130, gold: 50,
     brief: "There are more of them this week. The smiths pay for the slag.",
     objective: "Defeat a pair of slag hounds", after: "Two fewer. They will not be missed.",
-    stages: [stage("The Pair", "ash-road", () => [slagHound("hound-1"), slagHound("hound-2")])],
+    stages: [stage("The Pair", "withered-wood", () => [slagHound("hound-1"), slagHound("hound-2")])],
   },
   {
     id: "glass-cart", name: "The Glassblower's Cart", rank: "D", category: "escort", level: 3, difficulty: 3, from: "sae", needs: { mission: "toll-thieves" }, repeat: "story", xp: 280, gold: 120, item: "travel-coat",
     brief: "Forty lanterns, one cart, one bad road. If they arrive in pieces, so do you.",
     objective: "Bring the cart through two ambushes", after: "Thirty-nine lanterns arrived whole. The glassblower says the last one is yours, with a coat to match.",
-    stages: [stage("The First Bend", "ash-road", () => [roadBandit()]), stage("The Narrow Bridge", "lantern-valley", () => [roadBandit(), slagHound()])],
+    stages: [stage("The First Bend", "ash-road", () => [alone(roadBandit())]), stage("The Narrow Bridge", "wind-pass", () => [roadBandit(), slagHound()])],
   },
   {
     id: "lantern-patrol", name: "Lantern Patrol", rank: "C", category: "daily", level: 5, difficulty: 3, from: "homare", needs: { mission: "moth-lanterns" }, repeat: "daily", xp: 330, gold: 130,

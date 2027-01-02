@@ -1,6 +1,6 @@
 // Everything needed to play and develop, in one process: database, game server and web client.
 //   npm run dev               live reload
-//   npm run dev -- --lan      also reachable from a phone on the same network
+//   npm run dev -- --lan      also reachable from a phone on the same network, without live reload
 //   npm run preview           the built client, served exactly as in production
 // Game data is kept in .data/ between runs. Delete that folder to start again.
 import { networkInterfaces } from "node:os";
@@ -22,7 +22,12 @@ let web: Awaited<ReturnType<typeof createServer>> | undefined;
 if (built) await app.listen({ host, port });
 else {
   process.env.API_URL = await app.listen({ host: "127.0.0.1", port: await freePort() });
-  web = await createServer({ root: webRoot, server: { host, port } });
+  // A phone loses its connection whenever it sleeps, and the development page would then load itself again in the middle of a game.
+  // So with --lan nothing is pushed to the page: changes are there after it is reloaded by hand
+  web = await createServer({ root: webRoot, server: { host, port, ...(lan && { hmr: false, ws: false }) } });
+  // Pages from before may still ask for live reload. Nobody would answer them or listen to their connection, and a phone that
+  // dropped it by falling asleep would end this whole process with an error
+  web.httpServer?.on("upgrade", (_request, socket) => { socket.on("error", () => {}); if (lan) socket.destroy(); });
   await web.listen();
 }
 

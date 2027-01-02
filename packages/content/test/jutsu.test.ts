@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DISCIPLINES, ENCOUNTERS, actionsFor, describe as text } from "@bell/content";
+import { DISCIPLINES, ENCOUNTERS, actionsFor, describe as text, isArt } from "@bell/content";
 import { ELEMENTS, applyAction, createBattle } from "@bell/engine";
 import type { ActionDef, BattleSetup, BattleState, Element, Rng } from "@bell/engine";
 
@@ -12,6 +12,17 @@ const part = (value: number, percent: number) => Math.floor((value * percent) / 
 const every = new Map<string, ActionDef>();
 for (const d of DISCIPLINES) for (const e of ELEMENTS) for (const a of actionsFor(d, [e, ELEMENTS.find((x) => x !== e)!])) every.set(a.id, a);
 for (const e of ENCOUNTERS.filter((x) => x.mode === "pve")) for (const f of e.enemies({ discipline: "edge", elements: ["ember", "tide"] }, () => 0)) for (const a of f.actions) every.set(`${f.id.replace(/-\d$/, "")}: ${a.id}`, a);
+
+describe("where a jutsu comes from", () => {
+  it("counts four arts of the discipline and two gifts of each element in every build", () => {
+    for (const d of DISCIPLINES) for (const a of ELEMENTS) for (const b of ELEMENTS.filter((x) => x !== a)) {
+      const jutsu = actionsFor(d, [a, b]).filter((x) => x.kind === "jutsu"), gifts = jutsu.filter((x) => !isArt(x.id));
+      expect(jutsu.length - gifts.length).toBe(4);
+      // The fight shows the gifts in this order: the first element on the left, the second on the right
+      expect(gifts.map((x) => x.element)).toEqual([a, a, b, b]);
+    }
+  });
+});
 
 function use(def: ActionDef, prepare: (s: BattleState) => void = () => {}) {
   const stats = { hp: HP, attack: ATTACK, defence: DEFENCE, speed: 100, crit: 10 };
@@ -79,7 +90,7 @@ describe.each([...every])("%s", (_name, def) => {
   });
 });
 
-it("covers all 26 jutsu, the three basics and every enemy move", () => {
+it("covers all 26 jutsu, the basics and every enemy move", () => {
   expect([...every.values()].filter((a) => a.kind === "jutsu").length).toBeGreaterThanOrEqual(26);
-  expect(["strike", "guard", "final-toll"].every((id) => every.has(id))).toBe(true);
+  expect(["strike", "dodge", "charge", "final-toll"].every((id) => every.has(id))).toBe(true);
 });

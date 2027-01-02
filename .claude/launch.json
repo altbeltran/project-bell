@@ -10,6 +10,15 @@
       "port": 5173
     },
     {
+      "name": "game-phone",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "scripts/dev.ts",
+        "--lan"
+      ],
+      "port": 5173
+    },
+    {
       "name": "game-built",
       "runtimeExecutable": "node",
       "runtimeArgs": [

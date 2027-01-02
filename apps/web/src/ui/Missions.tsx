@@ -6,7 +6,8 @@ import { api } from "../api.ts";
 import { VILLAGERS, foeBody } from "../art/cast.ts";
 import type { SignId } from "../art/icons.ts";
 import { sound } from "../audio/sound.ts";
-import { Face, Failure, Foe, Gold, ItemPicture, PayPicture, Person, Scene, Xp, rarityOf, useTask } from "./pieces.tsx";
+import { say } from "./Notices.tsx";
+import { Face, Failure, Foe, Gold, ItemPicture, PayPicture, Person, Scene, Scroll, Xp, rarityOf, useTask } from "./pieces.tsx";
 import type { Game } from "./pieces.tsx";
 import { Sign } from "./Sign.tsx";
 
@@ -37,7 +38,7 @@ export function Missions({ game, chosen }: { game: Game; chosen: string | undefi
     const { state } = statusOf(me, hero, m);
     return (
       <li key={m.id}>
-        <a className={`mission-row ${state}`} href={`#/missions/${m.id}`} aria-current={m === mission ? "true" : undefined} onClick={() => sound.press()}>
+        <a className={`mission-row ${state}`} href={`#/missions/${m.id}`} aria-current={m === mission ? "true" : undefined}>
           <span className={`rank ${m.rank}`}><span className="sr-only">Rank </span>{m.rank}</span>
           <img className="glimpse" loading="lazy" src={`/art/scenes/${m.stages[0]!.place}.svg`} alt="" />
           <span className="title"><b>{m.name}</b><small><Sign id={CATEGORY_SIGN[m.category]} />{CATEGORY_NAMES[m.category]}, level {m.level}</small></span>
@@ -53,12 +54,12 @@ export function Missions({ game, chosen }: { game: Game; chosen: string | undefi
         <p className="panel"><b>{PEOPLE.sae.name}</b> {lineOf("sae", (id) => (me.missions[id]?.times ?? 0) > 0)}</p>
       </aside>
       <div className="panel dark board" ref={board}>
-        <div className="scroll">
+        <Scroll>
           <h2>The Bell That Rang Backwards</h2>
           <ul>{STORY.map(Row)}</ul>
           <h2>Side missions</h2>
           <ul>{SIDE.map(Row)}</ul>
-        </div>
+        </Scroll>
       </div>
       <Briefing key={mission.id} game={game} mission={mission} />
     </div>
@@ -81,7 +82,7 @@ function Briefing({ game, mission: m }: { game: Game; mission: MissionDef }) {
   const other = me.run && me.run.mission !== m.id ? missionById(me.run.mission) : null, at = state === "active" ? me.run!.stage : 0;
   return (
     <article className="panel briefing" aria-labelledby="mission">
-      <div className="scroll">
+      <Scroll>
         <header className={`poster ${m.category}`}><Scene name={m.stages[at]!.place} />
           <div className="lineup" aria-hidden="true">{m.stages[at]!.foes().map((f) => <Foe key={f.id} of={foeBody(f.id)} />)}</div>
           <p className="ribbon"><Sign id={CATEGORY_SIGN[m.category]} />{CATEGORY_NAMES[m.category]}</p>
@@ -104,15 +105,17 @@ function Briefing({ game, mission: m }: { game: Game; mission: MissionDef }) {
         <h3>Reward</h3>
         <Rewards xp={pay.xp} gold={pay.gold} item={prize} />
         {(repeated || pay.rested) && <p className="hint">{repeated && `A mission you have done before pays ${REPLAY_PERCENT}%. `}{pay.rested && "Double pay is included."}</p>}
-      </div>
+      </Scroll>
       <footer>
+        {/* On a phone the reward lies below the edge, and it is what one chooses a mission by */}
+        {state !== "active" && <p className="pay-short" aria-hidden="true"><Xp>{pay.xp}</Xp><Gold>{pay.gold}</Gold>{prize && <ItemPicture id={prize} />}</p>}
         <Failure>{error}</Failure>
         {state === "active" ? <>
           <button className="button" disabled={busy} onClick={() => leaving.current?.showModal()}>Give up</button>
           <button className="button gold" disabled={busy} onClick={() => run(() => game.fight(api.setOut))}>{busy ? "Setting out…" : `Set out: ${m.stages[at]!.name}`}</button>
         </> : why ? <p className="why"><Sign id={state === "locked" ? "lock" : "done"} /> {why}</p>
           : other ? <p className="why">You are already on a mission. <a href={`#/missions/${other.id}`}>{other.name}</a></p>
-          : <button className="button gold" disabled={busy} onClick={() => run(async () => { await game.act(() => api.accept(m.id)); sound.bell(294, 1.4, 0.16); })}>{busy ? "One moment…" : "Accept mission"}</button>}
+          : <button className="button gold" disabled={busy} onClick={() => run(async () => { await game.act(() => api.accept(m.id)); sound.play("accept"); say(`Mission accepted: ${m.name}`); })}>{busy ? "One moment…" : <>Accept<span> mission</span></>}</button>}
       </footer>
       <dialog ref={leaving} aria-labelledby="give-up">
         <h2 id="give-up">Give up “{m.name}”?</h2>

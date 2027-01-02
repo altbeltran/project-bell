@@ -32,7 +32,8 @@
   --right: max(0.5rem, env(safe-area-inset-right));
   --bottom: max(0.4rem, env(safe-area-inset-bottom));
   color-scheme: light;
-  font: 400 16px/1.45 var(--plain);
+  /* A larger window shows everything larger, and not more empty paper */
+  font: 400 clamp(16px, min(1.32vw, 2.35vh), 28px)/1.45 var(--plain);
   color: var(--text);
   background: var(--ink);
   -webkit-text-size-adjust: 100%;
@@ -54,7 +55,6 @@
   --tide: #17779a;
   color: var(--text);
 }
-@media (min-width: 1700px) and (min-height: 950px) { :root { font-size: 19px; } }
 
 *, *::before, *::after { box-sizing: border-box; }
 body, h1, h2, h3, p, ol, ul, dl, dd, fieldset, blockquote { margin: 0; padding: 0; }
@@ -66,6 +66,7 @@ ol, ul { list-style: none; }
 fieldset { border: 0; min-width: 0; }
 h1, h2, h3, legend, summary { font-family: var(--title); font-weight: 400; line-height: 1.2; }
 h2, legend { font-size: 1.05rem; }
+:is(h2, h3, legend) small { font: 700 0.75rem var(--plain); color: var(--soft); margin-left: 0.3rem; }
 h3 { font-size: 0.95rem; color: var(--accent); }
 b { font-weight: 700; }
 cite { font-style: normal; }
@@ -107,7 +108,16 @@ main:focus, main:focus-visible { outline: none; }
 .line { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* position: hidden labels inside must scroll along, or they would stretch the page */
-.scroll { position: relative; padding-right: 0.5rem; overflow-y: auto; min-height: 0; scrollbar-width: thin; scrollbar-color: var(--line) transparent; overscroll-behavior: contain; }
+.scroll { position: relative; padding-right: 0.5rem; overflow: hidden auto; min-height: 0; scrollbar-width: thin; scrollbar-color: var(--line) transparent; overscroll-behavior: contain; }
+/* While more follows below, the edge fades and an arrow leads there */
+.scroller { position: relative; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-width: 0; min-height: 0; }
+.scroller[data-more] > .scroll { mask-image: linear-gradient(#000 calc(100% - 2.4rem), transparent); }
+.more { position: absolute; left: 50%; bottom: -0.1rem; translate: -50% 0; width: 3.2rem; height: 1.5rem; display: none; place-items: center; color: #fff6e0; background: linear-gradient(#e8703a, #c9451f); border: 2px solid var(--ink); border-radius: 1rem; box-shadow: 0 2px 0 rgb(43 22 40 / 0.35); animation: nudge 0.9s ease-in-out infinite alternate; }
+.more::before { content: ""; position: absolute; inset: -0.6rem; }
+.more .sign { width: 1.1rem; height: 1.1rem; }
+.more .sign .s { stroke-width: 7; }
+.scroller[data-more] > .more { display: grid; }
+@keyframes nudge { to { transform: translateY(0.16rem); } }
 .failure, [role="alert"] { color: var(--bad); font-size: 0.875rem; font-weight: 700; }
 .hint { font-size: 0.8125rem; color: var(--soft); }
 .hint b { color: var(--text); }
@@ -116,6 +126,13 @@ main:focus, main:focus-visible { outline: none; }
 .why { font-size: 0.875rem; color: var(--soft); display: flex; align-items: center; gap: 0.4rem; min-height: 2.5rem; }
 .tale { font-size: 0.95rem; font-weight: 700; line-height: 1.5; }
 .warn { color: var(--bad); }
+
+.link { font-weight: 700; color: var(--accent); text-decoration: underline; }
+
+/* A short answer to what was just done */
+.notices { position: absolute; z-index: 30; top: 0.4rem; left: 0; right: 0; display: grid; justify-items: center; pointer-events: none; }
+.notices p { padding: 0.35rem 1.3rem 0.42rem; max-width: 80%; font: 400 0.9375rem/1.3 var(--title); color: #fff6e0; background: linear-gradient(#5b9a45, #35702f); border: 2px solid var(--ink); border-radius: 0.6rem; box-shadow: inset 0 1.5px 0 rgb(255 255 255 / 0.35), 0 3px 0 rgb(43 22 40 / 0.4); text-shadow: 0 1.5px 0 var(--ink); animation: notice 2.8s ease-in-out forwards; }
+@keyframes notice { 0% { opacity: 0; transform: translateY(-0.8rem) scale(0.9); } 7%, 90% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-0.5rem); } }
 
 /* ───────────── Signs ───────────── */
 
@@ -156,16 +173,20 @@ main:focus, main:focus-visible { outline: none; }
 /* A picture in layers that covers the screen as one. Everything placed in it stays where it belongs */
 .picture { --w: max(100cqw, 177.78cqh); position: absolute; width: var(--w); height: calc(var(--w) * 0.5625); left: calc((100cqw - var(--w)) * var(--align, 0.5)); top: calc((100cqh - var(--w) * 0.5625) * 0.85); }
 .picture > img { position: absolute; inset: -1.5%; width: 103%; height: 103%; max-width: none; pointer-events: none; user-select: none; transform: translate3d(calc(var(--px, 0) * var(--depth, 0) * 1px), calc(var(--py, 0) * var(--depth, 0) * 0.5px), 0); transition: transform 0.4s ease-out; }
+/* Only a mouse moves the layers against each other. Without one they need no memory of their own */
+@media (hover: none) { .picture > img { transform: none; transition: none; } }
 
 /* Layers of a drawn person, each turning around its joint. The numbers match PIVOT in art/person.ts */
 .person { position: relative; height: 100%; aspect-ratio: 2 / 3; flex: none; pointer-events: none; user-select: none; }
 .person img { position: absolute; inset: 0; width: 100%; height: 100%; animation: 4.2s ease-in-out infinite alternate; }
-.person .back { transform-origin: 50% 32.8%; animation-name: drift; animation-duration: 3.4s; }
-.person .farArm { transform-origin: 61.3% 35.6%; animation-name: hang; }
-.person .torso { transform-origin: 51.3% 58.3%; animation-name: breathe; }
-.person .head { transform-origin: 51.7% 30.8%; animation-name: nod; }
-.person .arm { transform-origin: 42.1% 35.8%; animation-name: hold; }
+.person .aura { transform-origin: 51.7% 95.8%; animation-name: glow; animation-duration: 1.9s; }
+.person .back { transform-origin: 50.2% 27.8%; animation-name: drift; animation-duration: 3.4s; }
+.person .farArm { transform-origin: 60.1% 30.3%; animation-name: hang; }
+.person .torso { transform-origin: 51.3% 50.3%; animation-name: breathe; }
+.person .head { transform-origin: 51.6% 26.1%; animation-name: nod; }
+.person .arm { transform-origin: 43.2% 30.5%; animation-name: hold; }
 .person .float { transform-origin: 52% 44.4%; animation-name: hover; }
+@keyframes glow { from { transform: scaleY(0.985); opacity: 0.78; } to { transform: scaleY(1.015); opacity: 1; } }
 @keyframes drift { from { transform: rotate(-2.2deg) skewX(-1deg); } to { transform: rotate(2.6deg) translateY(-0.4%) skewX(1.6deg); } }
 @keyframes hang { from { transform: none; } to { transform: translateY(-0.45%) rotate(-1.4deg); } }
 @keyframes breathe { from { transform: none; } to { transform: scaleY(1.014); } }
@@ -191,15 +212,19 @@ main:focus, main:focus-visible { outline: none; }
 
 /* ───────────── Bars ───────────── */
 
+/* Beside the name of everybody who is played by the program */
+.ai { display: inline-block; padding: 0 0.16rem; font: normal 900 0.5rem/1.35 var(--plain); letter-spacing: 0.02em; color: #f3e9d5; background: #4a3a63; border: 1px solid var(--ink); border-radius: 0.2rem; }
 .bar { position: relative; height: 0.65rem; background: #4a2630; border: 1.5px solid var(--ink); border-radius: 0.35rem; overflow: hidden; }
 .bar i { position: absolute; inset: 0 auto 0 0; }
-.bar .fill { background: linear-gradient(#e9ffa8, #7fcf45 38%, #3f9a3c); transition: width 0.12s; }
+/* Stretched, not resized: the graphics chip does that alone, without a new layout of the page in every frame */
+.bar :is(.fill, .trail) { width: 100%; transform-origin: 0 50%; }
+.bar .fill { background: linear-gradient(#e9ffa8, #7fcf45 38%, #3f9a3c); transition: scale 0.12s; }
 .bar.foe .fill { background: linear-gradient(#ffc0a0, #f0523a 38%, #b3262e); }
 .bar.chakra .fill { background: linear-gradient(#d4fbff, #3fb8e2 38%, #1f78b8); }
 .bar.poise { height: 0.5rem; }
 .bar.poise .fill { background: linear-gradient(#fff0b0, #f2b33d 45%, #c9762a); }
-.bar.xp .fill { background: linear-gradient(#fff3b0, #ffb83a 40%, #ee7a2c); transition: width 0.6s; }
-.bar .trail { background: #fff8e6; transition: width 0.7s 0.25s; }
+.bar.xp .fill { background: linear-gradient(#fff3b0, #ffb83a 40%, #ee7a2c); transition: scale 0.6s; }
+.bar .trail { background: #fff8e6; transition: scale 0.7s 0.25s; }
 .bar.xp .trail { display: none; }
 .bar .ghost { background: repeating-linear-gradient(115deg, #fff8e6 0 3px, transparent 3px 6px); }
 .bar .ward { background: #dff4ff; height: 40%; }
@@ -219,6 +244,8 @@ main:focus, main:focus-visible { outline: none; }
 .elements .option { min-width: 0; padding: 0.4rem 0.1rem; }
 .elements .element { flex-direction: column; gap: 0.15rem; font-size: 0.8125rem; }
 .elements .element svg { width: 1.6rem; height: 1.6rem; }
+.words .voice { display: flex; justify-content: center; gap: 0.4rem; min-width: 6.4rem; }
+.words .voice svg { width: 1.3rem; height: 1.3rem; }
 .swatches .option { width: 2.6rem; height: 2.6rem; display: grid; place-items: center; }
 .swatches i { width: 1.9rem; height: 1.9rem; transform: rotate(45deg) scale(0.86); border: 2px solid var(--ink); border-radius: 0.3rem; box-shadow: inset 0.25rem 0.25rem 0 rgb(255 255 255 / 0.25); }
 .swatches .option:has(:checked) i { box-shadow: inset 0.25rem 0.25rem 0 rgb(255 255 255 / 0.25), 0 0 0 3px var(--orange); transform: rotate(45deg); }
@@ -229,10 +256,13 @@ main:focus, main:focus-visible { outline: none; }
 .option.card { display: grid; grid-template-columns: auto 1fr; column-gap: 0.6rem; align-content: center; padding: 0.45rem 0.6rem; }
 .option.card .sign { grid-row: 1 / 3; width: 2.6rem; height: 2.6rem; align-self: center; }
 .option.card span { font-size: 0.8125rem; color: var(--soft); line-height: 1.3; }
-.option.card.fight { grid-template-columns: 1fr; position: relative; overflow: hidden; padding-top: 3.4rem; align-content: start; }
-.option.card.fight img { position: absolute; inset: 0 0 auto; width: 100%; height: 3.2rem; object-fit: cover; object-position: 50% 62%; }
-.option.card.fight small { font-size: 0.75rem; font-weight: 700; color: var(--accent); }
-.words .option:has(:checked), .elements .option:has(:checked), .thumbs .option:has(:checked), .option.card:has(:checked) { border-color: var(--orange); box-shadow: 0 0 0 1.5px var(--orange); background: var(--pick); }
+/* A practice fight: a glimpse of the place, and beside it who waits there */
+.duels { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0.4rem; }
+.option.duel { display: grid; grid-template-columns: 4.2rem minmax(0, 1fr); column-gap: 0.55rem; align-content: start; min-height: 3.7rem; padding: 0.3rem 0.45rem 0.35rem 0.3rem; line-height: 1.25; background: var(--well); border: 2px solid var(--line); border-radius: 0.5rem; }
+.duel img { grid-row: 1 / 3; width: 100%; height: 100%; min-height: 2.9rem; max-height: 4.4rem; object-fit: cover; object-position: 50% 62%; border-radius: 0.35rem; }
+.duel b { font-size: 0.875rem; }
+.duel span { font-size: 0.75rem; color: var(--soft); }
+.words .option:has(:checked), .elements .option:has(:checked), .thumbs .option:has(:checked), .option.card:has(:checked), .option.duel:has(:checked) { border-color: var(--orange); box-shadow: 0 0 0 1.5px var(--orange); background: var(--pick); }
 @media (hover: hover) { .option:hover { border-color: var(--orange) !important; } .words .option:hover, .thumbs .option:hover, .option.card:hover { transform: translateY(-2px); } }
 
 .jutsu-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.5rem 0.8rem; }
@@ -257,11 +287,6 @@ dialog .hint { margin-top: 0.75rem; }
 .switch input::after { content: ""; position: absolute; inset: 1px auto 1px 1px; width: 1.2rem; border-radius: 1rem; background: var(--cream); border: 1.5px solid var(--ink); transition: transform 0.15s; }
 .switch input:checked { background: var(--orange); }
 .switch input:checked::after { transform: translateX(1.35rem); }
-
-.notice { height: 100%; display: grid; place-content: center; justify-items: center; gap: 1rem; padding: 2rem; text-align: center; background: radial-gradient(#a5503a, #4a2233 60%, #2b1628); }
-.notice img { width: 7rem; }
-.tolling { transform-origin: 50% 20%; animation: toll 1.6s ease-in-out infinite alternate; }
-@keyframes toll { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
 
 /* ───────────── Phone held upright, or a very narrow window ───────────── */
 

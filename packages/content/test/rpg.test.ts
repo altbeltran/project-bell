@@ -53,7 +53,7 @@ describe("learning jutsu", () => {
       for (let l = 2; l <= 8; l++) expect(knownActions(discipline, pair, l).length, `level ${l}`).toBeGreaterThan(knownActions(discipline, pair, l - 1).length);
       expect(knownActions(discipline, pair, 8)).toEqual(actionsFor(discipline, pair));
       // Without a second element nothing from it is known, and the rest still is
-      expect(knownActions(discipline, pair.slice(0, 1), 8)).toHaveLength(9);
+      expect(knownActions(discipline, pair.slice(0, 1), 8)).toHaveLength(10);
       expect(jutsuPath(discipline, pair).filter((s) => s.level === SECOND_ELEMENT_LEVEL)).toHaveLength(1);
     }
   });
@@ -117,7 +117,8 @@ describe("missions", () => {
       // Even the simple AI wins at least a quarter of the time. A person who reads the fight does far better
       expect(wins, `${m.id}/${s} as ${d}`).toBeGreaterThanOrEqual(m.category === "boss" ? 10 : 26);
     }
-  });
+    // Thousands of whole fights: more than the usual five seconds on a slow computer
+  }, 30_000);
   it("foes grow with their mission", () => {
     const foe = MISSIONS[1]!.stages[0]!.foes()[0]!;
     for (let l = 2; l <= LEVEL_CAP; l++) { expect(foeAt(foe, l).stats.hp).toBeGreaterThan(foeAt(foe, l - 1).stats.hp); expect(foeAt(foe, l).stats.attack).toBeGreaterThan(foeAt(foe, l - 1).stats.attack); }

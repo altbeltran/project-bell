@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "Shadowtoll",
+    "slug": "shadowtoll",
+    "version": "0.0.1",
+    "icon": "./icon.png",
+    "platforms": ["ios", "android"],
+    "orientation": "landscape",
+    "backgroundColor": "#160b18",
+    "ios": { "supportsTablet": true, "requireFullScreen": true }
+  }
+}

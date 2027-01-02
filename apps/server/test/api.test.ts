@@ -4,6 +4,7 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import type { BattleView, Me, TurnResult } from "@bell/contracts";
 import { ENCOUNTERS, NO_POINTS } from "@bell/content";
+import { RULES, setupOf } from "@bell/engine";
 import { verifyReplay } from "../src/battles.ts";
 import type { Db } from "../src/db.ts";
 import { AlreadyPosted, post } from "../src/ledger.ts";
@@ -52,12 +53,20 @@ describe("a fight", () => {
   it("can be lost", async () => {
     const v = await visitor(app);
     let b = await v.start({ ...EASY, encounter: "kiln-mother", discipline: "edge" });
-    // Guarding whenever possible and never using a jutsu is a reliable way to lose
-    while (b.status === "active") {
-      const guard = await v.turn(b, "guard", "you");
-      b = (guard.statusCode === 200 ? guard : await v.turn(b, "strike", "kiln-mother")).json<TurnResult>().battle;
-    }
+    // Gathering chakra and never using it is a reliable way to lose
+    while (b.status === "active") b = (await v.turn(b, "charge", "you")).json<TurnResult>().battle;
     expect(b.result).toEqual({ winner: 1, reason: "fought" });
+  });
+  it("by ranked rules can end level, and frees the player all the same", async () => {
+    const v = await visitor(app), b = await v.start({ ...EASY, encounter: "mirror-dojo" });
+    // Nobody stays unhurt for 400 actions, so the last one is set up by hand
+    const state = { ...b.state, seq: RULES.actionLimit - 1, fighters: b.state.fighters.map((f) => ({ ...f, hp: setupOf(b.setup, f.id).stats.hp, statuses: [] })) };
+    await db.updateTable("battles").set({ state: JSON.stringify(state) }).where("id", "=", b.id).execute();
+    const end = (await v.turn(b, "charge", "you")).json<TurnResult>();
+    expect(end.events.at(-1)).toEqual({ type: "end", winner: "draw" });
+    expect(end.battle).toMatchObject({ status: "finished", result: { winner: "draw", reason: "fought" } });
+    expect((await v.request("GET", "/api/battles/current")).json()).toEqual({ battle: null });
+    expect((await v.me()).record).toEqual({ won: 0, lost: 0 });
   });
   it("continues after the browser is closed", async () => {
     const v = await visitor(app);
@@ -102,7 +111,7 @@ describe("a fight", () => {
   it("exposes a tampered record", async () => {
     const v = await visitor(app);
     const end = await v.playOut(await v.start());
-    await owner.query("update battle_actions set action = jsonb_set(action, '{action}', '\"guard\"') || '{\"target\":\"you\"}' where battle_id = $1 and actor = 'you' and seq = (select min(seq) from battle_actions where battle_id = $1 and actor = 'you')", [end.id]);
+    await owner.query("update battle_actions set action = jsonb_set(action, '{action}', '\"charge\"') || '{\"target\":\"you\"}' where battle_id = $1 and actor = 'you' and seq = (select min(seq) from battle_actions where battle_id = $1 and actor = 'you')", [end.id]);
     expect(await verifyReplay(db, end.id)).toMatchObject({ ok: false });
   });
 });
@@ -122,7 +131,7 @@ describe("cheating", () => {
   it("illegal moves change nothing", async () => {
     const v = await visitor(app);
     const b = await v.start();
-    for (const [action, target] of [["final-toll", "hound"], ["strike", "you"], ["strike", "nobody"], ["open-the-kiln", "hound"], ["guard", "hound"], ["__proto__", "hound"]] as const) {
+    for (const [action, target] of [["final-toll", "hound"], ["strike", "you"], ["strike", "nobody"], ["open-the-kiln", "hound"], ["guard", "you"], ["dodge", "hound"], ["charge", "hound"], ["__proto__", "hound"]] as const) {
       const r = await v.turn(b, action, target);
       expect(r.statusCode, action).toBe(400);
       expect(r.json().error).toBe("illegal_action");
