@@ -1,4 +1,5 @@
 import { useLayoutEffect } from "react";
+import type { FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { sound } from "../audio/sound.ts";
 
@@ -12,7 +13,7 @@ let shown = 0;
 export const stay = () => { const mark = () => localStorage.setItem("here", String(Date.now())), often = setInterval(mark, 60_000); mark(); return () => clearInterval(often); };
 
 /** The loading screen, for as long as this is mounted. It stands in index.html, so that it is there before the program is. */
-export function Loading({ error = null, onRetry }: { error?: string | null; onRetry?: () => void }) {
+export function Loading({ error = null, locked = false, onRetry }: { error?: string | null; /** Newcomers need a code while the game is tested. */ locked?: boolean; onRetry?: (code?: string) => void }) {
   useLayoutEffect(() => {
     shown++;
     screen().classList.remove("gone");
@@ -21,7 +22,12 @@ export function Loading({ error = null, onRetry }: { error?: string | null; onRe
     return () => { clearTimeout(rush); if (--shown) return; screen().classList.add("gone"); setTimeout(() => { if (!shown) screen().classList.remove("full"); }, 2000); };
   }, []);
   useLayoutEffect(() => { screen().classList.toggle("stuck", error !== null); return () => screen().classList.remove("stuck"); }, [error]);
-  return error === null ? null : createPortal(<><p role="alert" className="failure">{error}</p><button className="button gold" onClick={onRetry}>Try again</button></>, screen().querySelector(".say")!);
+  const ask = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); onRetry?.(String(new FormData(e.currentTarget).get("code"))); };
+  return error === null ? null : createPortal(<>
+    <p role="alert" className="failure">{error}</p>
+    {locked ? <form className="code" onSubmit={ask}><input name="code" required maxLength={64} autoFocus autoComplete="off" autoCapitalize="none" spellCheck={false} aria-label="Code" /><button className="button gold">Enter</button></form>
+      : <button className="button gold" onClick={() => onRetry?.()}>Try again</button>}
+  </>, screen().querySelector(".say")!);
 }
 
 /** Letters and frames of the buttons. Without them the first screen would be there for a moment in plain clothes. */

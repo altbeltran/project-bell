@@ -62,8 +62,6 @@ export function Scroll({ as: Box = "div", className = "", children }: { as?: "di
     </div>
   );
 }
-/** Brings a part of a scrolled panel to its top. Only the panel moves, never the page around it. */
-export const scrollTo = (id: string) => { const part = document.getElementById(id); part?.closest(".scroll")?.scrollTo({ top: part.offsetTop - 4, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); };
 
 /** A button that goes on for as long as it is held, faster and faster. */
 export function Hold({ onStep, disabled, ...rest }: { onStep: () => void } & Omit<ComponentProps<"button">, "onClick">) {
@@ -94,9 +92,19 @@ export const pointsLeft = (hero: Character) => pointsAt(hero.level) - spent(hero
 // ───────────── Pictures ─────────────
 
 /** Somebody standing and breathing. Decoration: the text around it says who it is. */
+const dressed = new Map<string, readonly (readonly [layer: string, src: string])[]>();
+/** The pictures of somebody, one over the other. The same few people stand in every room, so the last ones are kept. */
+function layersOf(key: string, look: PersonLook) {
+  const known = dressed.get(key); if (known) return known;
+  const art = drawPerson(look), layers = LAYERS.filter((k) => art[k]).map((k) => [k, dataUrl(svg(art[k]))] as const);
+  // In the wardrobe somebody tries on a great deal that is never needed again
+  if (dressed.size >= 24) dressed.delete(dressed.keys().next().value!);
+  dressed.set(key, layers);
+  return layers;
+}
 export const Person = memo(({ look, className = "" }: { look: PersonLook; className?: string }) => {
   const key = JSON.stringify(look);
-  const layers = useMemo(() => { const art = drawPerson(look); return LAYERS.filter((k) => art[k]).map((k) => [k, dataUrl(svg(art[k]))] as const); }, [key]);
+  const layers = useMemo(() => layersOf(key, look), [key]);
   return <div className={`person ${className}`} aria-hidden="true">{layers.map(([k, src]) => <img key={k} className={k} src={src} alt="" draggable={false} />)}</div>;
 }, (a, b) => a.className === b.className && JSON.stringify(a.look) === JSON.stringify(b.look));
 
@@ -132,8 +140,14 @@ export function Backdrop({ behind, front = [], children, className = "" }: { beh
   const draw = ([name, depth]: Layer) => <SceneFile key={name} name={name} className={`${name}${depth ? "" : " fixed"}`} style={{ "--depth": depth } as CSSProperties} />;
   return <div className={`picture ${className}`} ref={picture}>{behind.map(draw)}{children}{front.map(draw)}</div>;
 }
-/** Fetches pictures that will be wanted next, so that they are there when a door opens. */
-export const fetchEarly = (names: readonly string[]) => { for (const name of names) new Image().src = `/art/scenes/${name}.svg`; };
+const held = new Map<string, HTMLImageElement>();
+/**
+ * Fetches pictures that will be wanted next, so that they are there when a door opens. They are held from then on: a browser forgets
+ * a drawing that nobody shows, and would have to read its thousands of lines again on every visit.
+ */
+export function fetchEarly(names: readonly string[]): void {
+  for (const name of names) if (!held.has(name)) { const picture = new Image(); picture.src = `/art/scenes/${name}.svg`; held.set(name, picture); }
+}
 /** Puts something into a backdrop: its middle at x and its foot at y. */
 export const at = (x: number, y: number, tall?: number): CSSProperties => ({ left: `${x / 16}%`, bottom: `${(900 - y) / 9}%`, ...(tall && { height: `${tall / 9}%` }) });
 /** A round wooden medallion with a sign on it and its name below. */

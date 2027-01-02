@@ -24,19 +24,50 @@
 /* The evening gets darker behind the words, so that they can be read over any roof */
 .menu::before { content: ""; position: absolute; z-index: -1; inset: -60cqh -32% -60cqh -14cqw; background: linear-gradient(90deg, rgb(43 20 62 / 0.62), rgb(43 20 62 / 0.44) 48%, rgb(43 20 62 / 0.14) 78%, transparent); pointer-events: none; }
 .menu h1 { width: 100%; }
-.menu h1 picture { position: relative; display: block; width: 84%; filter: drop-shadow(0 4px 0 rgb(43 22 40 / 0.35)); }
+.menu h1 { position: relative; }
+.menu h1 picture { position: relative; display: block; width: var(--name, 84%); filter: drop-shadow(0 4px 0 rgb(43 22 40 / 0.35)); }
 .menu h1 img { display: block; width: 100%; }
-@container game (max-height: 340px) { .menu h1 picture { width: 74%; } }
+.menu:has(.pass) { --name: 72%; }
+@container game (max-height: 385px) { .menu { --name: 72%; } .menu:has(.pass) { --name: 64%; } .tagline { display: none; } }
+@container game (max-height: 345px) { .menu { --name: 62%; gap: 0.4rem; } .menu:has(.pass) { --name: 48%; } }
 .tagline { font: 400 0.875rem/1.3 var(--title); white-space: nowrap; color: #fff6e0; text-shadow: 0 2px 0 var(--ink), 1.5px 0 0 var(--ink), -1.5px 0 0 var(--ink), 0 -1.5px 0 var(--ink); }
 .menu > .start { position: relative; display: flex; justify-content: flex-start; gap: 0.55rem; min-width: min(18.5rem, 100%); min-height: 3.3rem; padding-inline: 0.9rem; font-size: 1.15rem; text-align: left; }
 .start > span { flex: 1; display: grid; line-height: 1.15; }
 .start small { font-size: 0.72rem; line-height: 1.3; }
 .start .sign { flex: none; width: 1.7rem; height: 1.7rem; }
 .start .sign:last-child { width: 1.15rem; height: 1.15rem; rotate: -90deg; }
-.start .face { flex: none; width: 2.5rem; height: 2.5rem; margin-block: -0.1rem; border-radius: 50%; border: 2px solid var(--ink); box-shadow: inset 0 0 0 2px var(--brass); background: #5e1f2a; }
+@container game (max-width: 640px) { .menu > .start { padding-inline: 0.7rem; gap: 0.45rem; font-size: 1.02rem; } }
 /* Warm light around the one button that leads into the game */
 .start::before { content: ""; position: absolute; z-index: -1; inset: -0.5rem; border-radius: 1.2rem; background: radial-gradient(closest-side, rgb(255 190 80 / 0.95), rgb(255 140 50 / 0.5) 60%, transparent); opacity: 0.45; }
 .menu nav { display: flex; gap: 0.7rem; margin-top: 0.15rem; }
+/* The bell in the logo is heard again and again, without a sound */
+.peal { position: absolute; z-index: -1; left: 43%; top: 15%; width: 0; height: 0; }
+.peal i { position: absolute; left: -7rem; top: -3.4rem; width: 14rem; height: 14rem; border-radius: 50%; border: 0.2rem solid #ffd98a; opacity: 0; }
+
+/* Who is playing: portrait, name and how far it is to the next level */
+.pass { display: grid; grid-template: auto auto / auto minmax(0, 1fr) auto; column-gap: 0.6rem; align-items: center; width: min(22rem, 100%); padding: 0.3rem 0.75rem 0.4rem 0.4rem; }
+.pass .portrait { position: relative; grid-row: 1 / 3; }
+.pass .face { display: block; width: 3.3rem; height: 3.3rem; border-radius: 50%; border: 2px solid var(--ink); box-shadow: 0 0 0 2px var(--brass); background: #5e1f2a; }
+.pass .level { position: absolute; right: -0.35rem; bottom: -0.25rem; min-width: 1.4rem; padding: 0.1rem 0.3rem; border: 1.5px solid var(--ink); border-radius: 1rem; background: #c43c2c; font: 400 0.75rem/1.2 var(--title); text-align: center; }
+.pass p { display: grid; line-height: 1.15; min-width: 0; }
+.pass p b { font: 400 1.05rem/1.2 var(--title); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pass p small { font-size: 0.72rem; color: var(--soft); }
+.pass-side { display: flex; align-items: center; gap: 0.35rem; font-size: 0.875rem; }
+.pass .gauge { grid-column: 2 / 4; }
+.pass .gauge .bar { height: 0.72rem; } .pass .gauge .sign { width: 0.95rem; height: 0.95rem; margin-right: -0.2rem; } .pass .gauge small { font-size: 0.625rem; }
+
+/* Five seals for somebody new. The one that burns on the roof is lit */
+.calling { display: grid; gap: 0.25rem; margin-top: 0.15rem; }
+.calling ul { display: flex; gap: 0.45rem; }
+.seal { display: block; cursor: pointer; }
+.seal .element { flex-direction: column; gap: 0.15rem; font-size: 0.6875rem; color: var(--cream); text-shadow: 0 1px 0 var(--ink), 1px 0 0 var(--ink), -1px 0 0 var(--ink), 0 -1px 0 var(--ink); }
+.seal .element svg { width: 2.6rem; height: 2.6rem; padding: 0.55rem; border-radius: 50%; border: 2px solid var(--ink); background: radial-gradient(circle at 60% 25%, #6a4658, #3d2036 60%); box-shadow: inset 0 0 0 2px #a8764a; color: var(--glow); transition: scale 0.15s, background 0.15s; }
+.seal.ember { --glow: #ff8a4a; --deep: #8f2f1c; } .seal.thorn { --glow: #7fe0a0; --deep: #1c6b45; } .seal.stone { --glow: #e6c38a; --deep: #7a5426; } .seal.storm { --glow: #cdb6ff; --deep: #4e32a8; } .seal.tide { --glow: #7fdcf2; --deep: #16639a; }
+.seal[aria-pressed="true"] .element svg { scale: 1.12; color: #fffbe8; background: radial-gradient(circle at 50% 30%, var(--glow), var(--deep) 75%); box-shadow: inset 0 0 0 2px #ffe9b0, 0 0 0.9rem var(--glow); }
+@media (hover: hover) { .seal:hover .element svg { scale: 1.12; } }
+.calling p { font-size: 0.8125rem; text-shadow: 0 0 3px var(--ink), 0 1px 2px var(--ink); }
+.calling p b { color: #ffd166; }
+.guest { position: absolute; right: max(0.7rem, env(safe-area-inset-right)); bottom: max(0.45rem, env(safe-area-inset-bottom)); padding: 0.3rem 0.5rem; font-size: 0.72rem; color: var(--cream); text-shadow: 0 0 3px var(--ink), 0 1px 2px var(--ink); cursor: pointer; }
 
 @media (prefers-reduced-motion: no-preference) {
   .menu h1 { animation: stamp 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) backwards; }
@@ -45,6 +76,8 @@
   /* A glint runs over the letters now and then. The logo itself is its stencil */
   .menu h1 picture::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 44%, rgb(255 255 255 / 0.9) 49%, rgb(255 255 255 / 0.9) 51%, transparent 56%) 130% 0 / 320% 100% no-repeat; mask: image-set(url("/art/brand/logo.avif") type("image/avif"), url("/art/brand/logo.webp") type("image/webp")) 0 0 / 100% 100%; animation: glint 7s 1.2s ease-in-out infinite; }
   .start::before { animation: warm 2.4s ease-in-out infinite; }
+  .peal i { animation: peal 7s 1.9s ease-out infinite; } .peal i:nth-child(2) { animation-delay: 2.2s; } .peal i:nth-child(3) { animation-delay: 2.5s; }
+  .pass .fill { transform-origin: 0 50%; animation: fill-up 0.9s 0.55s ease-out backwards; }
   .start .sign:last-child { animation: onward 1.2s ease-in-out infinite; }
   .rooftops-front { transform-origin: 84% -4%; animation: sway 6.5s ease-in-out infinite alternate; }
   .thud .picture { animation: thud 0.42s linear; }
@@ -53,70 +86,102 @@
 @keyframes walk-in { from { opacity: 0; translate: -2.2rem 0; } }
 @keyframes glint { 0% { background-position: 130% 0; } 22%, 100% { background-position: -30% 0; } }
 @keyframes warm { 50% { opacity: 0.95; } }
+@keyframes peal { 0% { transform: scale(0.16); opacity: 0.95; } 26%, 100% { transform: scale(1.5); opacity: 0; } }
+@keyframes fill-up { from { transform: scaleX(0); } }
 @keyframes onward { 50% { translate: 0.22rem 0; } }
 @keyframes sway { from { rotate: -0.5deg; } to { rotate: 0.7deg; } }
 @keyframes thud { 0% { translate: 0 0; } 18% { translate: 0 0.5rem; } 38% { translate: -0.16rem -0.24rem; } 60% { translate: 0.1rem 0.14rem; } 80% { translate: 0 -0.06rem; } }
 .menu .failure { padding: 0.4rem 0.8rem; background: rgb(43 22 40 / 0.85); border-radius: 0.5rem; }
 
-/* ───────────── The creator: a mirror, racks, and a tray below both ───────────── */
+/* ───────────── The creator: a living mirror, racks, and a tray below them ───────────── */
 
 .create { position: relative; isolation: isolate; height: 100%; overflow: hidden; }
 .create .leaves { z-index: -1; }
-.create form { height: 100%; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 0.58fr) minmax(0, 1fr); outline: none; }
+/* The place steps back, so that the ninja steps forward */
+.create::after { content: ""; position: absolute; z-index: -1; inset: 0; background: rgb(43 22 40 / 0.3); }
+.create form { height: 100%; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 0.64fr) minmax(0, 1fr); outline: none; }
+.create h1 { position: absolute; clip-path: inset(50%); font-size: 1.15rem; white-space: nowrap; }
 
-.mirror { position: relative; min-width: 0; min-height: 0; }
-/* The player stands on the same spot whether they are near or far, turned or not */
+/* Somebody alive. --ground is how much room their feet leave below */
+.alive { --ground: 3.3rem; position: absolute; inset: 0; }
+.alive-stage { position: absolute; inset: 0 -3rem 0 0; padding: 0 3rem var(--ground) 0; touch-action: none; cursor: grab; }
+.alive-stage:active { cursor: grabbing; }
+.alive-stage canvas { position: absolute; inset: 0; pointer-events: none; }
+/* The still picture stands on the same spot, near or far, turned or not */
 .glass { --flip: 1; --zoom: 1; --lean: 0deg; position: absolute; inset: 0; display: grid; justify-items: center; align-items: end; }
-.glass.turned { --flip: -1; }
-.glass.close { --zoom: 2.7; }
-.glass::before, .hero::before { content: ""; grid-area: 1 / 1; width: 11rem; height: 1.6rem; border-radius: 50%; background: radial-gradient(rgb(43 22 40 / 0.6), transparent 70%); }
-.glass::before { margin-bottom: 3.4rem; }
-.glass.close::before { opacity: 0; }
-.glass .person { grid-area: 1 / 1; height: calc(100% - 3.6rem); margin-bottom: 3.6rem; transform-origin: 51% 17%; rotate: calc(var(--lean) * var(--flip)); scale: calc(var(--zoom) * var(--flip)) var(--zoom); transition: scale 0.32s cubic-bezier(0.3, 1.2, 0.5, 1), rotate 0.2s, translate 0.2s; }
-.glass.close .person { translate: 0 17%; }
+.turned > .glass { --flip: -1; }
+.close > .glass { --zoom: 2.1; }
+.glass::before { content: ""; grid-area: 1 / 1; height: 14%; aspect-ratio: 4.8; margin-bottom: calc(var(--ground) - 7%); border-radius: 50%; background: #eecb95; border: 2px solid var(--ink); box-shadow: 0 0.8rem 0 -1px #8f5730, 0 0.8rem 0 1px var(--ink); }
+.live > .glass::before, .close > .glass::before { opacity: 0; }
+.glass .person { grid-area: 1 / 1; height: calc((100% - var(--ground)) * 0.985); margin-bottom: calc(var(--ground) - 0.5rem); transform-origin: 51% 17%; rotate: calc(var(--lean) * var(--flip)); scale: calc(var(--zoom) * var(--flip)) var(--zoom); transition: scale 0.32s cubic-bezier(0.3, 1.2, 0.5, 1), rotate 0.2s, translate 0.2s; }
+.close > .glass .person { translate: 0 17%; }
 /* Poses turn the joints that a fight turns. They add to the breathing, which uses transform */
 .glass .person img { transition: rotate 0.22s cubic-bezier(0.3, 1.5, 0.5, 1), translate 0.22s; }
-.strike { --lean: 5deg; } .strike:not(.close) .person { translate: 0 3%; } .strike .arm { rotate: 34deg; } .strike .farArm { rotate: -14deg; } .strike .nearLeg { rotate: 12deg; } .strike .farLeg { rotate: -11deg; } .strike .back { rotate: 7deg; }
-.cast .arm { rotate: -24deg; } .cast .farArm { rotate: 10deg; } .cast .float { translate: 0 -4%; } .cast .back { rotate: 6deg; }
-.guard { --lean: -3deg; } .guard .arm { rotate: -16deg; } .guard .nearLeg { rotate: 7deg; } .guard .farLeg { rotate: -7deg; } .guard :is(.torso, .head, .arm, .farArm, .back) { translate: 0 1.2%; }
-.hurt { --lean: -11deg; } .hurt .head { rotate: 9deg; } .hurt .arm { rotate: 20deg; } .hurt .farArm { rotate: 16deg; } .hurt .nearLeg { rotate: -4deg; }
-.victory .arm { rotate: -58deg; } .victory .head { rotate: -5deg; } .victory .back { rotate: 4deg; }
+.glass.strike { --lean: 5deg; } .glass.strike .arm { rotate: 34deg; } .glass.strike .farArm { rotate: -14deg; } .glass.strike .nearLeg { rotate: 12deg; } .glass.strike .farLeg { rotate: -11deg; } .glass.strike .back { rotate: 7deg; }
+.glass.cast .arm { rotate: -24deg; } .glass.cast .farArm { rotate: 10deg; } .glass.cast .float { translate: 0 -4%; } .glass.cast .back { rotate: 6deg; }
+.glass.guard { --lean: -3deg; } .glass.guard .arm { rotate: -16deg; } .glass.guard .nearLeg { rotate: 7deg; } .glass.guard .farLeg { rotate: -7deg; } .glass.guard :is(.torso, .head, .arm, .farArm, .back) { translate: 0 1.2%; }
+.glass.hurt { --lean: -11deg; } .glass.hurt .head { rotate: 9deg; } .glass.hurt .arm { rotate: 20deg; } .glass.hurt .farArm { rotate: 16deg; } .glass.hurt .nearLeg { rotate: -4deg; }
+.glass.victory .arm { rotate: -58deg; } .glass.victory .head { rotate: -5deg; } .glass.victory .back { rotate: 4deg; }
 
-.trying { display: flex; align-items: center; gap: 0.5rem; min-height: 2.6rem; padding: 0.2rem 0.3rem 0.2rem 0.7rem; font-size: 0.8125rem; line-height: 1.25; color: var(--cream); background: #43223c; border: 2px solid var(--brass); border-radius: 0.5rem; animation: tip 0.15s ease-out; }
-.trying .button { flex: none; margin-left: auto; }
-.mirror-foot { position: absolute; inset: auto 0.4rem 0.2rem; z-index: 1; display: grid; justify-items: center; gap: 0.2rem; }
+.mirror { position: relative; grid-row: 1 / 3; min-width: 0; min-height: 0; }
+.leave { position: absolute; z-index: 1; top: 0.35rem; left: max(0.4rem, env(safe-area-inset-left)); }
+.leave .sign, .tray .back .sign { rotate: 90deg; width: 0.9rem; height: 0.9rem; }
+.mirror-foot { position: absolute; inset: auto 3.2rem 0.45rem; z-index: 1; display: grid; justify-items: center; gap: 0.2rem; pointer-events: none; }
 .mirror-foot .nameplate { font-size: 0.8125rem; }
 .wearing { display: none; max-width: 24rem; font-size: 0.8125rem; line-height: 1.3; font-weight: 700; text-align: center; padding: 0.15rem 0.7rem; border-radius: 1rem; background: rgb(43 22 40 / 0.72); }
 .wearing:empty { display: none !important; }
-.mirror-tools { display: flex; gap: 0.3rem; }
-.mirror-tools .pose { min-width: 5rem; }
-.mirror-tools [aria-pressed="true"] { border-image-source: url("/art/frames/gold.svg"); --hole: #d9561f; }
+/* What they can be asked to do, where a thumb is */
+.mirror-acts { position: absolute; z-index: 1; top: 3rem; bottom: 0.45rem; left: max(0.45rem, env(safe-area-inset-left)); display: flex; flex-direction: column; justify-content: center; gap: 0.3rem; pointer-events: none; }
+.mirror-acts.mirror-view { top: 0.45rem; bottom: auto; left: auto; right: 0.35rem; }
+.mirror-act { pointer-events: auto; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; flex: 0 1 auto; min-height: 2.2rem; color: var(--cream); --hole: #43223c; background: rgb(43 22 40 / 0.66); border: 2px solid var(--brass); border-radius: 50%; transition: transform 0.12s, background 0.12s; }
+.mirror-act .sign { width: 1.35rem; height: 1.35rem; }
+.mirror-act span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.mirror-act[aria-pressed="true"] { background: linear-gradient(#e8703a, #c9451f); --hole: #d9561f; }
+.mirror-act:active { transform: scale(0.9); }
+@media (hover: hover) { .mirror-act:hover { background: linear-gradient(#e8703a, #c9451f); --hole: #d9561f; transform: scale(1.08); } }
+
+.trying { display: flex; align-items: center; gap: 0.5rem; min-height: 2.6rem; padding: 0.2rem 0.3rem 0.2rem 0.7rem; font-size: 0.8125rem; line-height: 1.25; color: var(--cream); background: #43223c; border: 2px solid var(--brass); border-radius: 0.5rem; animation: tip 0.15s ease-out; }
+.trying .button { flex: none; margin-left: auto; }
 
 .rack, .tray { position: relative; z-index: 1; }
-.rack { margin: 0.35rem var(--right) 0 0; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); grid-auto-rows: auto; gap: 0.4rem; padding: 0.6rem 0.7rem; }
+.rack { margin: 0.35rem var(--right) 0 0; display: flex; flex-direction: column; gap: 0.35rem; padding: 0.5rem 0.65rem; }
+.rack > .scroller { flex: 1 1 0; min-height: 0; }
 .rack [role="status"]:empty { display: none; }
 .rack header { min-width: 0; }
-.create h1 { position: absolute; clip-path: inset(50%); font-size: 1.15rem; white-space: nowrap; }
-.steps { display: flex; gap: 0.15rem; overflow-x: auto; scrollbar-width: none; }
+.steps { display: flex; gap: 0.1rem; overflow-x: auto; scrollbar-width: none; }
 .steps::-webkit-scrollbar { display: none; }
-.steps li { flex: 1 0 auto; display: grid; }
+.steps li { flex: 1 1 0; min-width: 2.05rem; display: grid; }
 .steps button, .tabs a:where(:not(.button)) { padding: 0.15rem 0.75rem; min-height: 2.25rem; font-size: 0.8125rem; font-weight: 700; color: var(--soft); border: 2px solid transparent; border-radius: 0.5rem; }
-.steps button { display: flex; align-items: center; justify-content: center; gap: 0.35rem; min-width: 2.35rem; padding-inline: 0.4rem; }
-.steps button .sign { width: 1.35rem; height: 1.35rem; }
-.steps button:not([aria-current]) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.steps button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.05rem; min-height: 2.75rem; padding: 0.1rem 0; font-size: 0.6875rem; line-height: 1.1; white-space: nowrap; }
+.steps button .sign { width: 1.3rem; height: 1.3rem; }
 .steps [aria-current], .tabs [aria-current] { color: #fff6e0; background: linear-gradient(#e8703a, #c9451f); border-color: var(--ink); text-shadow: 0 1px 0 var(--ink); --hole: #d9561f; }
+/* Something is different here from what they came in with */
+.touched { position: absolute; top: 0.1rem; right: 0.15rem; width: 0.55rem; height: 0.55rem; border-radius: 50%; background: #5b9a45; border: 1.5px solid var(--ink); }
+.jumps { position: relative; flex: none; display: flex; gap: 0.3rem; overflow-x: auto; scrollbar-width: none; }
+.jumps::-webkit-scrollbar { display: none; }
+.jumps.idle { display: none; }
+.jumps button { flex: none; min-height: 1.85rem; padding: 0.1rem 0.7rem 0.15rem; font-size: 0.75rem; font-weight: 700; white-space: nowrap; color: var(--text); background: var(--well); border: 2px solid var(--line); border-radius: 1rem; }
+.jumps [aria-current] { background: var(--pick); border-color: var(--orange); }
 .create .scroll, .bag .scroll { padding: 0.15rem 0.5rem 0.15rem 0.15rem; }
-.create .tale { margin-block: 0.9rem 0.5rem; }
+.create .tale { margin-block: 0.7rem 0.5rem; }
 .panel > footer { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0.5rem; }
 .panel > footer .failure { flex-basis: 100%; }
 
-.tray { grid-column: 1 / -1; display: flex; align-items: center; gap: 0.35rem; padding: 0.3rem var(--right) var(--bottom) max(0.5rem, env(safe-area-inset-left)); }
-.tray .button { padding-inline: 0.8rem; }
+.tray { display: flex; align-items: center; gap: 0.35rem; padding: 0.3rem var(--right) var(--bottom) 0; }
+.tray .button { padding-inline: 0.8rem; white-space: nowrap; }
+.tray .button[title] { min-width: 2.75rem; }
 .tray .button[title] span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.tray .button:nth-of-type(3) { margin-right: auto; }
-.tray .gold { white-space: nowrap; }
+.tray .gap { flex: 1; }
 .tray .gold { min-width: 9.5rem; }
 
+/* A piece on its own button, and a mark on the one that is worn */
+.window { display: block; position: relative; overflow: hidden; }
+.window :is(img, canvas) { display: block; width: 100%; height: 100%; object-fit: cover; }
+.window canvas { position: absolute; inset: 0; }
+.window:has([data-live]) img { visibility: hidden; }
+.worn-mark { position: absolute; top: 0.2rem; right: 0.2rem; display: grid; place-items: center; width: 1.15rem; height: 1.15rem; border-radius: 50%; color: #fff; background: var(--orange); border: 1.5px solid var(--ink); opacity: 0; scale: 0.4; transition: opacity 0.12s, scale 0.18s cubic-bezier(0.3, 1.8, 0.5, 1); }
+.worn-mark .sign { width: 0.75rem; height: 0.75rem; } .worn-mark .sign .s { stroke-width: 7; }
+.option:has(:checked) > .worn-mark { opacity: 1; scale: 1; }
 /* What is not earned yet can be seen and tried on, and says what it takes */
 .need { position: absolute; top: 0.15rem; left: 0.15rem; display: flex; align-items: center; gap: 0.2rem; padding: 0.05rem 0.35rem 0.1rem 0.25rem; font-size: 0.6875rem; font-weight: 700; line-height: 1.3; color: #ffe08a; background: rgb(43 22 40 / 0.86); border-radius: 0.35rem; --hole: #43223c; }
 .need .sign { width: 0.75rem; height: 0.75rem; }
@@ -125,9 +190,17 @@
 .thumbs.tall .face { aspect-ratio: 2 / 3; }
 .create .ready .thumbs.tall { grid-template-columns: repeat(auto-fit, minmax(3.3rem, 1fr)); gap: 0.3rem; }
 .ready .option { font-size: 0.6875rem; line-height: 1.15; }
-.ready .option span { display: block; padding: 0.1rem 0.1rem 0.15rem; }
+.ready .option > span { display: block; padding: 0.1rem 0.1rem 0.15rem; }
 /* One row that moves sideways leaves the discipline in sight */
-@container game (max-width: 740px) { .create .ready .thumbs.tall { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -0.5rem; padding: 0.15rem; } .create .ready .option { flex: 0 0 3.7rem; } }
+@container game (max-width: 860px) { .create .ready .thumbs.tall { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -0.5rem; padding: 0.15rem; } .create .ready .option { flex: 0 0 3.4rem; } }
+
+/* What stays for good, once more before it does */
+.stays { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.2rem; margin-top: 0.6rem; padding: 0.45rem 0.7rem; background: var(--well); border: 2px solid var(--line); border-radius: 0.5rem; }
+.stays dt { font-size: 0.75rem; color: var(--soft); }
+.stays dd { display: flex; align-items: center; gap: 0.45rem; margin: 0; min-height: 1.9rem; }
+.stays .jutsu-sign { width: 1.8rem; height: 1.8rem; padding: 0.18rem; }
+.stays .button { margin-left: auto; }
+.stays + .hint { margin-top: 0.4rem; }
 
 /* With little height, only the chosen discipline is described, so that the elements fit below */
 @container game (max-height: 560px) {
@@ -138,9 +211,18 @@
   .create .option.card b { align-self: center; }
   .create .options { margin-bottom: 0.6rem; }
 }
-@container game (min-height: 561px) { .chosen-path { display: none; } .wearing { display: block; } .glass .person { height: calc(100% - 7rem); margin-bottom: 7rem; } .glass::before { margin-bottom: 6.6rem; } }
-@container game (max-width: 700px) { .steps { gap: 0; } .steps button { min-width: 2.05rem; padding-inline: 0.2rem; } .steps [aria-current] span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
-@container game (min-width: 740px) { .on-extras, .on-headwear { display: grid; grid-template-columns: 1fr 1fr; align-content: start; column-gap: 1.2rem; } .on-headwear .options:first-child { grid-column: 1 / -1; } .tray .button[title] span { position: static; width: auto; height: auto; clip-path: none; } }
+@container game (max-height: 350px) { .mirror-acts { top: 2.8rem; gap: 0.2rem; } .mirror-act { width: 2.4rem; height: 2.4rem; } }
+@container game (min-height: 561px) {
+  .chosen-path { display: none; } .wearing { display: block; }
+  .mirror .alive { --ground: 7.4rem; }
+  .mirror-acts { gap: 0.9rem; } .mirror-act { position: relative; width: 3.6rem; height: 3.6rem; } .mirror-act .sign { width: 1.8rem; height: 1.8rem; }
+  .mirror-act span { top: 100%; width: auto; height: auto; margin-top: -0.35rem; overflow: visible; clip-path: none; font: 400 0.8125rem/1.1 var(--title); white-space: nowrap; color: #fff6e0; text-shadow: 0 1.5px 0 var(--ink), 1.5px 0 0 var(--ink), -1.5px 0 0 var(--ink), 0 -1.5px 0 var(--ink); }
+}
+@container game (max-width: 760px) { .steps button { font-size: 0.625rem; } .tray .button { padding-inline: 0.6rem; } .tray .gold { min-width: 0; } }
+@container game (max-width: 640px) { .whither { display: none; } .steps li { min-width: 1.75rem; } .steps button { padding-inline: 0; } }
+@container game (max-width: 700px) { .steps button span:not(.touched *) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+@container game (min-width: 740px) { .on-extras, .on-headwear { display: grid; grid-template-columns: 1fr 1fr; align-content: start; column-gap: 1.2rem; } .on-headwear .options:first-child { grid-column: 1 / -1; } }
+@container game (min-width: 1100px) { .tray .button[title] span { position: static; width: auto; height: auto; clip-path: none; } }
 .field { display: grid; gap: 0.3rem; font: 400 1.05rem/1.3 var(--title); }
 .field + .hint, .field + .failure { margin-top: 0.4rem; }
 .field input { height: 3rem; padding: 0 0.9rem; font-size: 1.25rem; font-family: var(--plain); font-weight: 700; background: #fffdf4; border: 2px solid var(--ink); border-radius: 0.5rem; }
@@ -224,9 +306,10 @@ main.village { position: relative; isolation: isolate; height: 100%; overflow: h
 /* Who you are, and what you have */
 .hud { position: absolute; z-index: 1; left: env(safe-area-inset-left); top: 0; width: 14rem; display: grid; grid-template-columns: 3.1rem minmax(0, 1fr); column-gap: 0.45rem; row-gap: 0.12rem; padding: 0.35rem 0.6rem 0.4rem 0.5rem; text-decoration: none; }
 .hud .face { grid-row: 1 / 5; align-self: center; width: 3.1rem; height: 3.5rem; border: 2px solid var(--ink); border-radius: 0.35rem; box-shadow: 0 0 0 1.5px var(--brass); }
-.hud .who-am-i { display: flex; align-items: baseline; gap: 0.4rem; padding: 0; }
-.hud .who-am-i b { font-size: 0.8125rem; }
-.hud .who-am-i small { font-size: 0.6875rem; }
+.hud .who-am-i { display: flex; align-items: baseline; gap: 0.4rem; padding: 0; min-width: 0; }
+/* The longest names end in dots, but the line around the letters stays whole */
+.hud .who-am-i b { font-size: 0.8125rem; min-width: 0; overflow: clip; overflow-clip-margin: 2px; text-overflow: ellipsis; }
+.hud .who-am-i small { flex: none; font-size: 0.6875rem; }
 .hud .lv { margin-left: auto; font: 400 0.75rem/1 var(--title); color: var(--accent); white-space: nowrap; }
 .hud .gauge .bar { height: 0.72rem; }
 .hud .gauge .sign { width: 0.95rem; height: 0.95rem; margin-right: -0.2rem; }
@@ -443,33 +526,21 @@ blockquote .face { width: 3.4rem; height: 3.4rem; border: 2px solid var(--ink); 
 /* ───────────── Ninja ───────────── */
 
 .hero { position: relative; display: grid; justify-items: center; align-items: end; min-width: 0; min-height: 0; }
+.hero::before { content: ""; grid-area: 1 / 1; width: 11rem; height: 1.6rem; border-radius: 50%; background: radial-gradient(rgb(43 22 40 / 0.6), transparent 70%); }
 .hero .person { grid-area: 1 / 1; height: calc(100% - 2rem); margin-bottom: 2rem; }
 .hero::before { margin-bottom: 1.9rem; }
 .plate { grid-area: 1 / 1; z-index: 1; display: grid; justify-items: center; padding: 0.3rem 1.1rem 0.45rem; line-height: 1.25; text-align: center; }
 .plate b { font: 400 1.05rem/1.2 var(--title); }
 button.plate { cursor: pointer; }
+.hero:has(.alive) { overflow: hidden; } .hero:has(.alive)::before { display: none; }
+.hero .alive { --ground: 3.9rem; } .hero .alive-stage { inset: 0; padding-right: 0; }
+.hero .glass .person { height: calc((100% - var(--ground)) * 0.985); max-height: none; margin-bottom: calc(var(--ground) - 0.5rem); }
 .change { display: inline-flex; align-items: center; gap: 0.25rem; font-weight: 700; color: var(--accent); text-decoration: underline; }
 .change .sign { width: 0.95em; height: 0.95em; }
 .plate small { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 0.7rem; font-size: 0.75rem; color: var(--soft); }
 
 .ninja-room, .training-room { display: grid; grid-template: 100% / minmax(0, 0.5fr) minmax(0, 1fr); gap: 0.4rem; }
 .folder { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 0.35rem; }
-/* Teams for practice: the five sizes, and everybody who fights on your side */
-.formats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.3rem; }
-.formats .option { display: grid; justify-items: center; align-content: center; min-height: 2.75rem; padding: 0.2rem 0.1rem; text-align: center; background: var(--well); border: 2px solid var(--line); border-radius: 0.5rem; }
-.formats b { font: 400 1rem/1.1 var(--title); }
-.formats span { font-size: 0.6875rem; font-weight: 700; line-height: 1.15; color: var(--soft); }
-.members { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.3rem; }
-.members .option { display: grid; justify-items: center; gap: 0.05rem; padding: 0.15rem 0.1rem 0.2rem; background: var(--well); border: 2px solid var(--line); border-radius: 0.5rem; }
-.members .face { width: 2.3rem; height: 2.3rem; border-radius: 50%; background: color-mix(in oklab, var(--tint, var(--line)) 45%, #fff6dc); border: 2px solid var(--line); }
-.members b { display: flex; align-items: center; gap: 0.15rem; font-size: 0.75rem; line-height: 1.2; white-space: nowrap; }
-.members small { font-size: 0.6875rem; font-weight: 700; color: var(--soft); }
-.members .front small { color: var(--accent); }
-:is(.formats, .members) .option:has(:checked) { border-color: var(--orange); box-shadow: 0 0 0 1.5px var(--orange); background: var(--pick); }
-.words .option:has(:disabled) { opacity: 0.5; }
-.shuffle { display: inline-flex; align-items: center; gap: 0.4rem; margin-top: 0.4rem; }
-.shuffle .sign { width: 1.2rem; height: 1.2rem; }
-.hero .plate .ai { margin-left: 0.4rem; vertical-align: 0.2em; }
 .tabs, .kinds { display: flex; gap: 0.25rem; padding-bottom: 0.35rem; border-bottom: 2px solid var(--line); }
 .tabs a:where(:not(.button)) { display: flex; align-items: center; gap: 0.4rem; font: 400 0.95rem/1.2 var(--title); text-decoration: none; }
 .tabs .button { margin-left: auto; white-space: nowrap; }
@@ -515,7 +586,7 @@ button.plate { cursor: pointer; }
   .plate { padding-inline: 0.6rem; }
   .plate .element { font-size: 0; gap: 0; }
   .plate .element svg { width: 0.85rem; height: 0.85rem; }
-  .attributes p, .points small, .plate .from, .path p, .formats span { display: none; }
+  .attributes p, .points small, .plate .from, .path p { display: none; }
   .profile .stats { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.25rem; }
   .profile .stats div { padding-inline: 0.3rem; }
   .profile .stats dt { font-size: 0.6875rem; }
@@ -535,17 +606,6 @@ button.plate { cursor: pointer; }
 .stats dt { font-size: 0.75rem; color: var(--soft); display: flex; align-items: center; gap: 0.3rem; }
 .stats dt .sign { color: var(--accent); }
 .stats dd { font-weight: 900; font-variant-numeric: tabular-nums; }
-
-/* What the chosen fight is about, where the cards themselves have no room to say it */
-.brief { display: none; margin: -0.1rem 0 0.35rem; }
-@container game (max-width: 700px) {
-  .brief { display: block; margin-top: 0; }
-  .options:has(> .brief) legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .duels { grid-template-columns: 1fr 1fr; gap: 0.3rem; }
-  .option.duel { grid-template-columns: 2.9rem minmax(0, 1fr); min-height: 0; align-content: center; align-items: center; }
-  .duel img { grid-row: 1; height: 2.4rem; min-height: 0; }
-  .duel span { display: none; }
-}
 
 /* ───────────── Jutsu library ───────────── */
 
@@ -640,20 +700,24 @@ button.plate { cursor: pointer; }
   .menu > .start { min-height: 4.4rem; min-width: 24rem; padding-inline: 1.3rem; gap: 0.8rem; font-size: 1.5rem; }
   .start small { font-size: 0.92rem; }
   .start .sign { width: 2.3rem; height: 2.3rem; } .start .sign:last-child { width: 1.5rem; height: 1.5rem; }
-  .start .face { width: 3.4rem; height: 3.4rem; }
+  .pass { width: 27rem; padding: 0.5rem 1rem 0.6rem 0.6rem; } .pass .face { width: 4.4rem; height: 4.4rem; } .pass p b { font-size: 1.35rem; } .pass p small { font-size: 0.875rem; } .pass-side { font-size: 1.1rem; }
+  .calling { gap: 0.4rem; margin-top: 0.5rem; } .calling ul { gap: 0.8rem; } .seal .element { font-size: 0.875rem; } .seal .element svg { width: 3.3rem; height: 3.3rem; padding: 0.7rem; } .calling p { font-size: 1rem; }
+  .guest { font-size: 0.875rem; }
   .menu nav { gap: 1.2rem; margin-top: 0.4rem; }
   .corner-tools { top: 1rem; right: 1.2rem; gap: 1rem; }
 
-  .create form { padding: 1.2rem 1.6rem 0.8rem; column-gap: 1rem; }
+  .create form { padding: 1.2rem 1.6rem 0.8rem 0; column-gap: 1rem; }
+  .mirror { margin: -1.2rem 0 -0.8rem; } .mirror-acts { left: 1.3rem; } .mirror-acts.mirror-view { top: 1.1rem; } .mirror-foot { bottom: 0.9rem; }
   .create .thumbs { grid-template-columns: repeat(auto-fill, minmax(6.8rem, 1fr)); }
   .create .thumbs.tall { grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); }
   .create .thumbs.many { grid-template-columns: repeat(auto-fill, minmax(5.1rem, 1fr)); }
   .need { font-size: 0.75rem; }
   .create h1 { position: static; clip-path: none; font-size: 1.5rem; margin-bottom: 0.5rem; }
-  .rack { margin: 0; padding: 1rem 1.2rem; gap: 0.7rem; }
-  .steps button { flex-direction: column; gap: 0.1rem; font-size: 0.8125rem; min-height: 3.4rem; }
+  .rack { margin: 0; padding: 1rem 1.2rem; gap: 0.6rem; }
+  .steps button { gap: 0.1rem; font-size: 0.8125rem; min-height: 3.4rem; }
   .steps button .sign { width: 1.6rem; height: 1.6rem; }
-  .steps button:not([aria-current]) span { position: static; width: auto; height: auto; clip-path: none; }
+  .jumps { gap: 0.4rem; } .jumps button { min-height: 2.1rem; padding-inline: 0.9rem; font-size: 0.8125rem; }
+  .leave { top: 1.1rem; left: 1.2rem; min-height: 2.6rem; padding-inline: 1rem; font-size: 0.9375rem; }
   .tray { padding: 0.8rem 0 0; gap: 0.6rem; }
   .tray .gold { min-width: 14rem; }
   .trying { font-size: 0.9375rem; }
@@ -663,11 +727,6 @@ button.plate { cursor: pointer; }
   .cards { grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.6rem; }
   .option.card { padding: 0.8rem; }
   .create .cards { grid-template-columns: 1fr 1fr; }
-  .duels { grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.6rem; }
-  .option.duel { grid-template-columns: 6rem minmax(0, 1fr); min-height: 5rem; column-gap: 0.8rem; }
-  .duel img { max-height: 6rem; }
-  .duel b { font-size: 1rem; }
-  .duel span { font-size: 0.8125rem; }
   .options { margin-bottom: 1.3rem; }
 
   .topbar { height: 4.2rem; gap: 1.4rem; padding-inline: 1rem; }
@@ -758,6 +817,7 @@ button.plate { cursor: pointer; }
 
   .hero .person { height: calc(100% - 3.4rem); margin-bottom: 3.4rem; max-height: min(48rem, 56cqw); }
   .hero::before { width: 20rem; height: 2.8rem; margin-bottom: 3.2rem; }
+  .hero .alive { --ground: 7rem; }
   .plate { padding: 0.6rem 2.2rem 0.75rem; }
   .plate b { font-size: 1.5rem; }
   .plate small { font-size: 0.875rem; }

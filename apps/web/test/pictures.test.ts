@@ -17,6 +17,15 @@ describe("picture files", () => {
   });
 });
 
+describe("the style sheet of the fights", () => {
+  it("gives no name that another screen uses too, because it stays once it is loaded", () => {
+    // Names that stand alone, such as .start { … }, or that begin a longer selector
+    const names = (file: string, alone: boolean) => new Set([...read(file).replace(/\/\*[^]*?\*\//g, "").matchAll(/([^{}]+)\{/g)].flatMap(([, s]) => s!.split(",")).map((s) => (alone ? /^\s*\.([\w-]+)\s*$/ : /^\s*(?:\.[\w-]+ > )?\.([\w-]+)/).exec(s)?.[1]).filter((n) => n !== undefined));
+    const fights = names("src/battle.css", true); expect(fights.size).toBeGreaterThan(40);
+    for (const file of ["src/rooms.css", "src/arena.css", "src/theme.css"]) expect([...names(file, false)].filter((n) => fights.has(n)), file).toEqual([]);
+  });
+});
+
 describe("the loading screen", () => {
   const page = read("index.html"), pictures = page.match(PICTURE)!.filter((f) => !f.includes("icon"));
 

@@ -1,16 +1,37 @@
+import { useEffect, useRef } from "react";
+import type { ReactNode } from "react";
 import { DISCIPLINES, DISCIPLINE_INFO, ELEMENT_NAMES, RESONANCES, actionsFor, describe, isArt } from "@bell/content";
 import type { StartBattle } from "@bell/contracts";
 import { ELEMENTS, resonanceOf } from "@bell/engine";
 import type { Element } from "@bell/engine";
 import { sound } from "../audio/sound.ts";
+import type { PersonLook } from "../art/person.ts";
 import { ElementMark, beatenBy, tint } from "./bits.tsx";
+import { Person, Scroll } from "./pieces.tsx";
 import { JutsuSign } from "./Sign.tsx";
 
 /** How somebody fights: one discipline and two different elements. */
 export type FightStyle = Pick<StartBattle, "discipline" | "elements">;
 
+/** A window for choosing a style, with whoever gets it beside it. Every choice counts at once, so closing it in any way is fine. */
+export function StyleWindow({ title, look, children, onClose, ...fields }: { title: string; look: PersonLook; children?: ReactNode; onClose: () => void } & Parameters<typeof StyleFields>[0]) {
+  const box = useRef<HTMLDialogElement>(null);
+  useEffect(() => { box.current?.showModal(); box.current?.querySelector("h2")?.focus(); }, []);
+  const outside = (x: number, y: number) => { const r = box.current!.getBoundingClientRect(); return x < r.left || x > r.right || y < r.top || y > r.bottom; };
+  return (
+    <dialog ref={box} className="style-window" aria-labelledby="styling" onClose={onClose} onClick={(e) => { if (e.target === box.current && outside(e.clientX, e.clientY)) box.current.close(); }}>
+      <div className="hero"><Person look={look} /></div>
+      <div className="folder">
+        <h2 id="styling" tabIndex={-1}>{title}</h2>
+        <Scroll>{children}<StyleFields {...fields} /></Scroll>
+        <footer><button type="button" className="button gold" onClick={() => box.current?.close()}>Done</button></footer>
+      </div>
+    </dialog>
+  );
+}
+
 /** Choosing a style for practice. `whose` is "Your", or the name of an ally. */
-export function StyleFields({ style: { discipline, elements }, whose = "Your", onChange }: { style: FightStyle; whose?: string; onChange: (style: FightStyle) => void }) {
+function StyleFields({ style: { discipline, elements }, whose = "Your", onChange }: { style: FightStyle; whose?: string; onChange: (style: FightStyle) => void }) {
   const [first, second] = elements, together = resonanceOf(first, second);
   // Choosing the element that the other place holds swaps the two
   const choose = (place: 0 | 1, e: Element) => {
@@ -20,8 +41,8 @@ export function StyleFields({ style: { discipline, elements }, whose = "Your", o
   };
   return (
     <>
-      <fieldset className="options" id="style">
-        <legend>Discipline</legend>
+      <fieldset className="options">
+        <legend>Discipline <small className="chosen-line">{DISCIPLINE_INFO[discipline].line}</small></legend>
         <div className="cards">
           {DISCIPLINES.map((d) => (
             <label key={d} className="option card" style={tint(first)}>

@@ -118,6 +118,7 @@ main:focus, main:focus-visible { outline: none; }
 .more .sign .s { stroke-width: 7; }
 .scroller[data-more] > .more { display: grid; }
 @keyframes nudge { to { transform: translateY(0.16rem); } }
+.code { display: flex; gap: 0.6rem; } .code input { width: 12rem; padding: 0.5rem 0.9rem; border: 2px solid var(--ink); border-radius: 0.6rem; background: var(--cream); color: var(--ink); font-weight: 700; text-align: center; }
 .failure, [role="alert"] { color: var(--bad); font-size: 0.875rem; font-weight: 700; }
 .hint { font-size: 0.8125rem; color: var(--soft); }
 .hint b { color: var(--text); }
@@ -256,13 +257,7 @@ main:focus, main:focus-visible { outline: none; }
 .option.card { display: grid; grid-template-columns: auto 1fr; column-gap: 0.6rem; align-content: center; padding: 0.45rem 0.6rem; }
 .option.card .sign { grid-row: 1 / 3; width: 2.6rem; height: 2.6rem; align-self: center; }
 .option.card span { font-size: 0.8125rem; color: var(--soft); line-height: 1.3; }
-/* A practice fight: a glimpse of the place, and beside it who waits there */
-.duels { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0.4rem; }
-.option.duel { display: grid; grid-template-columns: 4.2rem minmax(0, 1fr); column-gap: 0.55rem; align-content: start; min-height: 3.7rem; padding: 0.3rem 0.45rem 0.35rem 0.3rem; line-height: 1.25; background: var(--well); border: 2px solid var(--line); border-radius: 0.5rem; }
-.duel img { grid-row: 1 / 3; width: 100%; height: 100%; min-height: 2.9rem; max-height: 4.4rem; object-fit: cover; object-position: 50% 62%; border-radius: 0.35rem; }
-.duel b { font-size: 0.875rem; }
-.duel span { font-size: 0.75rem; color: var(--soft); }
-.words .option:has(:checked), .elements .option:has(:checked), .thumbs .option:has(:checked), .option.card:has(:checked), .option.duel:has(:checked) { border-color: var(--orange); box-shadow: 0 0 0 1.5px var(--orange); background: var(--pick); }
+.words .option:has(:checked), .elements .option:has(:checked), .thumbs .option:has(:checked), .option.card:has(:checked) { border-color: var(--orange); box-shadow: 0 0 0 1.5px var(--orange); background: var(--pick); }
 @media (hover: hover) { .option:hover { border-color: var(--orange) !important; } .words .option:hover, .thumbs .option:hover, .option.card:hover { transform: translateY(-2px); } }
 
 .jutsu-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.5rem 0.8rem; }
@@ -281,7 +276,19 @@ dialog h2 { font-size: 1.35rem; margin-bottom: 0.4rem; }
 dialog .hint { margin-top: 0.75rem; }
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin-top: 1rem; }
 .row.one { grid-template-columns: 1fr; }
-.settings { width: 100%; }
+.settings { width: 100%; max-width: min(46rem, calc(100vw - 2rem)); }
+/* Side by side, so that everything fits on a phone that lies on its side */
+.settings .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); gap: 0 1.75rem; }
+.settings fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.settings fieldset:disabled { opacity: 0.45; }
+.settings legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.slider { display: grid; grid-template-columns: 5.6rem 1fr 2rem; align-items: center; gap: 0.6rem; min-height: 2.75rem; border-bottom: 2px solid var(--line); font-weight: 700; }
+.slider output { text-align: right; font-variant-numeric: tabular-nums; }
+.slider input { appearance: none; width: 100%; min-width: 0; height: 2.5rem; margin: 0; background: none; cursor: pointer; touch-action: pan-y; }
+.slider input::-webkit-slider-runnable-track { height: 0.7rem; border: 2px solid var(--ink); border-radius: 1rem; background: linear-gradient(90deg, var(--orange) var(--full), #b98f66 var(--full)); }
+.slider input::-moz-range-track { height: 0.45rem; border: 2px solid var(--ink); border-radius: 1rem; background: linear-gradient(90deg, var(--orange) var(--full), #b98f66 var(--full)); }
+.slider input::-webkit-slider-thumb { appearance: none; width: 1.5rem; height: 1.5rem; margin-top: -0.52rem; border: 2px solid var(--ink); border-radius: 50%; background: var(--cream); }
+.slider input::-moz-range-thumb { width: 1.25rem; height: 1.25rem; border: 2px solid var(--ink); border-radius: 50%; background: var(--cream); }
 .switch { display: flex; align-items: center; justify-content: space-between; min-height: 2.75rem; border-bottom: 2px solid var(--line); cursor: pointer; font-weight: 700; }
 .switch input { appearance: none; width: 3rem; height: 1.6rem; margin: 0; background: #b98f66; border: 2px solid var(--ink); border-radius: 1rem; cursor: pointer; position: relative; }
 .switch input::after { content: ""; position: absolute; inset: 1px auto 1px 1px; width: 1.2rem; border-radius: 1rem; background: var(--cream); border: 1.5px solid var(--ink); transition: transform 0.15s; }

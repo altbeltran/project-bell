@@ -180,6 +180,13 @@ const hitHeavy: Clip = {
   marks: [{ t: 0.29, mark: "land" }, { t: 0.72, mark: "step" }, { t: 0.89, mark: "step" }],
 };
 
+/** Weight down and about to go. Whoever has been told what to do waits like this for the moment in which it happens. */
+export const READY: Clip = {
+  length: 1, loop: true,
+  keys: [{ t: 0, x: -20, y: 60, hip: 13, chest: 15, head: 1, twist: -0.35, heelN: 24, breath: 0.6 }, { t: 0.5, x: -21, y: 62, chest: 16, breath: 1 }],
+  faces: [{ from: 0, to: 1, face: "focus" }],
+};
+
 /** Behind the weapon, for as long as the guard lasts. */
 export const BLOCK: Pose = { ...STANCE, x: -28, y: 62, hip: 2, chest: 8, twist: 0.3, head: 6, armN: 46, elbowN: 86, handN: -6, armF: 62, elbowF: 74, heelN: 22 };
 const block: Clip = { length: 1.8, loop: true, keys: [{ ...BLOCK, t: 0, breath: -1 }, { t: 0.9, x: -26, y: 59, breath: 1, chest: 6 }] };
@@ -282,4 +289,12 @@ export type ClipName = keyof typeof SHARED;
 export type OwnClip = "molten-bite" | "pounce" | "whirl" | "ember-dust" | "flashover" | "flutter" | "raking-coals" | "glaze" | "open-the-kiln" | "dirty-cut" | "smoke-pellet" | "anvil-drop" | "slag-plate" | "stolen-toll" | "unmaking-chord" | "hush" | "wool-and-wax";
 /** What it takes to get over the roofs of the main menu (roof.ts). Nobody needs it in a fight. */
 export type RoofClip = "stand" | "vault" | "tuck" | "drop" | "perch" | "touchdown" | "twirl";
-export type Move = ClipName | OwnClip | RoofClip;
+/** What people do in front of a mirror (mirror.ts). */
+export type MirrorClip = "nod" | "admire" | "preen" | "stretch" | "wave" | "hop" | "bow" | "tap" | "glance";
+/** What only happens in a great jutsu (ultimates.ts). */
+export type SceneClip = "iai" | "aftercut" | "hover" | "hurl" | "snap" | "barrage" | "uppercut" | "tossed";
+/** What bodies do in one jutsu or another (skills.ts). */
+export type SkillClip = "flurry" | "read-blade" | "toss3" | "slam" | "beckon" | "palms" | "stomp" | "breathe" | "kiss" | "conduct" | "skyward" | "pulldown" | "dance" | "circle";
+/** The second and the third way to strike with the same weapon (blows.ts). */
+export type BlowClip = "second" | "third";
+export type Move = ClipName | OwnClip | RoofClip | MirrorClip | SceneClip | SkillClip | BlowClip | "ready";

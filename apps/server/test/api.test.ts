@@ -42,6 +42,21 @@ describe("guest accounts", () => {
   });
 });
 
+describe("a code for newcomers", () => {
+  it("is asked for once, and keeps nobody out who is in already", async () => {
+    const early = await visitor(app), test = await startApp(undefined, "Kagari-7");
+    try {
+      const open = async (code?: string) => { const v = new Visitor(test.app), r = await v.request("POST", "/api/session", code === undefined ? undefined : { code }); return [r.statusCode, r.json().error, v] as const; };
+      for (const wrong of [undefined, "", "kagari", "Kagari-77"]) expect((await open(wrong)).slice(0, 2), String(wrong)).toEqual([403, "needs_code"]);
+      const [status, , v] = await open(" kagari-7 "); expect(status).toBe(200);
+      expect((await v.request("POST", "/api/session")).statusCode).toBe(200);
+      const old = new Visitor(test.app); old.cookie = early.cookie; expect((await old.request("POST", "/api/session")).statusCode).toBe(200);
+      // Nothing else can be reached without a session
+      expect((await new Visitor(test.app).request("GET", "/api/me")).statusCode).toBe(401);
+    } finally { await test.stop(); }
+  });
+});
+
 describe("a fight", () => {
   it("at the Training Ground can be won, pays nothing and leaves the character as it was", async () => {
     const v = await visitor(app, { discipline: "edge", element: "storm" }), before = await v.me();

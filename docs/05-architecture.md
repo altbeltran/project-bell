@@ -166,7 +166,7 @@ Content lives in the repository as typed data files and is reviewed like code. C
 - **Environments:** local, preview for each pull request, staging, production.
 - **Production:** two server instances behind a load balancer, managed PostgreSQL with point-in-time recovery, and static files on a CDN. One region at first.
 - **Releases:** automatic to staging, one approval for production. Database changes are always backward compatible for one version, so a release can be rolled back.
-- **Host:** not chosen yet.
+- **Host:** for the private test, Render (the game) and Neon (the database), both on their free plans and described in `render.yaml`. Not chosen yet for an open game: free servers go to sleep, and may be restarted at any time.
 
 ## When to revisit
 

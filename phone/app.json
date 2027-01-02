@@ -4,9 +4,57 @@
     "slug": "shadowtoll",
     "version": "0.0.1",
     "icon": "./icon.png",
-    "platforms": ["ios", "android"],
+    "platforms": [
+      "ios",
+      "android"
+    ],
     "orientation": "landscape",
     "backgroundColor": "#160b18",
-    "ios": { "supportsTablet": true, "requireFullScreen": true }
+    "ios": {
+      "supportsTablet": true,
+      "requireFullScreen": true
+    },
+    "android": {
+      "package": "game.shadowtoll.app",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./android-front.png",
+        "backgroundImage": "./android-back.png",
+        "backgroundColor": "#160b18"
+      },
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.VIBRATE"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true,
+            "buildArchs": [
+              "arm64-v8a",
+              "armeabi-v7a"
+            ]
+          }
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./android-front.png",
+          "imageWidth": 260,
+          "backgroundColor": "#160b18"
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "3d3bd261-deb0-4a19-8b81-48d767d05b8a"
+      }
+    }
   }
 }

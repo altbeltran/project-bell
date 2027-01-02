@@ -17,10 +17,10 @@ interface Held {
 }
 /** Everything that is longer than a hand, as weapons.ts draws it. */
 export const HELD: Partial<Record<Tool, Held>> = {
-  edge: { turn: -34, size: 1.12, from: [24, 0], to: [207, -40] }, katana: { turn: -32, size: 1.1, from: [24, 0], to: [250, -68] }, "short-sword": { turn: -28, size: 1.12, from: [20, 0], to: [146, -4] },
-  kunai: { turn: -12, size: 1.12, from: [12, 0], to: [104, -2] }, "twin-blades": { turn: -30, other: -58, size: 1.08, from: [18, 0], to: [139, -56] }, dagger: { turn: -14, size: 1, from: [12, 0], to: [110, -2] },
-  staff: { turn: -50.2, size: 1, from: [130, 0], to: [286, 0], ends: [[286, 0], [-206, 0]], hold: [158, -66] }, hammer: { turn: -26, size: 1.1, from: [70, 0], to: [174, 0], ends: [[160, 52], [164, -52], [-64, 6]], hold: [-46, -46] },
-  "mute-bell": { turn: 0, size: 1, from: [12, -80], to: [18, -152], ends: [[18, -152], [74, -62], [-40, -62]] }, veil: { turn: -4, size: 1.12, from: [38, -28], to: [100, -80], ends: [[121, 45], [100, -80], [-18, -124]] },
+  edge: { turn: -34, size: 1.12, from: [24, 0], to: [224, -44] }, katana: { turn: -32, size: 1.1, from: [24, 0], to: [264, -72] }, "short-sword": { turn: -28, size: 1.12, from: [20, 0], to: [161, -4] },
+  kunai: { turn: -12, size: 1.12, from: [12, 0], to: [126, -2] }, "twin-blades": { turn: -30, other: -58, size: 1.08, from: [18, 0], to: [149, -61] }, dagger: { turn: -14, size: 1, from: [12, 0], to: [118, -2] },
+  staff: { turn: -50.2, size: 1, from: [130, 0], to: [288, 0], ends: [[290, 0], [286, -58], [286, 58], [-212, 0]], hold: [158, -66] }, hammer: { turn: -26, size: 1.1, from: [70, 0], to: [174, 0], ends: [[160, 52], [164, -52], [-64, 6]], hold: [-46, -46] },
+  "mute-bell": { turn: 0, size: 1, from: [12, -80], to: [18, -152], ends: [[18, -152], [74, -62], [-40, -62]] }, veil: { turn: -4, size: 1.12, from: [40, -30], to: [106, -85], ends: [[138, 52], [106, -85], [-34, -140]] },
 };
 /** Hands and weapons are drawn as they are held in the first pose: where the hand is, and the angle of the forearm. */
 export function gripOf(look: PersonLook, side: "near" | "far"): { at: Point; angle: number } {

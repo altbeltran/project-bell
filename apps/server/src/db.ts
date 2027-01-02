@@ -40,7 +40,10 @@ export type Db = Kysely<Database>;
 export type Tx = Transaction<Database>;
 
 export function openDatabase(url: string, max = 10): Db {
-  return new Kysely<Database>({ dialect: new PostgresDialect({ pool: new pg.Pool({ connectionString: url, max }) }) });
+  const pool = new pg.Pool({ connectionString: url, max });
+  // A hosted database closes connections that nobody uses, for example when it goes to sleep. The next question opens a new one
+  pool.on("error", (error) => console.warn(`The database closed a connection: ${error.message}`));
+  return new Kysely<Database>({ dialect: new PostgresDialect({ pool }) });
 }
 
 /** True when the error is a unique-constraint violation, optionally on one named constraint. */

@@ -1,5 +1,6 @@
 import "pixi.js/unsafe-eval";
-import { AccessibilitySystem, Application, Container, Graphics, Sprite, Texture, isWebGLSupported } from "pixi.js";
+import { AccessibilitySystem, Container, Graphics, Sprite, Texture, isWebGLSupported } from "pixi.js";
+import type { Application } from "pixi.js";
 import { TOWNSFOLK, VILLAGERS } from "../art/cast.ts";
 import { ARENA, BRIDGES, CANAL, FALLS, KILNS, PERCH, PLACES, RING, ROUTES, SMOKE, polesOf, tallAt, walkAlong } from "../art/kagaribi.ts";
 import type { Step } from "../art/kagaribi.ts";
@@ -8,7 +9,7 @@ import { createActor, printsOf } from "../motion/actor.ts";
 import type { Actor, Prints } from "../motion/actor.ts";
 import { clamp, lerp } from "../motion/bend.ts";
 import { townMoves } from "../motion/clips/town.ts";
-import { closeSurface, openSurface, textureOf } from "./surface.ts";
+import { closeSurface, openSurface, textureOf, whenLost } from "./surface.ts";
 
 // Everything that moves in the village, on one canvas over the painting. Places are those of the painting, 1600 × 900, and
 // come from art/kagaribi.ts. Nothing here can be touched: the buttons lie above it. Whoever wants to see less movement gets
@@ -99,10 +100,10 @@ export class VillageLife {
   /** Gives null, and has told nobody anything, when there are no graphics to draw with. The still pictures of the page stay then. */
   static async open(host: HTMLElement, self: PersonLook, ears: Ears): Promise<VillageLife | null> {
     if (!isWebGLSupported()) return null;
-    const app = new Application(), w = host.clientWidth || 844, h = host.clientHeight || 475;
+    const w = host.clientWidth || 844, h = host.clientHeight || 475;
     // As sharp as the screen, up to a point: nobody sees more than five million dots, but every one of them costs power
     const resolution = Math.max(1, Math.min(devicePixelRatio || 1, 3, Math.sqrt(5e6 / (w * h))));
-    await openSurface(app, w, h, resolution);
+    const app = await openSurface(w, h, resolution);
     if (ears.gone()) { closeSurface(app); return null; }
     const life = new VillageLife(app, host, ears);
     void life.gather(self);
@@ -112,7 +113,7 @@ export class VillageLife {
     this.app = app; this.host = host; this.ears = ears;
     this.still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     app.canvas.setAttribute("aria-hidden", "true");
-    app.canvas.addEventListener("webglcontextlost", () => { if (!this.closed) ears.again(); }, { once: true });
+    whenLost(app, () => ears.again());
     host.append(app.canvas);
     this.people.sortableChildren = true;
     app.stage.addChild(this.low, this.people, this.high);
@@ -151,7 +152,8 @@ export class VillageLife {
       const size = zoom(tall), key = `${size} ${JSON.stringify(look)}`, known = wardrobe.get(key); met.add(key);
       await new Promise((r) => setTimeout(r, this.still || known ? 0 : 40));
       if (this.closed) return null;
-      const prints = known ?? (await printsOf(look, size)); wardrobe.set(key, prints);
+      // Without the aura: it is alive, and so it is no picture
+      const prints = known ?? (await printsOf({ ...look, aura: "none" }, size)); wardrobe.set(key, prints);
       const actor = await createActor(look, 1 / TALL, size, moves, prints);
       if (this.closed) { actor.destroy(); return null; }
       this.people.addChild(actor.root);

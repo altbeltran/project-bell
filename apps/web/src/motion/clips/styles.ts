@@ -1,9 +1,12 @@
 import type { Tool } from "../../art/rig.ts";
 import { compile } from "../pose.ts";
 import type { Clip, Compiled, Key, Pose } from "../pose.ts";
+import { backhand, bothPalms, chop, cleave, gust, lowHigh, oneAfterOther, roundhouse, scissors, thrust, twoCuts, twoStabs, upswing } from "./blows.ts";
 import { ACOLYTE, SMITH, THIEF, hammerSwing, muffledBlow, quickStab } from "./foes.ts";
-import { BLOCK, SHARED, STANCE } from "./shared.ts";
-import type { ClipName, OwnClip, RoofClip } from "./shared.ts";
+import { BLOCK, READY, SHARED, STANCE } from "./shared.ts";
+import type { BlowClip, ClipName, MirrorClip, OwnClip, RoofClip, SceneClip, SkillClip } from "./shared.ts";
+import { SKILL_CLIPS } from "./skills.ts";
+import { SCENES } from "./ultimates.ts";
 
 // How people fight with what they hold. A style is a stance, a blow of its own, and a few numbers that fit the shared
 // movements to the weapon. Legs and trunk come from shared.ts, so everybody lands and falls by the same rules.
@@ -23,6 +26,8 @@ export interface Style {
   turn: number | null;
   /** A blow with a leap in it is shown before it crosses the field, as foes do. All others run up first. */
   strike: Clip;
+  /** The next two blows with the same weapon. The third one is followed by the first again. */
+  more?: readonly [second: Clip, third: Clip];
   /** For actions that only these foes have. */
   own?: Partial<Record<OwnClip, Clip>>;
   /** Where the hands belong while the guard is up. */
@@ -122,13 +127,13 @@ const behind = (key: Key): Partial<Pose> => (key.t > 0.4 && key.t < 1.25 && key.
 const trailing = (hand: number) => (key: Key): Partial<Pose> => (key.armF === undefined ? {} : { handF: hand });
 
 export const STYLES: Record<StyleName, Style> = {
-  sword: { stance: { armN: -34, elbowN: 88, handN: 6, armF: 26, elbowF: 92 }, reach: 440, turn: 0, strike: SHARED.strike },
-  knife: { stance: { armN: -14, elbowN: 92, handN: 8, armF: 42, elbowF: 88 }, reach: 390, turn: 34, strike: stab },
-  twin: { stance: { armN: -36, elbowN: 84, handN: 4, armF: 46, elbowF: 70, handF: -8 }, reach: 390, turn: 0, strike: cross, change: { run: trailing(-70), walk: trailing(-40), dash: trailing(-60), jump: trailing(-30), charge: trailing(-120), victory: trailing(-30), defeat: trailing(20), dodge: trailing(20), "hit-heavy": trailing(4), cast: trailing(-40), "cast-heavy": trailing(-30) } },
-  fists: { stance: { armN: -22, elbowN: 124, handN: 0, armF: 48, elbowF: 88 }, reach: 330, turn: null, strike: punch(false), block: { armN: 50, elbowN: 118, armF: 62, elbowF: 104 } },
-  staff: { stance: { armN: -34, elbowN: 84, handN: -10, armF: 40, elbowF: 70 }, reach: 430, turn: -8, strike: smash(1, -8, -1), block: { armN: 26, elbowN: 88, handN: 20 }, steady: ["walk"], change: { special: behind } },
-  fan: { stance: { armN: -8, elbowN: 98, handN: 2, armF: 4, elbowF: 40 }, reach: 370, turn: 30, strike: sweep, block: { armN: 48, elbowN: 72, handN: 0 }, change: { cast: nearHand, "cast-heavy": (k) => (k.handN === undefined ? {} : { handN: 0 }) } },
-  palm: { stance: { armN: -12, elbowN: 104, handN: 0, armF: 46, elbowF: 74 }, reach: 330, turn: null, strike: punch(true), block: { armN: 66, elbowN: 60, armF: 78, elbowF: 40 }, change: { cast: nearHand } },
+  sword: { stance: { armN: -34, elbowN: 88, handN: 6, armF: 26, elbowF: 92 }, reach: 440, turn: 0, strike: SHARED.strike, more: [cleave, twoCuts] },
+  knife: { stance: { armN: -14, elbowN: 92, handN: 8, armF: 42, elbowF: 88 }, reach: 390, turn: 34, strike: stab, more: [backhand, twoStabs] },
+  twin: { stance: { armN: -36, elbowN: 84, handN: 4, armF: 46, elbowF: 70, handF: -8 }, reach: 390, turn: 0, strike: cross, more: [scissors, oneAfterOther], change: { run: trailing(-70), walk: trailing(-40), dash: trailing(-60), jump: trailing(-30), charge: trailing(-120), victory: trailing(-30), defeat: trailing(20), dodge: trailing(20), "hit-heavy": trailing(4), cast: trailing(-40), "cast-heavy": trailing(-30) } },
+  fists: { stance: { armN: -22, elbowN: 124, handN: 0, armF: 48, elbowF: 88 }, reach: 330, turn: null, strike: punch(false), more: [roundhouse, lowHigh], block: { armN: 50, elbowN: 118, armF: 62, elbowF: 104 } },
+  staff: { stance: { armN: -34, elbowN: 84, handN: -10, armF: 40, elbowF: 70 }, reach: 430, turn: -8, strike: smash(1, -8, -1), more: [upswing, thrust], block: { armN: 26, elbowN: 88, handN: 20 }, steady: ["walk"], change: { special: behind } },
+  fan: { stance: { armN: -8, elbowN: 98, handN: 2, armF: 4, elbowF: 40 }, reach: 370, turn: 30, strike: sweep, more: [chop, gust], block: { armN: 48, elbowN: 72, handN: 0 }, change: { cast: nearHand, "cast-heavy": (k) => (k.handN === undefined ? {} : { handN: 0 }) } },
+  palm: { stance: { armN: -12, elbowN: 104, handN: 0, armF: 46, elbowF: 74 }, reach: 330, turn: null, strike: punch(true), more: [bothPalms, roundhouse], block: { armN: 66, elbowN: 60, armF: 78, elbowF: 40 }, change: { cast: nearHand } },
   // Only foes fight like this
   thief: { stance: { y: 48, hip: 9, chest: 10, head: 1, armN: 30, elbowN: 66, handN: 4, armF: -24, elbowF: 96 }, reach: 390, turn: 34, strike: quickStab, own: THIEF, block: { armN: 40, elbowN: 98, handN: 30, armF: 54, elbowF: 84 } },
   maul: { stance: { armN: -30, elbowN: 118, handN: 76, armF: 30, elbowF: 84 }, reach: 400, turn: 26, strike: hammerSwing, own: SMITH, block: { armN: 30, elbowN: 96, handN: 26 }, steady: ["walk", "run", "dash", "jump", "dodge"] },
@@ -152,12 +157,16 @@ function fitted(name: ClipName, style: Style): Clip {
     }),
   };
 }
-export type Moves = Record<ClipName, Compiled> & Partial<Record<OwnClip | RoofClip, Compiled>>;
+export type Moves = Record<ClipName, Compiled> & Partial<Record<OwnClip | RoofClip | MirrorClip | SceneClip | SkillClip | BlowClip | "ready", Compiled>>;
 const made = new Map<StyleName, Moves>();
 export function movesOf(name: StyleName): Moves {
   const known = made.get(name); if (known) return known;
   const style = STYLES[name], stance: Pose = { ...STANCE, ...style.stance }, guard: Pose = { ...BLOCK, ...(style.turn === null ? { handN: 0 } : { handN: BLOCK.handN + style.turn }), ...style.block };
   const moves = Object.fromEntries((Object.keys(SHARED) as ClipName[]).map((clip) => [clip, compile(clip, fitted(clip, style), clip === "brace" || clip === "block" ? guard : stance)])) as Moves;
+  moves.ready = compile("ready", READY, stance);
+  // These are written for a sword as well, and so the hand turns as far as it does in the shared movements
+  for (const [clip, scene] of Object.entries({ ...SCENES, ...SKILL_CLIPS })) moves[clip as SceneClip | SkillClip] = compile(clip, { ...scene, keys: scene.keys.map((k) => (k.handN === undefined ? k : { ...k, handN: style.turn === null ? 0 : k.handN + style.turn })) }, stance);
+  for (const [i, blow] of (style.more ?? []).entries()) { const clip = (["second", "third"] as const)[i]!; moves[clip] = compile(clip, blow, stance); }
   for (const [clip, own] of Object.entries(style.own ?? {})) moves[clip as OwnClip] = compile(clip, own, stance);
   made.set(name, moves);
   return moves;

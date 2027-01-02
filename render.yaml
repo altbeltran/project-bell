@@ -1,0 +1,27 @@
+# The game on Render, with its database at Neon. README.md says how to set it up.
+# No secret belongs in here: Render asks for the values marked with "sync: false" when it creates the service.
+services:
+  - type: web
+    name: shadowtoll
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm run online
+    # A page, not /healthz: that one asks the database, which would then never get to sleep
+    healthCheckPath: /index.html
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: BEHIND_PROXY
+        value: "true"
+      # Where the database is, as its owner. Copied from Neon
+      - key: MIGRATION_DATABASE_URL
+        sync: false
+      # What newcomers have to type while the game is tested
+      - key: ACCESS_CODE
+        sync: false

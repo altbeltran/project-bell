@@ -8,6 +8,10 @@ const id = z.string().min(1).max(64);
 
 // ───────────── What the browser may ask for. Choices only: never an amount, a price or a result. ─────────────
 
+/** Continues a session, or starts a guest. While the game is tested, only those who know the code can start one. */
+export const OpenSession = z.object({ code: z.string().max(64).optional() });
+export type OpenSession = z.infer<typeof OpenSession>;
+
 /** Letters and digits, with single spaces, hyphens or apostrophes between them. */
 export const CharacterName = z.string().min(3, "Use at least 3 characters").max(16, "Use at most 16 characters")
   .regex(/^[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ0-9]*(?:[ '-][A-Za-zÀ-ÖØ-öø-ÿ0-9]+)*$/, "Use letters and numbers, starting with a letter")
@@ -122,7 +126,7 @@ export interface TurnResult {
 
 export type ErrorCode =
   | "bad_request" | "signed_out" | "not_found" | "illegal_action" | "turn_passed" | "already_fighting"
-  | "name_taken" | "not_allowed" | "not_enough_gold" | "too_many_requests" | "server_error";
+  | "name_taken" | "needs_code" | "not_allowed" | "not_enough_gold" | "too_many_requests" | "server_error";
 
 export interface ApiErrorBody {
   error: ErrorCode;

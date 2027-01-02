@@ -15,16 +15,16 @@ import { Bar, Conditions, ElementMark, GOOD, tint } from "./bits.tsx";
 import { Face, Gold, Person, heroLook } from "./pieces.tsx";
 import type { Game } from "./pieces.tsx";
 import { Result } from "./Result.tsx";
-import { isFast, setFast as saveFast, useAudible } from "./Settings.tsx";
+import { useAudible } from "./Settings.tsx";
 import { Gauge } from "./Shell.tsx";
 import { JutsuSign, Sign } from "./Sign.tsx";
 import { StageView } from "./StageView.tsx";
-import { Versus } from "./Versus.tsx";
+import { PARTING, Versus } from "./Versus.tsx";
 
 /** How many turns ahead the bar looks. In a big team it has to reach past everybody. */
 const aheadOf = (setup: BattleSetup) => Math.max(8, setup.fighters.length + 4);
 /** The more people take a turn before you do, the faster they move. */
-const paceOf = (setup: BattleSetup, fast: boolean) => (fast ? 1.8 : 1) * (1 + Math.max(0, setup.fighters.length - 4) * 0.14);
+const paceOf = (setup: BattleSetup) => 1 + Math.max(0, setup.fighters.length - 4) * 0.14;
 /** The key of an action depends on its place on the screen, so it stays the same when more jutsu are learned. */
 const ART_KEYS = "1234", GIFT_KEYS = "5678", KIND_KEYS: Partial<Record<ActionDef["kind"], string>> = { strike: "q", guard: "w", charge: "e", ultimate: "r" };
 /** What everybody can always do. Fights that began before Dodge and Charge existed still have Guard. */
@@ -102,13 +102,14 @@ export function Battle({ game, start, opening, resumed, onLeave }: Props) {
   const [aim, setAim] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(resumed ? "Welcome back. Your fight continues." : null);
   const [spoken, setSpoken] = useState("");
-  const [fast, setFast] = useState(isFast);
   const [log, setLog] = useState<LogEntry[]>([]), [reading, setReading] = useState(false);
   const audible = useAudible();
   const [places, setPlaces] = useState<Record<string, Place>>({}), [called, setCalled] = useState<Call | null>(null);
   /** The fighters are presented first, while the stage gets ready behind the picture. */
   // Who returns to a fight sees the field at once, and the fighters as soon as they are drawn
   const [presenting, setPresenting] = useState(!resumed), [returning, setReturning] = useState(resumed), presented = useRef<() => void>(() => {});
+  /** The picture is opening, and the field can already be seen through it. */
+  const [parting, setParting] = useState(false);
   const stage = useRef<Stage | null>(null), gone = useRef(false), skipped = useRef(false), leaving = useRef<HTMLDialogElement>(null);
   const field = useRef<HTMLElement>(null), vitals = useRef<HTMLElement>(null), corner = useRef<HTMLDivElement>(null);
 
@@ -186,6 +187,8 @@ export function Battle({ game, start, opening, resumed, onLeave }: Props) {
     setBusy(false);
     if (next.result) {
       setOver(true);
+      // The fight is over, so the village can already be heard. It goes on when they get there
+      sound.setMood("village");
       if (next.result.winner !== "draw") sound.play(next.result.winner === you.side ? "won" : "lost");
     } else {
       const full = (b: BattleView) => b.state.fighters.some((f) => f.id === seat && f.gauge >= RULES.gaugeMax);
@@ -195,6 +198,7 @@ export function Battle({ game, start, opening, resumed, onLeave }: Props) {
 
   useEffect(() => {
     gone.current = false;
+    sound.setMood(setup.fighters.some((f) => f.boss) ? "boss" : "battle");
     return () => { gone.current = true; };
   }, []);
   const onReady = async (s: Stage | null) => {
@@ -208,12 +212,13 @@ export function Battle({ game, start, opening, resumed, onLeave }: Props) {
       s.onNight = (dark) => { field.current?.toggleAttribute("data-night", dark); };
       s.onLayout = setPlaces;
       s.layout();
-      s.speed = paceOf(setup, fast);
+      s.speed = paceOf(setup);
       s.onPick = (id) => { setAim(id); sound.play("press"); };
     }
     if (presenting && !document.hidden) await new Promise<void>((done) => { presented.current = done; if (shut.current) done(); });
     setPresenting(false);
     if (gone.current) return;
+    if (presenting && !document.hidden && !matchMedia("(prefers-reduced-motion: reduce)").matches) { setParting(true); setTimeout(() => setParting(false), PARTING); }
     setReturning(false);
     if (s) {
       if (resumed) s.sync(start.state.fighters);
@@ -246,6 +251,8 @@ export function Battle({ game, start, opening, resumed, onLeave }: Props) {
     setBusy(true);
     setNotice(null);
     setQueue(timeline(setup, state, reach, { actor: seat, action: a.id, target: at }));
+    // The answer takes a moment. Until then they are seen getting ready, and nothing more
+    stage.current?.brace(seat);
     try {
       const { battle: next, events } = await api.turn(battle.id, { turn: battle.turn, action: a.id, target: at });
       await show(events, next);
@@ -368,9 +375,6 @@ export function Battle({ game, start, opening, resumed, onLeave }: Props) {
         <img className="mark" src="/art/brand/name.webp" alt="" draggable={false} />
         <div className="tools">
           <button className="tool" aria-pressed={reading} title="Fight log" onClick={() => setReading(!reading)}><Sign id="log" /><span className="caption">Log</span></button>
-          <button className="tool" aria-pressed={fast} title="Animation speed" onClick={() => { const f = !fast; setFast(f); saveFast(f); if (stage.current) stage.current.speed = paceOf(setup, f); }}>
-            <b aria-hidden="true">{fast ? "2×" : "1×"}</b><span className="caption">Speed</span>
-          </button>
           <button className="tool" aria-pressed={audible} title="Sound" onClick={() => sound.toggle()}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" />{audible ? <path className="line" d="M16 9q2 3 0 6m3-9q4 6 0 12" /> : <path className="line" d="m16 9 6 6m0-6-6 6" />}</svg>
             <span className="caption">Sound</span>
@@ -426,7 +430,7 @@ export function Battle({ game, start, opening, resumed, onLeave }: Props) {
         </section>
         <ActionBar entries={ahead} seat={seat} team={team} cast={cast} names={names} preview={ahead !== queue} yours={choosing} laps={laps} racing={racing} />
       </div>
-      {presenting && <Versus title={nameOf(start.encounter)} arena={arena} setup={setup} cast={cast} onDone={() => { shut.current = true; presented.current(); }} />}
+      {(presenting || parting) && <Versus title={nameOf(start.encounter)} arena={arena} setup={setup} cast={cast} level={game.hero.level} parting={parting} onDone={() => { shut.current = true; presented.current(); }} />}
 
       <p className="sr-only" aria-live="polite">{spoken}</p>
 
@@ -458,7 +462,7 @@ function ActionBar({ entries, seat, team, cast, names, preview, yours, laps, rac
   const room = size.wide - size.pin, steps = pins.reduce<number[]>((all, e, n) => [...all, n ? Math.max(all[n - 1]! + size.pin * 0.86, ((e.at - now) / BAR_TIME) * room) : 0], []), squeeze = Math.min(1, room / Math.max(1, steps.at(-1) ?? 1));
   return (
     <div className={`action-bar${racing ? " racing" : ""}`}>
-      <span className="start" aria-hidden="true"><Sign id="bell" /></span>
+      <span className="rail-start" aria-hidden="true"><Sign id="bell" /></span>
       <div className="track" ref={track} aria-hidden="true">
         {pins.map((e, n) => {
           const { look, side, mine } = cast.find((c) => c.id === e.fighter)!, number = side === 1 && numberIn(names[e.fighter]!);

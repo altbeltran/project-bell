@@ -7,6 +7,8 @@ import { BALL, RAD, bendCloth, bendLimb, bendToes, evenly, gridOf, turned } from
 import { HELD, bladeAt, gripOf, holdOn } from "../src/motion/blade.ts";
 import { BLOCK, SHARED, STANCE, STYLES, STYLE_OF, beastMoves, movesFor, movesOf } from "../src/motion/clips.ts";
 import type { ClipName, Move, StyleName } from "../src/motion/clips.ts";
+import { SKILL_CLIPS } from "../src/motion/clips/skills.ts";
+import { SCENES } from "../src/motion/clips/ultimates.ts";
 import { CHANNELS, sample } from "../src/motion/pose.ts";
 import type { Clip, Compiled, Pose } from "../src/motion/pose.ts";
 import { GROUND, ankleOf, solve } from "../src/motion/skeleton.ts";
@@ -96,10 +98,13 @@ describe("the clips", () => {
       expect(times, what).toEqual([...times].sort((a, b) => a - b));
       for (const t of [...times, ...faces.map((f) => f.from), ...(clip.hold ? [] : faces.map((f) => f.to)), ...(trail ?? [])]) holds(t >= 0 && t <= length, () => `${what}: ${t} is outside`);
       const count = (mark: string) => marks.filter((m) => m.mark === mark).length;
-      if (name === "strike" || name === "special") expect(count("impact"), what).toBe(1);
+      if (["strike", "second", "third", "special"].includes(name)) expect(count("impact"), what).toBe(1);
+      // Whatever lands before the blow that counts also lands before it in time
+      if (count("graze") && count("impact")) expect(Math.max(...marks.filter((m) => m.mark === "graze").map((m) => m.t)), what).toBeLessThan(marks.find((m) => m.mark === "impact")!.t - 0.1);
+      if (name in SKILL_CLIPS) { expect(count("release") + count("impact"), what).toBeGreaterThan(0); continue; }
       if (name === "cast" || name === "cast-heavy" || name === "seal") expect(count("release"), what).toBe(1);
       // An attack that only one foe has ends either in a blow or in something that is sent off
-      if (!(name in SHARED)) expect(count("release") + count("impact"), what).toBe(1);
+      if (!(name in SHARED) && !(name in SCENES) && name !== "ready") expect(count("release") + count("impact"), what).toBe(1);
     }
   });
   it("move at a speed that a body can have, except in a blow", () => {
@@ -169,6 +174,17 @@ describe("the animator", () => {
     a.play("brace"); a.rest("block"); expect(a.playing).toBe("brace"); run(0.5); expect(a.playing).toBe("block");
     a.play("strike"); a.rest("idle"); expect(a.playing).toBe("strike"); run(1); expect(a.playing).toBe("idle");
   });
+  it("lets an arm that swings swing on when something else begins, and comes to where it should be", () => {
+    for (const [first, at, then] of [["run", 0.21, "idle"], ["dash", 0.27, "strike"], ["jump", 0.2, "idle"], ["cast", 0.35, "hit"]] as const) {
+      const a = new Animator(COMPILED, "idle"), dt = 1 / 240, fade = 0.14; a.play(first, { fade: 0 }); for (let t = 0; t < at; t += dt) a.update(dt);
+      const one = { ...a.pose }; a.update(dt); const two = { ...a.pose }; a.play(then, { fade }); near(a.pose, two, 1e-6, `${first} to ${then}`); a.update(dt);
+      // Faster than that nobody is thrown, and feet stay where they are
+      for (const c of ["chest", "armN", "elbowN", "armF"] as const) { const was = (two[c] - one[c]) / dt, is = (a.pose[c] - two[c]) / dt; if (Math.abs(was) < 600) expect(Math.abs(is - was), `${first} to ${then}: ${c} goes from ${was.toFixed(0)} to ${is.toFixed(0)}`).toBeLessThan(160); }
+      for (let t = 0; t < fade; t += dt) a.update(dt);
+      near(a.pose, sample(COMPILED[then]!, a.time), 1e-6, then);
+    }
+  });
+  it("waits on its toes, and never for longer than it is told to", () => { const a = new Animator(COMPILED, "idle"); a.rest("ready", 0.2); expect(a.playing).toBe("ready"); a.play("strike"); a.rest("idle"); for (let t = 0; t < 2; t += 1 / 60) a.update(1 / 60); expect(a.playing).toBe("idle"); });
 });
 
 describe("bending", () => {

@@ -2,6 +2,7 @@ import type { Appearance } from "@bell/content";
 import type { Element } from "@bell/engine";
 import { GOLD, dark, light, limb } from "./pen.ts";
 import type { Pen, Point } from "./pen.ts";
+import { FIRE, stillFire } from "./fire.ts";
 import { ELEMENT_COLOR } from "./palette.ts";
 
 // Light, wind and water around a ninja. Decoration only: a fight never asks about it. Auras have no ink line, because
@@ -15,28 +16,21 @@ const halo = (p: Pen, color: string, strength = 0.5) =>
 
 // ───────────── Flames ─────────────
 
-/** Tongues that rise from the ground around the body. Root in the middle, reach, half the width at the root, and bend. */
-const TONGUES: readonly (readonly [x: number, y: number, tx: number, ty: number, w: number, bend: number])[] = [
-  [96, 690, 52, 520, 30, -0.16], [140, 694, 84, 396, 38, -0.14], [176, 690, 118, 268, 44, -0.12], [214, 690, 172, 130, 50, -0.08], [252, 690, 262, 60, 56, 0.05], [292, 690, 338, 140, 50, 0.09], [328, 690, 392, 274, 44, 0.12], [362, 692, 424, 412, 36, 0.14], [398, 690, 440, 536, 26, 0.16],
-];
-/** One tongue: two roots, a tip, and how far it bends. */
-type Tongue = readonly [ax: number, ay: number, tx: number, ty: number, bx: number, by: number, bend: number];
-const lick = ([ax, ay, tx, ty, bx, by, bend]: Tongue): string => {
-  const mx = (ax + bx) / 2, my = (ay + by) / 2, side = (x: number, y: number) => `${(x + (tx - x) * 0.5 - (ty - my) * bend + (x - mx) * 0.7).toFixed(1)} ${(y + (ty - y) * 0.5 + (tx - mx) * bend + (y - my) * 0.7).toFixed(1)}`, s = (x: number, y: number) => `${x.toFixed(1)} ${y.toFixed(1)}`;
-  return `M${s(ax, ay)}Q${side(ax, ay)} ${s(tx, ty)}Q${side(bx, by)} ${s(bx, by)}Z`;
-};
-const tongues = (k: number, wide: number): Tongue[] => TONGUES.map(([x, y, tx, ty, w, bend]) => [x - w * wide, y, x + (tx - x) * (0.5 + k * 0.5), y + (ty - y) * k, x + w * wide, y, bend]);
+/** One moment of the living fire, in its four colours. */
+const burn = (p: Pen, shapes: readonly string[], opacity = 1) => p.add(`<g transform="translate(248 700)" fill-rule="evenodd"${opacity < 1 ? ` opacity="${opacity}"` : ""}>${shapes.map((d, i) => `<path d="${d}" fill="${FIRE[i]}"/>`).join("")}</g>`);
+/** Sparks above it: place and size. */
+const SPARKS = [[64, 330, 1], [118, 150, 0.8], [404, 196, 0.9], [436, 372, 1.1], [356, 64, 0.7], [44, 470, 0.8], [170, 62, 0.6], [452, 512, 0.7]] as const;
 const flames: Aura = {
   behind: (p) => {
     halo(p, ELEMENT_COLOR.ember);
     // Fire has no lower edge: it thins out where it touches the ground
-    p.add(`<linearGradient id="ground" gradientUnits="userSpaceOnUse" x1="0" y1="636" x2="0" y2="706"><stop stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><mask id="fire" maskUnits="userSpaceOnUse" x="0" y="0" width="480" height="720"><rect width="480" height="720" fill="url(#ground)"/></mask><g mask="url(#fire)">`);
-    for (const [k, wide, fill, o] of [[1, 1, "#e8451f", 0.72], [0.78, 0.74, "#ff8a2e", 0.85], [0.54, 0.5, "#ffd05e", 0.9]] as const) for (const l of tongues(k, wide)) glow(p, lick(l), fill, o);
+    p.add(`<linearGradient id="ground" gradientUnits="userSpaceOnUse" x1="0" y1="672" x2="0" y2="702"><stop stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><mask id="fire" maskUnits="userSpaceOnUse" x="0" y="0" width="480" height="720"><rect width="480" height="720" fill="url(#ground)"/></mask><g mask="url(#fire)">`);
+    burn(p, stillFire().body, 0.94);
     p.add("</g>");
   },
   before: (p) => {
-    for (const [x, y, s] of [[74, 330, 1], [128, 196, 0.8], [392, 220, 0.9], [420, 372, 1.1], [350, 92, 0.7], [60, 470, 0.8], [180, 96, 0.6]] as const) p.add(`<path transform="translate(${x} ${y}) scale(${s})" d="M0 -16C10 -4 10 8 0 14C-10 8 -6 -2 0 -16Z" fill="#ff9a3a"/><path transform="translate(${x} ${y + 3}) scale(${s * 0.5})" d="M0 -16C10 -4 10 8 0 14C-10 8 -6 -2 0 -16Z" fill="#ffe9a0"/>`);
-    for (const l of [[96, 704, 78, 628, 122, 704, -0.14], [150, 706, 142, 650, 176, 706, 0.12], [300, 706, 316, 646, 330, 706, 0.12], [360, 704, 384, 616, 392, 704, 0.14]] as const) { glow(p, lick(l), "#ff8a2e", 0.9); glow(p, lick([l[0] + 6, l[1], l[2] + (l[4] - l[0]) * 0.1, l[3] + 28, l[4] - 6, l[5], l[6]]), "#ffd05e", 0.95); }
+    for (const [x, y, s] of SPARKS) p.add(`<g transform="translate(${x} ${y}) rotate(${(x % 7) * 5 - 15}) scale(${s})"><path d="M0 -17L5 0L0 13L-5 0Z" fill="#ffb038"/><path d="M0 -9L2.4 0L0 6L-2.4 0Z" fill="#fff4c9"/></g>`);
+    burn(p, stillFire().ring);
   },
 };
 

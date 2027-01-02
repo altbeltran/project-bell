@@ -1,5 +1,6 @@
 import { drawSword } from "./blades.ts";
-import { swordOf } from "./weapons.ts";
+import { gauntlet } from "./hands.ts";
+import { drawFan, drawTalisman, swordOf } from "./weapons.ts";
 import { ITEMS } from "@bell/content";
 import type { ItemDef, Slot } from "@bell/content";
 import { GOLD, PAPER, Pen, dark, svg } from "./pen.ts";
@@ -51,6 +52,8 @@ export const SIGN = {
   missions: "p:M10 6H36Q41 6 41 11V14H34V37Q34 42 29 42H12Q7 42 7 37V35H14V11Q14 6 10 6Z|d:M18 14H30V17H18ZM18 21H30V24H18ZM18 28H26V31H18Z",
   ninja: "p:M24 4C36 4 41 13 41 24C41 36 33 44 24 44C15 44 7 36 7 24C7 13 12 4 24 4Z|d:M11 19Q24 14 37 19Q38 25 35 28Q24 24 13 28Q10 25 11 19Z|p:M15 21L22 23L16 25ZM33 21L26 23L32 25Z",
   gear: "p:M30 4L44 18L38 24L34 20L18 36L12 30L28 14L24 10Z|p:M10 32L16 38L8 46L2 40Z",
+  duel: "p:M4 3L14 7L34 29L29 34L7 14Z|p:M44 3L34 7L26 16L31 21L41 14ZM21 21L14 29L19 34L26 26Z|t:M37 25L41 29L29 41L25 37ZM11 25L7 29L19 41L23 37Z|p:M36 36L40 32L46 42L42 46ZM12 36L8 32L2 42L6 46Z",
+  puppet: "s:M24 11V4|t:M24 1A4 4 0 1 0 24 9A4 4 0 1 0 24 1Z|p:M12 11H36Q41 11 41 16V29Q41 44 24 44Q7 44 7 29V16Q7 11 12 11Z|d:M13 20H21V26H13ZM27 20H35V26H27ZM17 33H31V36H17Z|t:M1 20H5V30H1ZM43 20H47V30H43Z",
   training: "s:M24 5A19 19 0 1 0 24 43A19 19 0 1 0 24 5ZM24 14A10 10 0 1 0 24 34A10 10 0 1 0 24 14Z|p:M24 20A4 4 0 1 0 24 28A4 4 0 1 0 24 20Z",
   map: "p:M3 11L17 5L31 11L45 5V37L31 43L17 37L3 43Z|n:M17 6V37M31 11V42|t:M24 12C31 12 34 17 33 22C32 27 27 30 24 35C21 30 16 27 15 22C14 17 17 12 24 12Z|d:M24 17A4 4 0 1 0 24 25A4 4 0 1 0 24 17Z",
   jutsu: "s:M24 4A20 20 0 1 0 24 44A20 20 0 1 0 24 4Z|t:M25 9C27 18 36 21 36 30A12 9 0 0 1 12 30C12 25 16 23 17 18C18 22 20 23 22 23C21 18 22 13 25 9Z",
@@ -102,24 +105,12 @@ export const SLOT_SIGN: Record<Slot, SignId> = { weapon: "weapon", head: "head",
 
 // ───────────── Items, 96 × 96 ─────────────
 
-const FORGED = [{ metal: "#a9b0c2", grip: "#5a4a6e", trim: "#8a7350" }, { metal: "#c3cad8", grip: "#8c2f36", trim: GOLD }, { metal: "#ffd9a0", grip: "#7a2618", trim: "#ff7a2d" }] as const;
-type Metal = (typeof FORGED)[number];
-
-const WEAPON: Record<string, (p: Pen, m: Metal, tier: number) => void> = {
+const WEAPON: Record<string, (p: Pen, tier: number) => void> = {
   // The same sword as in the hand
-  edge: (p, _, tier) => { const s = swordOf({ tool: "edge", tier: tier + 1, colors: ["#b8323a", GOLD] })!; p.group("translate(25 65) rotate(-40) scale(.375)", () => drawSword(p, { ...s, wide: s.wide * 1.35, slim: s.slim * 1.35, handle: { ...s.handle, wide: 19, diamonds: 3 }, ink: 2.3 })); },
-  weaver: (p, m) => {
-    for (const [x, y, r] of [[34, 52, -20], [62, 52, 18], [48, 46, 0]] as const) p.group(`translate(${x} ${y}) rotate(${r})`, () => p.shape("M-13 -34H13V34L7 29L0 34L-7 29L-13 34Z", PAPER, [["M-14 -34H-5V36H-14Z", dark(PAPER, 0.28)]], 3));
-    p.line("M48 20V60M40 30H56M42 42H54", 4, m.trim).shape("M48 46L56 56L48 66L40 56Z", m.grip, [], 2.2);
-  },
-  veil: (p, m) => {
-    p.shape("M48 82L8 40C20 14 76 14 88 40Z", m.grip, [["M48 82L8 40C12 32 18 26 26 22Z", dark(m.grip, 0.42)], ["M12 42C26 22 70 22 84 42L78 48C66 32 30 32 18 48Z", m.trim]]);
-    p.line("M48 82L22 26M48 82L36 21M48 82V20M48 82L60 21M48 82L74 26", 2.4).line("M48 82L10 41M48 82L86 41", 5).line("M48 82L10 41M48 82L86 41", 2.6, m.metal).dot(48, 82, 5, m.trim, 5, 2.4);
-  },
-  warden: (p, m) => {
-    p.shape("M24 84L20 54Q18 44 26 38V22Q26 14 34 14H62Q74 14 76 26V44Q76 54 68 58L64 84Z", m.metal, [["M16 84V40Q24 44 28 58L32 88H16Z", dark(m.metal, 0.42)], ["M30 20Q34 16 40 16H60Q70 18 72 26Q60 20 30 26Z", "#ffffff", 0.45]]);
-    p.line("M38 15V40M50 14V41M62 15V41M26 41H74", 3.2).shape("M22 62H67L66 70H23Z", m.grip, [], 2.6).shape("M22 76H66L65 83H24Z", m.grip, [], 2.6).dot(48, 52, 5, m.trim, 5, 2.4);
-  },
+  edge: (p, tier) => { const s = swordOf({ tool: "edge", tier: tier + 1, colors: ["#b8323a", GOLD] })!; p.group("translate(25 69) rotate(-38) scale(.335)", () => drawSword(p, { ...s, wide: s.wide * 1.35, slim: s.slim * 1.35, handle: { ...s.handle, wide: 19, diamonds: 3 }, ink: 2.3 })); },
+  weaver: (p, tier) => { for (const [x, y, r] of [[32, 54, -22], [64, 54, 20], [48, 46, 0]] as const) p.group(`translate(${x} ${y}) rotate(${r}) scale(.84)`, () => drawTalisman(p, { tier: tier + 1, colors: ["#b8323a", GOLD] }, 1.2)); },
+  veil: (p, tier) => { p.group("translate(36 72) rotate(-20) scale(.415)", () => drawFan(p, { tier: tier + 1, colors: ["#b8323a", GOLD] }, 1.5)); },
+  warden: (p, tier) => { p.group("translate(45 47) rotate(-58) scale(.54)", () => gauntlet(p, { tier: tier + 1, colors: ["#b8323a", GOLD] }, false, 1.35)); },
 };
 
 const PIECE: Record<string, (p: Pen) => void> = {
@@ -133,7 +124,7 @@ const PIECE: Record<string, (p: Pen) => void> = {
 
 function drawItem(item: ItemDef): string {
   const p = new Pen(item.id);
-  if (item.discipline) { const tier = { common: 0, fine: 1, rare: 2 }[item.rarity]; WEAPON[item.discipline]!(p, FORGED[tier]!, tier); } else PIECE[item.id]?.(p);
+  if (item.discipline) { const tier = { common: 0, fine: 1, rare: 2 }[item.rarity]; WEAPON[item.discipline]!(p, tier); } else PIECE[item.id]?.(p);
   return svg(p.out, "0 0 96 96");
 }
 /** What a mission pays, besides items. */

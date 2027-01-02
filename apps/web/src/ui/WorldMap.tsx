@@ -51,7 +51,7 @@ export function WorldMap({ game }: { game: Game }) {
         )}
         <Failure>{error}</Failure>
         {stage?.place === chosen ? <button className="button gold" disabled={busy} onClick={() => run(() => game.fight(api.setOut))}>{busy ? "Setting out…" : `Set out: ${stage.name}`}</button>
-          : chosen === "village" ? <a className="button gold" href="#/village">Return to the village</a> : chosen === "training-yard" ? <a className="button" href="#/training">Practise here</a> : null}
+          : chosen === "village" ? <a className="button gold" href="#/village">Return to the village</a> : chosen === "training-yard" ? <a className="button" href="#/training/practice">Practise here</a> : null}
       </section>
     </div>
   );

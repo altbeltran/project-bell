@@ -10,9 +10,9 @@ import type { AppOptions } from "../src/app.ts";
 import { openDatabase } from "../src/db.ts";
 import type { Db } from "../src/db.ts";
 
-export async function startApp(limits: AppOptions["limits"] = { requests: 100_000, sessions: 100_000 }): Promise<{ app: FastifyInstance; db: Db; stop: () => Promise<void> }> {
+export async function startApp(limits: AppOptions["limits"] = { requests: 100_000, sessions: 100_000 }, accessCode?: string): Promise<{ app: FastifyInstance; db: Db; stop: () => Promise<void> }> {
   const db = openDatabase(inject("appUrl"), 20);
-  const app = await buildApp({ db, production: false, log: false, limits });
+  const app = await buildApp({ db, production: false, log: false, limits, accessCode });
   return { app, db, stop: async () => { await app.close(); await db.destroy(); } };
 }
 

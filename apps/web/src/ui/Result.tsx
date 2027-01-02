@@ -6,6 +6,7 @@ import { api } from "../api.ts";
 import { VILLAGERS, bodyOf } from "../art/cast.ts";
 import { sound } from "../audio/sound.ts";
 import { disciplineOf, sameAgain, sameTeam } from "../playback.ts";
+import { roomAfter } from "../team.ts";
 import { Bar } from "./bits.tsx";
 import { Rewards } from "./Missions.tsx";
 import { Face, Failure, Leaves, Person, Scroll, heroLook, pointsLeft, progressOf, useTask } from "./pieces.tsx";
@@ -40,7 +41,7 @@ export function Result({ battle, game, onLeave }: { battle: BattleView; game: Ga
       {won && <Leaves />}
       <div className="champion"><Person look={{ ...heroLook(game.me, hero, { discipline: disciplineOf(you) ?? hero.discipline, elements: you.elements }), mood: won ? "joy" : draw ? "focus" : "hurt" }} /></div>
       <h2 id="outcome" tabIndex={-1}>{won ? "Victory" : draw ? "Draw" : "Defeat"}</h2>
-      <p className="eyebrow">{mission ? mission.name + (mission.stages.length > 1 ? `, stage ${part!.stage + 1} of ${mission.stages.length}` : "") : `Practice: ${format ? `${format.name} ${format.id}` : encounterById(battle.encounter)?.name ?? "sparring"}`}</p>
+      <p className="eyebrow">{mission ? mission.name + (mission.stages.length > 1 ? `, stage ${part!.stage + 1} of ${mission.stages.length}` : "") : format ? `Against the AI: ${format.name} ${format.id}` : `Practice: ${encounterById(battle.encounter)?.name ?? "sparring"}`}</p>
       <Scroll className="spoils">
         {story ? <>
           <blockquote><Face of={{ person: VILLAGERS[mission.from] }} /><p>{mission.after}<cite>{PEOPLE[mission.from].name}</cite></p></blockquote>
@@ -59,7 +60,7 @@ export function Result({ battle, game, onLeave }: { battle: BattleView; game: Ga
       </Scroll>
       <Failure>{error}</Failure>
       <div className={`row${forward || then ? "" : " one"}`}>
-        <button className={`button${forward || then ? "" : " gold"}`} disabled={busy} onClick={() => run(() => onLeave(mission ? "village" : "training"))}>{mission ? "Return to the village" : "Choose another fight"}</button>
+        <button className={`button${forward || then ? "" : " gold"}`} disabled={busy} onClick={() => run(() => onLeave(mission ? "village" : roomAfter(battle.encounter)))}>{mission ? "Return to the village" : "Choose another fight"}</button>
         {!forward && then && <button className="button gold" disabled={busy} onClick={() => run(() => onLeave(then.to))}>{then.words}</button>}
         {forward && <button className="button gold" disabled={busy} onClick={again}>{busy ? "One moment…" : next ? `Next: ${next.name}` : team ? "New rivals" : won ? "Fight again" : "Try again"}</button>}
       </div>

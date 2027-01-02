@@ -98,7 +98,7 @@ async function yard(): Promise<void> {
     const { stage, you, foes } = scene, { def, list } = roles(c, you, foes);
     text.textContent = `${def.name}${def.element ? `, ${ELEMENT_NAMES[def.element]}` : ""}${def.target === "self" ? ", for oneself" : ""}`;
     stage.speed = speed;
-    sound.enabled = noise; if (noise) sound.unlock();
+    sound.paused = !noise; if (noise) sound.unlock();
     for (const [i, e] of list.entries()) await stage.play(e, list.slice(i + 1));
     await new Promise((r) => setTimeout(r, 900 / speed));
     stage.sync([...[you, ...foes].map((f) => ({ id: f.id, ring: null, shield: 0, statuses: [], announced: null, heat: 0, hp: 1 }))] as never);

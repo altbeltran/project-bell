@@ -1,5 +1,6 @@
 import "pixi.js/unsafe-eval";
-import { AccessibilitySystem, Application, Container, Graphics, Sprite, Texture, isWebGLSupported } from "pixi.js";
+import { AccessibilitySystem, Container, Graphics, Sprite, Texture, isWebGLSupported } from "pixi.js";
+import type { Application } from "pixi.js";
 import type { Key } from "../fx/books.ts";
 import { TONES } from "../fx/brush.ts";
 import type { AuraId } from "../art/auras.ts";
@@ -13,7 +14,7 @@ import { Aura, TONE_OF } from "./aura.ts";
 import { COURSES, HOME, TALL, lasts, momentOf } from "./course.ts";
 import type { CourseId } from "./course.ts";
 import { Library } from "./library.ts";
-import { closeSurface, openSurface } from "./surface.ts";
+import { closeSurface, openSurface, whenLost } from "./surface.ts";
 
 // The roof of the main menu, alive. The ninja comes over the roofs of Kagaribi, lands in front of the viewer, and has
 // something to do for as long as somebody looks, without a sound and without being asked. One canvas over the painting, which is 1600 × 900. The ways are in
@@ -70,18 +71,18 @@ export class RoofLife {
   /** Gives null when there are no graphics to draw with. The still picture of the page stays then. */
   static async open(host: HTMLElement, look: PersonLook, aura: AuraId, ears: Ears): Promise<RoofLife | null> {
     if (!isWebGLSupported()) return null;
-    const app = new Application(), w = host.clientWidth || 844, h = host.clientHeight || 475;
+    const w = host.clientWidth || 844, h = host.clientHeight || 475;
     const resolution = Math.max(1, Math.min(devicePixelRatio || 1, 3, Math.sqrt(3.2e6 / (w * h))));
     const zoom = (HOME.tall / TALL) * (w / 1600) * resolution * 1.1;
     // The aura of the picture stands still. This one does not
-    const [, actor] = await Promise.all([openSurface(app, w, h, resolution), createActor({ ...look, aura: "none" }, 1 / TALL, zoom, roofMoves(look.tool))]);
+    const [app, actor] = await Promise.all([openSurface(w, h, resolution), createActor({ ...look, aura: "none" }, 1 / TALL, zoom, roofMoves(look.tool))]);
     if (ears.gone()) { actor.destroy(); closeSurface(app); return null; }
     return new RoofLife(app, host, ears, actor, aura);
   }
   private constructor(app: Application, host: HTMLElement, ears: Ears, actor: Actor, aura: AuraId) {
     this.app = app; this.host = host; this.ears = ears; this.actor = actor; this.aura = new Aura(aura); this.tone = toneOf(aura); this.made = host.clientWidth / 1600;
     app.canvas.setAttribute("aria-hidden", "true");
-    app.canvas.addEventListener("webglcontextlost", () => { if (!this.closed) ears.again(); }, { once: true });
+    whenLost(app, () => ears.again());
     host.append(app.canvas);
     // Effects are drawn for a canvas where somebody is 205 units tall. Here they are a good deal larger
     this.library = new Library(Math.min(2, this.made * app.renderer.resolution * 2.2), ["none/dust", `${this.tone}/burst`, `${this.tone}/rise`], (t) => app.renderer.texture.initSource(t.source));
@@ -96,6 +97,18 @@ export class RoofLife {
     app.ticker.maxFPS = 60; app.ticker.add((t) => this.frame(Math.min(t.deltaMS, 50) / 1000));
     void actor.loadFaces(() => new Promise((done) => setTimeout(done, 60)));
     void this.live(ears.ready());
+  }
+
+  /** Another aura for the same ninja. They call it up at once, wherever they are in what they do. */
+  wear(id: AuraId): void {
+    if (this.closed || id === this.aura.kind) return;
+    const { power } = this.aura; this.aura.destroy();
+    this.aura = new Aura(id); this.aura.power = power * 0.4; this.aura.addTo(this.under, this.over); this.tone = toneOf(id);
+    void this.library.hurry([`${this.tone}/rise`, `${this.tone}/burst`]);
+    if (this.trip || !this.blaze) return;
+    this.blaze = 1.9; this.scare();
+    void this.wait(0.25).then(() => { if (!this.closed && !this.trip) this.show(`${this.tone}/rise`, HOME.x, HOME.y, 1.9, this.under); });
+    void this.wait(1.1).then(() => { if (!this.closed && !this.trip && this.aura.kind === id) this.blaze = STEADY; });
   }
 
   private layout(): void {
@@ -194,7 +207,7 @@ export class RoofLife {
     const size = HOME.tall / TALL;
     for (const g of [this.aura.behind, this.aura.before]) g.scale.set(size);
     const up = this.trip?.id === "backflip" ? a.root.y - HOME.y : Math.min(0, pose.y) * size;
-    this.aura.update(dt);
+    this.aura.lean = -0.3 - 0.22 * wave(this.clock / 6.3); this.aura.update(dt);
     for (const g of [this.aura.behind, this.aura.before]) g.position.set(a.root.x + pose.x * size * 0.8, HOME.y + up * 0.55);
     this.trail(); this.fly(dt);
     for (const e of [...this.playing]) {

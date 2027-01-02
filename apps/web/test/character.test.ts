@@ -32,17 +32,16 @@ describe("the layered character", () => {
     const foot = (look: object) => drawn(look).nearLeg.match(/rotate\([^)]*\)/)?.[0];
     expect(new Set([...APPEARANCE.outfit.map((outfit) => foot({ outfit })), ...APPEARANCE.lower.map((lower) => foot({ lower })), ...APPEARANCE.shoes.map((shoes) => foot({ shoes }))]).size).toBe(1);
   });
-  it("draws each piece in exactly the layers that the manifest names", () => {
-    for (const key of APPEARANCE_KEYS) {
-      const ids = APPEARANCE[key] as readonly string[], zero = ids.includes("none") ? "none" : ids[0]!, all = new Set<string>();
-      const settings = (["edge", "weaver"] as const).flatMap((d) => (key === "outfit" ? ["pathfinder"] : APPEARANCE.outfit).map((outfit) => ({ d, outfit, plain: drawn({ outfit, [key]: zero }, d) })));
-      for (const id of ids.filter((i) => i !== zero)) {
-        const touched = new Set(settings.flatMap(({ d, outfit, plain }) => { const now = drawn({ outfit, [key]: id }, d); return LAYERS.filter((l) => now[l] !== plain[l]); }));
-        for (const l of touched) all.add(l);
-        if (zero === "none") expect([...touched].sort(), `${key} ${id}`).toEqual([...(pieceOf(key, id)!.layers ?? partOf(key).layers)].sort());
-      }
-      if (zero !== "none") expect([...all].sort(), key).toEqual([...partOf(key).layers].sort());
+  // One test for each kind of piece, because all together take longer than one test may
+  it.each(APPEARANCE_KEYS)("draws each %s in exactly the layers that the manifest names", (key) => {
+    const ids = APPEARANCE[key] as readonly string[], zero = ids.includes("none") ? "none" : ids[0]!, all = new Set<string>();
+    const settings = (["edge", "weaver"] as const).flatMap((d) => (key === "outfit" ? ["pathfinder"] : APPEARANCE.outfit).map((outfit) => ({ d, outfit, plain: drawn({ outfit, [key]: zero }, d) })));
+    for (const id of ids.filter((i) => i !== zero)) {
+      const touched = new Set(settings.flatMap(({ d, outfit, plain }) => { const now = drawn({ outfit, [key]: id }, d); return LAYERS.filter((l) => now[l] !== plain[l]); }));
+      for (const l of touched) all.add(l);
+      if (zero === "none") expect([...touched].sort(), `${key} ${id}`).toEqual([...(pieceOf(key, id)!.layers ?? partOf(key).layers)].sort());
     }
+    if (zero !== "none") expect([...all].sort(), key).toEqual([...partOf(key).layers].sort());
   }, 20_000);
   it("draws every piece on both builds, cleanly, and no two alike", () => {
     for (const frame of APPEARANCE.frame) for (const key of APPEARANCE_KEYS) {

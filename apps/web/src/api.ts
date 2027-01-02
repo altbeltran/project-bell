@@ -21,7 +21,7 @@ async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Pr
 }
 
 export const api = {
-  session: () => call<Me>("POST", "/api/session"),
+  session: (code?: string) => call<Me>("POST", "/api/session", code === undefined ? undefined : { code }),
   me: () => call<Me>("GET", "/api/me"),
   create: (body: CreateCharacter) => call<Me>("POST", "/api/character", body),
   looks: (body: ChangeLooks) => call<Me>("POST", "/api/character/appearance", body),

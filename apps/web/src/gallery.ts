@@ -1,6 +1,6 @@
-// Every drawing in the game on one page, for whoever works on the art. ?show=sounds has every sound. Open /gallery.html while developing.
+// Every drawing in the game on one page, for whoever works on the art. ?show=sounds has every sound, ?show=music the music. Open /gallery.html while developing.
 // It is not part of the published game.
-import { APPEARANCE, APPEARANCE_KEYS, ARCHETYPES, DEFAULT_APPEARANCE, DISCIPLINES, EVERYTHING, ITEMS, dressAs, partOf, pieceOf, randomAppearance } from "@bell/content";
+import { APPEARANCE, APPEARANCE_KEYS, ARCHETYPES, DEFAULT_APPEARANCE, DISCIPLINES, EVERYTHING, ITEMS, RESONANCES, STATUS_NAMES, dressAs, partOf, pieceOf, randomAppearance } from "@bell/content";
 import type { Appearance } from "@bell/content";
 import { ELEMENTS } from "@bell/engine";
 import { HUMAN_FOES, VILLAGERS } from "./art/cast.ts";
@@ -75,13 +75,22 @@ if (only === "effects") {
     document.body.append(strip);
   }
 }
+// The music, part by part, and each piece as the game plays it: ?show=music
+if (only === "music") {
+  const { sound } = await import("./audio/sound.ts"), { MOODS, addressOf } = await import("./audio/music.ts"), { TRACKS } = await import("./audio/tracks.ts"), box = document.createElement("div"); box.style.cssText = "width:100%"; document.body.append(box);
+  for (const mood of MOODS) {
+    const play = document.createElement("button"), line = document.createElement("p"); play.className = "button"; play.textContent = `Play "${mood}" as in the game`; play.onclick = () => { sound.unlock(); sound.setMood(mood); };
+    line.append(play); for (const part of Object.keys(TRACKS[mood].parts)) { const one = document.createElement("audio"), name = document.createElement("label"); one.controls = true; one.preload = "none"; one.src = addressOf(mood, part); name.append(` ${part} `, one); line.append(name); } box.append(line);
+  }
+}
+
 // Every sound and every voice, to listen to one after another: ?show=sounds
 if (only === "sounds") {
-  const { sound } = await import("./audio/sound.ts"), { SOUNDS } = await import("./audio/sounds.ts"), { CRIES, THROATS, formsOf } = await import("./audio/voice.ts"), { fetchVoice, recorded } = await import("./audio/actors.ts"), edges = ["blade", "blunt", "paper", "claw"];
+  const { sound } = await import("./audio/sound.ts"), { SOUNDS } = await import("./audio/sounds.ts"), { CRIES, THROATS, formsOf } = await import("./audio/voice.ts"), { takesRecorded } = await import("./audio/manager.ts"), { clipsIn } = await import("./audio/store.ts"), { JUTSU_SOUNDS, MOMENTS, jutsuSound } = await import("./audio/jutsu-sounds.ts"), edges = ["blade", "blunt", "paper", "claw"];
   const ways: Record<string, unknown[][]> = {
     swing: edges.flatMap((e) => [[e, false], [e, true]]), hit: [...edges.map((e) => [e, null, false, false]), ...ELEMENTS.map((e) => ["blade", e, false, false]), ["blade", null, true, true]],
     strike: ELEMENTS.flatMap((e) => [[e, false], [e, true]]), seal: ELEMENTS.map((e) => [e]), flight: [...ELEMENTS, null].map((e) => [e, true]), cutIn: ELEMENTS.map((e) => [e]), ring: ELEMENTS.map((e) => [e]),
-    resonance: [["ember", "tide"], ["storm", "stone"]], sign: ELEMENTS.map((e, n) => [e, n]), fall: [[false], [true]],
+    resonance: Object.keys(RESONANCES).map((id) => ["ember", "tide", id]), condition: Object.keys(STATUS_NAMES).map((id) => [id]), heat: [1, 2, 3, 4, 5].map((n) => [n]), sign: ELEMENTS.map((e, n) => [e, n]), finalToll: DISCIPLINES.map((d) => [d]), fall: [[false], [true]],
   };
   addEventListener("pointerdown", () => sound.unlock());
   const button = (words: string, play: () => void) => {
@@ -90,10 +99,15 @@ if (only === "sounds") {
     document.body.append(b);
   }, title = (words: string) => document.body.append(Object.assign(document.createElement("h2"), { textContent: words, style: "width:100%;margin:8px 0 0" }));
   // Recorded voices have a button for every take, calculated ones one for every cry
-  for (const who of Object.keys(THROATS) as (keyof typeof THROATS)[]) {
-    const actor = await fetchVoice(who); title(`Voice: ${who}${actor ? "" : " (calculated)"}`);
-    for (const cry of CRIES) if (actor) for (let take = 0; take < recorded(who, cry); take++) button(`${cry} ${take + 1}`, () => sound.cry(who, cry, { take })); else if (formsOf(who, cry).length) button(cry, () => sound.cry(who, cry));
+  const everybody = Object.keys(THROATS) as (keyof typeof THROATS)[], jutsu = Object.keys(JUTSU_SOUNDS), alone = { mouth: "", side: 0 };
+  sound.ready(everybody.map((throat) => ({ throat, actions: jutsu.map((id) => ({ id, element: null })) })));
+  for (const who of everybody) {
+    const lines = clipsIn(`voice/${who}-jutsu`); title(`Voice: ${who}${clipsIn(`voice/${who}`).length ? "" : " (calculated)"}`);
+    for (const cry of CRIES) if (takesRecorded(who, cry).length) for (const [take, name] of takesRecorded(who, cry).entries()) button(name, () => sound.cry(who, cry, { take })); else if (formsOf(who, cry).length) button(cry, () => sound.cry(who, cry));
+    for (const line of lines) button(line, () => (line.endsWith("-line") ? sound.react(who, line.slice(0, -5) as never, alone) : sound.call(who, line, "ultimate", alone)));
   }
+  title("Jutsu");
+  for (const id of jutsu) for (const moment of MOMENTS) if (jutsuSound(id, moment)) button(`${id} ${moment}`, () => sound.moment(0, id, moment, "ember"));
   title("Everything else");
   for (const name of Object.keys(SOUNDS)) for (const extra of ways[name] ?? [[]]) button([name, ...extra.map((x) => (x === true ? "heavy" : x === false || x === null ? "" : x))].join(" ").trim(), () => (sound.play as (n: string, ...r: unknown[]) => void).call(sound, name, ...extra));
 }

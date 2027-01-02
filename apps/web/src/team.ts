@@ -5,6 +5,13 @@ import { ELEMENTS } from "@bell/engine";
 
 // A team for practice, while it is being put together. The server checks it again and finds the rivals.
 
+/** The gates of the arena, by the word after "#/training/". Without one it is the first. */
+export type Gate = "pvp" | "ai" | "practice";
+/** "teams" is what the second gate was called before, and somebody may have kept the address. */
+export const gateOf = (word: string | undefined): Gate => (word === "practice" ? "practice" : word === "ai" || word === "teams" ? "ai" : "pvp");
+/** Where to choose another fight after this one, which was no mission. */
+export const roomAfter = (encounter: string): string => `training/${formatById(encounter) ? "ai" : "practice"}`;
+
 export type Plan = StartTeamBattle;
 type Ally = Plan["allies"][number];
 type Own = Pick<Plan, "discipline" | "elements">;

@@ -9,7 +9,8 @@ import type { SignId } from "../art/icons.ts";
 import { sound } from "../audio/sound.ts";
 import { ElementMark, beatenBy, beats } from "./bits.tsx";
 import { say } from "./Notices.tsx";
-import { Failure, Hold, ItemPicture, ItemWords, Person, Scroll, Tipped, heroLook, pointsLeft, useTask } from "./pieces.tsx";
+import { Alive } from "./Mirror.tsx";
+import { Failure, Hold, ItemPicture, ItemWords, Scroll, Tipped, heroLook, pointsLeft, useTask } from "./pieces.tsx";
 import type { Game } from "./pieces.tsx";
 import { Sign } from "./Sign.tsx";
 
@@ -55,7 +56,7 @@ export function Ninja({ game, tab }: { game: Game; tab: string | undefined }) {
   return (
     <div className="ninja-room">
       <section className="hero" aria-label="Your ninja">
-        <Person look={heroLook(me, hero)} />
+        <Alive look={heroLook(me, hero)} element={hero.elements[0]!} />
         <div className="panel dark plate"><b>{me.name}</b><small><span>Level {hero.level} {rankOf(hero.level)}<span className="from"> of {HOME.name}</span></span></small></div>
       </section>
       <section className="panel folder">

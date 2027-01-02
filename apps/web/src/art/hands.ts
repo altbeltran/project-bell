@@ -1,3 +1,4 @@
+import { stone } from "./blades.ts";
 import { GLOVE } from "./extras.ts";
 import { OUTFITS } from "./outfits.ts";
 import { SKIN } from "./palette.ts";
@@ -77,12 +78,19 @@ function seal(p: Pen, { skin, line, hide }: Flesh, [wx, wy]: Point): void {
   if (hide) p.shape(limb([[-14, 6], [-11, -2], [-5, -5]], [14, 13.5, 13]), hide, [], 2.4);
 }
 
-/** A great gauntlet, closed. */
-function gauntlet(p: Pen, look: PersonLook, far: boolean): void {
-  const c = look.tier === 1 ? "#d8b98a" : look.tier === 2 ? "#8b97b4" : "#6a4256", hot = look.tier === 3 ? "#ff9a4a" : look.colors[0], k = far ? dark(c, 0.2) : c;
-  p.shape("M-58 -23L-6 -32L0 32L-56 25Z", k, [["M-64 5H4V36H-64Z", dark(k, 0.4)], ["M-54 -18L-6 -26V-18L-54 -11Z", light(k, 0.6), 0.8]], 3.6).line("M-44 -24L-43 24M-24 -27L-22 28", 6, INK).line("M-44 -24L-43 24M-24 -27L-22 28", 3.6, hot);
-  p.shape("M-8 -28C6 -44 38 -44 50 -28C60 -12 58 16 48 31C30 42 6 40 -6 28C-12 9 -12 -11 -8 -28Z", k, [["M-12 7H62V44H-12Z", dark(k, 0.4)], ["M-2 -30C12 -40 34 -40 44 -28L42 -21C28 -31 14 -31 0 -21Z", light(k, 0.6), 0.8]], 3.8);
-  p.line("M32 -22C41 -20 50 -20 56 -15M32 -4L58 -2M32 13L56 15M32 -33V31", 3).line("M4 -33C11 -11 11 13 4 35", 4.4, hot).dot(20, -2, 8, GOLD, 8, 2.6).dot(22, -4, 3, "#fff3cf");
+/** A great gauntlet, closed. Leather with iron on it, then plates with studs, and then something that could have been a dragon. */
+export function gauntlet(p: Pen, look: Pick<PersonLook, "tier" | "colors">, far: boolean, ink = 1): void {
+  const { tier, colors: [main, second] } = look, last = tier === 3, c = tier === 1 ? "#c79a62" : tier === 2 ? "#8496be" : "#54283e", hot = last ? "#ff8a3a" : main, k = far ? dark(c, 0.2) : c, iron = far ? dark(last ? "#8a3040" : "#b9c4dc", 0.2) : last ? "#8a3040" : "#b9c4dc", fist = "M-8 -30C6 -47 40 -47 52 -30C63 -13 61 18 50 33C31 45 6 43 -7 30C-13 10 -13 -12 -8 -30Z", cuff = "M-62 -28L-6 -34L0 34L-60 30Z";
+  // Out of the knuckles and the elbow
+  const spikes = tier === 1 ? [] : last ? ["M44 -34L80 -33L52 -14Z", "M52 -13L88 -6L54 9Z", "M52 12L82 21L44 32Z", "M-52 -26L-82 -44L-34 -31Z"] : ["M46 -30L68 -25L52 -12Z", "M54 -10L74 -2L54 8Z", "M50 13L68 21L44 31Z"];
+  if (last) p.add(`<g fill="none" stroke-linejoin="round">${[["#ff6a1e", 12], ["#ffd27a", 7]].map(([s, w]) => [fist, cuff, ...spikes].map((d) => `<path d="${d}" stroke="${s}" stroke-width="${w}"/>`).join("")).join("")}</g>`);
+  for (const d of spikes) p.shape(d, last ? "#ffe2a0" : "#eef3ff", [], 2.8 * ink);
+  p.shape(cuff, k, [["M-66 5H4V38H-66Z", dark(k, 0.4)], ["M-58 -22L-6 -28V-20L-58 -14Z", light(k, 0.6), 0.8]], 3.6 * ink).line("M-46 -28L-45 28M-25 -30L-23 31", 7.500 * ink, INK).line("M-46 -28L-45 28M-25 -30L-23 31", 4.400, hot);
+  p.shape(fist, k, [["M-13 8H66V48H-13Z", dark(k, 0.42)], ["M-2 -33C12 -43 36 -43 46 -30L44 -23C29 -34 14 -34 0 -23Z", light(k, 0.6), 0.85]], 3.8 * ink);
+  // A plate over the back of the hand, and the four fingers in front of it
+  p.shape("M-4 -24L18 -30L30 -14L29 14L17 30L-4 25L-9 0Z", iron, [["M-14 3H36V36H-14Z", dark(iron, 0.38)], ["M-2 -20L16 -25L22 -17L0 -12Z", "#ffffff", last ? 0.4 : 0.85]], 2.8 * ink).line("M35 -24C44 -22 52 -22 58 -17M35 -5L61 -3M35 13L59 16M35 -35V33", 3.200 * ink);
+  if (last) p.line("M-2 -14L8 -6L0 4L10 14", 5.500, "#c2361a").line("M-2 -14L8 -6L0 4L10 14", 2.400, "#ffd27a");
+  p.group("translate(14 0)", () => stone(p, 0, 0, tier === 1 ? 7 : 9.500, tier === 1 ? GOLD : last ? main : second, ink));
 }
 
 export function drawHand(p: Pen, look: PersonLook, side: "near" | "far"): void {

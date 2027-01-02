@@ -36,17 +36,21 @@ To change the logo, edit `art/logo.py`, then run Blender and `art/logo_ink.py` a
 
 **Memory.** An iPhone closes a page that takes too much of it, and is slow to take back what a closed screen has left behind. So every moving picture is opened and closed in `stage/surface.ts`, and a test checks that nobody goes around it:
 
-- A surface shrinks to a single dot before it is closed, which gives its memory back at once.
+- There is one surface for the village, the menu and the fights. It is emptied and handed on, because starting the graphics chip and translating every shader took more than half a second on each way back to the village. While nobody uses it, it is a single dot.
+- Whatever a screen leaves on it stays for good. So pictures, and the points of bent pictures, are freed together with whoever wears them. To check it, go in and out several times and count the textures of the graphics chip: they have to come back to the same number. (About ten small buffers a round, together 0.1 MB, stay with PixiJS, which uses them again.)
+- If the phone takes the graphics away while it sleeps, the surface is thrown away and a new one is made.
 - Edges are smoothed only on screens with fewer than 2.5 dots to a pixel. Smoothing took about 140 MB in the village, more than everything that is drawn there.
-- The people of the village are drawn once, and their pictures (about 10 MB) are kept for the next visit.
+- The people of the village are drawn once, and their pictures (about 10 MB) are kept for the next visit. So are the last 24 people who stood in a room.
 
-A new fight opens with the two sides facing each other, as before. With less motion set on the device, nothing moves and there is no shortest time. The clash is heard whenever the browser allows sound, which is never before the first tap.
+**Changing the screen** must never feel like loading. The new room is shown first, and what moves in it starts a moment later. While somebody looks around in the village, the pictures of all rooms are fetched and held (`fetchEarly`), so that none of them opens empty. On a computer with the picture of a phone, the rooms were complete after 35 to 190 thousandths of a second. Not measured on a phone. If the loading screen or the plain sky appears between two screens, the phone has closed the page: the window of `npm run dev -- --lan` then says that the page was loaded.
+
+A new fight opens with the [face-off](#the-face-off) instead. With less motion set on the device, nothing moves and there is no shortest time. The clash is heard whenever the browser allows sound, which is never before the first tap.
 
 **The swords** all come from one recipe in `apps/web/src/art/blades.ts`: a dark back, a bright ridge, the flat side with two slanting lights, the pale wave that hardening leaves behind, and a white edge. Length, breadth, bend, point, guard, handle and teeth in the back make each its own.
 
-![Three swords, each from the academy, from the forge and from the Kiln Mother](images/swords.webp)
+![Twelve kinds of weapons. Those of players come plain, fine and rare, those of foes in one shape](images/swords.webp)
 
-The weapon that a fighter of Weapon Arts carries changes its shape with its quality: a plain blade, a blue katana with a groove and a round guard, and a broad dark one with a glowing edge. Wherever a point moves, the line of the edge in `motion/blade.ts` moves with it.
+Every weapon changes its shape with its quality. A common sword is plain steel, a fine one is blue with signs cut into it, and a rare one is dark, with spikes along its back and a burning edge. Fans, gauntlets, talismans, staffs and knives have three stages as well, and the picture in the gear list is the same drawing. While a jutsu is at work, the weapon glows in the colour of its element, and now and then a gleam runs along the steel. Wherever a point moves, the line of the edge in `motion/blade.ts` moves with it.
 
 ## 2. Colour
 
@@ -219,26 +223,57 @@ Players put their ninja together from 26 kinds of pieces. How that works, what e
 | What | How |
 | --- | --- |
 | Idle | Every person breathes. In fights they stand low and ready, each weapon in its own way |
-| Main menu | The player's ninja comes over the far roofs, leaps in front of the sun to the bell tower, runs up its post, and dives from the top with two somersaults onto the roof in front. There they stand with their aura and do something by themselves every second or two: twirl the blade, strike, dodge, flip, release a jutsu, call up their chakra. Now and then they leave and come back another way. Nothing has to be tapped, and all of it is silent. Smoke, leaves and sparrows move around them |
+| Main menu | The player's ninja comes over the far roofs, leaps in front of the sun to the bell tower, runs up its post, and dives from the top with two somersaults onto the roof in front. There they stand with their aura and do something by themselves every second or two: twirl the blade, strike, dodge, flip, release a jutsu, call up their chakra. Now and then they leave and come back another way. Newcomers see a stranger there who shows one element after another, until they pick their own. Nothing else has to be tapped, and all of it is silent. Smoke, leaves and sparrows move around them |
 | Auras | Six of them: flames, currents, sparks, stones, leaves and echoes of a bell. Low and see-through while somebody stands, tall when they land or call up chakra. Whoever chose none gets the one of their first element, on the main menu only |
+| Fire | Flows like real fire, in four flat colours from a red rim to a pale yellow middle. Pointed tongues climb behind the whole body, a low ring burns in front of the feet, sparks wind upwards, and the ground glows. In fights it streams behind a runner, flares up with the chakra, sinks when its owner is struck and goes out when they fall |
+| The other auras | Water rings, lightning, stones, leaves and echoes move wherever a ninja does: in the creator, the Ninja room, the village and in fights. In fights they are drawn 20 times a second instead of 60, which is enough for the eye and a third of the work |
+| Creator | The player's ninja lives on a round stand with a slowly turning seal in the colour of their element, and answers every choice. More in [Characters and looks](characters.md#the-mirror) |
 | Village | Six people go their ways with real steps, stop, look around, and disappear through doors. Two pupils practise in the arena. Water glints, the falls fall, carp swim, kilns burn, chimneys smoke, pennants wave, herons pass, and a cat watches from your roof. A mark hops over whoever has work. At most 30 pictures a second, to spare the battery |
 | Buttons | Rise under the pointer, sink when pressed |
 | Turn order | A small runner for every fighter moves along a slim bar towards the ink splash "Action!". Distance is time. A ringed face shows where the chosen action would put you |
-| Attack | Low push-off, one leap across the field, the blow, a leap back. Every kind of weapon strikes differently |
+| Attack | They get ready as soon as it is chosen. Low push-off, one leap across the field with afterimages behind them, the blow, a leap back. The arm is drawn back while the feet still fly, so it is one movement. Every kind of weapon has three blows that take turns, such as a cut from above, a cut from below and a thrust |
 | Dodge | Low and backwards, with one hand on the ground and afterimages. It starts before the blow arrives. An attack that misses says "Dodged!" |
-| Charge | Down on the heels, hands together, a flame of chakra around the body, "+35 chakra" above it |
-| Cast | A seal opens on the ground, the hands rise, the jutsu flies |
+| Charge | Down on the heels, hands together, a flame of chakra around the body, "+35 chakra" above it. Whoever wears the fire flares up in it instead |
+| Jutsu | Each of the 26 is a small scene of its own: a leap over the foe, a flash that ends behind their back, talismans that fly one by one, a stream of fire, a wave that breaks over them. The place grows darker, in a shade of the element |
+| Camera | Moves closer to whoever acts and to the blow, by at most 15%, and back again. It never cuts off a fighter |
 | Great jutsu | A close-up of the shouting face cuts across the picture, among dark and light streaks |
 | Heavy hit | Lines rush towards the point of the blow from every edge of the picture, as in a printed comic |
-| Being hit | A light blow bends the body, a hard one throws it back. Short freeze, shake, number in comic letters, pieces of the element |
+| Being hit | A light blow bends the body, a hard one throws it back. Time slows down for a moment and gathers speed again, the picture sways, number in comic letters, pieces of the element |
+| Ultimate | The place disappears behind a sky in the colours of the element, with black bars as in a film. Then the face, the name, many small blows, a moment in which nothing moves, one picture in black and white, and the great blow. Every discipline does it differently, see below |
 | Shield | Turning talismans, or rocks for those who command Earth |
 | End | The loser's knees give way. Winners raise their weapon, then cheer over turning sunbeams. Rewards pop in, and a new level strikes a bell |
 
-Players who ask their device for less motion get shorter movements in fights, and no shaking, afterimages, close-ups or rushing lines. Menus stand still.
+**The four ultimates.** All of them are called Final Toll and follow the same rules of the fight. Which one somebody has depends on their discipline, whatever weapon they hold.
+
+| Discipline | Form | What happens |
+| --- | --- | --- |
+| Weapon Arts | Hundredfold Cut | Before a setting sun they are suddenly gone. Cuts flash through the foe from all sides, faster and faster. They kneel behind the foe, the blade gleams, and then the whole picture is cut in two |
+| Ninjutsu | Falling Sky | They float before a great wheel of signs. Five seals open behind them and fire one bolt after another. Then a ball as large as a house comes down |
+| Genjutsu | Moonlit Masquerade | They fall apart into petals before a full moon. Copies stand around the foe and dance through them in turn. The petals close in, and a snap of the fingers sets them off |
+| Taijutsu | Sky to Stone | Fists without end, an uppercut that throws the foe into the sky, a leap after them, and back down into the ground. Large foes only rise a little |
+
+They are written in `apps/web/src/stage/ultimates.ts`, and the movements in `apps/web/src/motion/clips/ultimates.ts`. Your own takes about three and a half seconds. In team fights the others show a short version of about two. Only the last blow does damage, and only it shows a number. Whoever dodges leaps out of it. There is at most one white picture in each, because flickering light can make people ill.
+
+**The jutsu** are written in the same way in `stage/skills.ts`, and their movements in `motion/clips/skills.ts`. An ordinary one lands within about a second and a great one within one and a half, so a fight does not get longer. What both kinds of scenes draw with, such as cuts, rings, jets, waves and lightning, is in `stage/strokes.ts`.
+
+Players who ask their device for less motion get shorter movements in fights, and no shaking, afterimages, close-ups, moving camera or rushing lines. Menus stand still.
+
+### The face-off
+
+![The opening screen for newcomers and for players, and the face-off of two and of six](images/opening.webp)
+
+While the field is being built, both sides face each other in a picture that is cut in two. It is written in `ui/Versus.tsx` and in `battle.css`, in the classes that begin with `vs-`.
+
+- **Order:** the halves slide in, the fighters rush in, and the mark between them lands on the drum of the sound, 0.72 seconds after it begins. Names and elements follow. After 2.6 seconds, or a press, the halves leave to both sides and the field lies behind them. If the field needs longer, a turning star appears beside the tip.
+- **Colours:** each half has the colour of its first element. If both are the same, the foe's is darker.
+- **Large figures:** people are cut at the hips, so that their faces can be seen on a phone. Only animals on four legs are shown whole. In a team the mark moves down, away from the faces.
+- **What it tells:** level, elements, which of your elements hits harder and which of theirs, who is a boss, who is played by the AI, and one tip. Tips state the rules. Some only hold for the story, and are not shown in the arena. A test compares the numbers in them with the rules.
+- **Weight:** it is made of the pictures that the page has already drawn. Each fighter moves as one layer and not as eight, because a layer of this size takes about 6 MB on a phone.
+- **Less motion:** a still picture, which goes as soon as the field is there.
 
 ## 6. Sound
 
-Sound effects are original and calculated in the browser. People have recorded voices. What is heard when, who says what and how to change it stands in [How sound works](sound.md).
+Sound effects are original and calculated in the browser. The music was composed for this game. People have recorded voices, and every jutsu has a sound and lines of its own. What is heard when, who says what and how to change it stands in [How sound works](sound.md).
 
 ## 7. Assets
 
@@ -247,18 +282,22 @@ Sound effects are original and calculated in the browser. People have recorded v
 | Name | Category | Used on | Size, ratio | Format | Source | Loading |
 | --- | --- | --- | --- | --- | --- | --- |
 | Logo, name | branding | Logo: menu and loading. Name: village and fights | Logo 1128 × 693, name 420 × 258 | AVIF, and WebP for older phones. Name only WebP | `art/logo.py`, `art/logo_ink.py`, `art/letters.ts` | At once. Logo 45 KB, or 65 KB as WebP. Name 23 KB |
+| App icon for Android | branding | Home screen and start of the Android app | Two layers of 1024 × 1024. Android shows the middle two thirds, in any shape | PNG | `art/logo_ink.py` | In the app |
 | App icon | branding | Home screen | 180 × 180, for Expo 1024 × 1024, 1:1 | PNG | `art/logo_ink.py` | Only when somebody adds the game to the home screen |
 | Emblem, icon | branding | Icon: browser tab. Emblem: on no screen at the moment | 1:1 | SVG file | `art/brand.ts` | At once |
 | Loading screen: `roof`, `star`, `word`, and the film `runner` | branding | Loading, in front of the pictures of the village | Roof 1600 × 150, goes on without end. Ten frames of 620 × 690 | SVG file, the film as a strip of frames | `art/loading.ts`, `art/runner.ts` | First of all, 63 KB together |
 | Frames: `panel`, `night`, `button`, `gold`, `red`, `plank`, `plate`, `…-on` | ui | Every screen | Stretch in the middle | SVG file | `art/brand.ts` | With the style sheet |
-| Scenes, 28 files for 22 places | villages, environments, backgrounds | See above | 1600 × 900, 16:9 | SVG file | `art/scenes.ts`, `art/town.ts`, `art/ground.ts` | With their screen. The menu fetches the village early, thumbnails wait until they are visible |
+| Scenes, 28 files for 22 places | villages, environments, backgrounds | See above | 1600 × 900, 16:9 | SVG file | `art/scenes.ts`, `art/town.ts`, `art/ground.ts` | With their screen. The menu fetches the village early, and the village all rooms. Thumbnails wait until they are visible |
 | Fields, 46 files: 14 places with 3 layers each, and 4 lights | environments, backgrounds | Fights | 1600 × 900, 16:9, cut to fit. Near layers 1696 × 954 | SVG file | `art/fields.ts`, `art/grounds.ts` | With the fight, only those of its place |
 | Player, 9 layers | characters | Everywhere | 480 × 720, 2:3 | SVG at run time | `person.ts` and the [lists of pieces](characters.md#1-how-it-works) | Drawn in the browser, then remembered |
 | Portraits | character-portraits | Bars, conversations, turn order | 168 × 168 for small frames, 204 × 204 for the strip of a great jutsu, 1:1 | The same drawing, cropped | `person.ts`, `cast.ts` | Same |
 | 3 leaders, 6 townsfolk, 2 pupils | npcs | Village, missions, conversations | 480 × 720 | SVG at run time | `cast.ts` | Same |
-| 14 partners for team practice | npcs | Training yard, fights, title card | 480 × 720 | SVG at run time | `cast.ts` | Same. Hair, face and clothes are fixed. Tool and colours follow the discipline and the elements |
+| 14 partners for team fights | npcs | Arena, fights, title card | 480 × 720 | SVG at run time | `cast.ts` | Same. Hair, face and clothes are fixed. Tool and colours follow the discipline and the elements |
 | Water, koi, fire, smoke, pennants, herons, cat | environments | Village | One canvas over the picture, 1600 × 900 units, 16:9 | Drawn while it runs | `stage/village.ts` | After the village itself. Until then, and without WebGL, still people stand there |
 | Ways over the roofs, auras, smoke and sparrows | animations, effects | Main menu | One canvas over the picture, 1600 × 900 units, 16:9 | Drawn while it runs | `stage/course.ts` (the ways), `motion/clips/roof.ts` (7 clips), `stage/aura.ts`, `stage/roof.ts` | After the menu itself, about 170 KB, which village and fights use as well. Until then, and without WebGL, a still ninja stands there |
+| The face-off: rays, lines, edge and mark | effects, UI | Before every fight | The whole screen | CSS, and the characters' own pictures | `ui/Versus.tsx`, `battle.css` | With the first fight. Nothing to download |
+| The stand, its seal, light and dust | animations, effects | Creator, Ninja room | One canvas, as large as the room beside the panel | Drawn while it runs | `stage/mirror.ts`, `motion/clips/mirror.ts` (9 clips) | After the page itself. Shares everything with the main menu and the fights. Until then, and without WebGL, a still ninja stands there |
+| Fire | effects | Main menu and fights. As a picture wherever a character stands still | 590 wide and up to 1360 high on the grid of the characters | Calculated by the graphics card for every point, from a table of 128 × 128. As a picture: paths, 20 KB | `stage/fire.ts`, and `art/fire.ts` for the table and the picture. Change both together | With the main menu or the first fight. Nothing to download |
 | Bandit, smith, acolyte, rival, hound, moth, sentinel | enemies | Fights, posters, map | 480 × 720 | SVG at run time | `cast.ts`, `creatures.ts` | Same. In fights, each beast is one sheet of 5 to 17 pieces |
 | The Kiln Mother | bosses | Fights, posters | 480 × 720 | SVG at run time | `creatures.ts` | Same |
 | 29 jutsu signs | jutsu | Actions, library | 48 × 48, 1:1 | SVG at run time | `icons.ts` | In the program |
@@ -266,7 +305,7 @@ Sound effects are original and calculated in the browser. People have recorded v
 | 18 items: weapons, armour, charms | weapons, equipment, items | Gear, rewards | 48 × 48 | SVG at run time | `icons.ts` | In the program |
 | Drawn effects: 69 drawings with 478 frames, coloured by element | effects | Fights | Up to 510 × 485 units per frame, a person is 240 tall. Sheets up to 2048 × 2048 | Drawn in the browser, then WebGL | `fx/`, `stage/looks.ts` | Before and during the first turn, in the background |
 | Wards, speed lines, debris | effects | Fights | Live | WebGL | `stage/effects.ts` | With the first fight |
-| 18 clips in 10 styles, a clip for each attack of a foe, 6 expressions | animations | Fights | 480 × 720 grid | Keyframes as data, bent pictures in WebGL | `motion/`, `stage/moves.ts` | With the first fight. All faces but the calm one follow while the player chooses |
+| 18 clips in 10 styles, two more blows for each weapon, 14 clips for jutsu, 8 for ultimates, a clip for each attack of a foe, 6 expressions | animations | Fights | 480 × 720 grid | Keyframes as data, bent pictures in WebGL | `motion/`, `stage/moves.ts` | With the first fight. All faces but the calm one follow while the player chooses |
 
 **Names** are lower case with hyphens: `place.svg`, `place-layer.svg`, `frame-on.svg` for the state under the pointer. Scenes take the id of their place in `packages/content/src/world.ts`. Fields add `field-` before it, and `-far`, `-front` or `-light` behind it, so a new place finds its pictures by itself. A test fails if one is missing, or if a field is painted that nobody sees.
 
@@ -276,7 +315,7 @@ Sound effects are original and calculated in the browser. People have recorded v
 
 ### Effects
 
-![One moment of each of the 26 jutsu](images/jutsu-looks.webp)
+![One moment of each of the 26 jutsu, and two blows with twin blades](images/jutsu-looks.webp)
 
 1. **Drawn, not computed.** Every effect is a short film: up to 12 frames, 12 to 18 a second, with an ink line around it and flat tones inside. Flames that burn on repeat with 4 to 8 frames. Quick cuts take 5 to 7.
 2. **The body stays visible.** What fills its middle, such as a burst or a mountain, lies behind whoever is struck. A test checks this.
@@ -307,7 +346,7 @@ How to give a jutsu its look: [How to add a jutsu](adding-a-jutsu.md#2-give-it-a
 | Painted characters | 1200 × 1800 WebP with transparency, the same 9 layers and turning points, as described in [Characters and looks](characters.md#7-from-drawn-to-painted) |
 | Painted scenes, 3 layers each | 2560 × 1440 WebP |
 | Shop keepers, more regions, more bosses | As above, when the game has them |
-| Music, and recorded sound for blows and beasts | MP3 or AAC, which every phone can read |
+| Recorded sound effects | MP3. They are described in `art/audio/effects.ts`, see [How sound works](sound.md#recording-with-elevenlabs) |
 
 ### Replacing drawn art with painted art
 

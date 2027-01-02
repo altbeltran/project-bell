@@ -88,13 +88,19 @@ const aside = (key: Key): Key => (key.armN !== undefined && key.handN !== undefi
 const ROOF = { vault, tuck, drop, perch, touchdown, twirl } as const satisfies Record<Exclude<RoofClip, "stand">, Clip>;
 export const ROOF_CLIPS = ["stand", ...Object.keys(ROOF)] as RoofClip[];
 const made = new Map<string, Moves>();
+const armsOf = (tool: Tool) => { const { armN, elbowN, handN, armF, elbowF } = { ...STANCE, ...STYLES[STYLE_OF[tool]].stance }; return { armN, elbowN, handN, armF, elbowF }; };
+/** How somebody with this weapon stands who is at ease. */
+export const standing = (tool: Tool): Pose => ({ ...STAND, ...armsOf(tool) });
+/** Fits a pose that was written for a sword to another weapon. */
+export const fitted = (tool: Tool) => (key: Key): Key => {
+  const { turn } = STYLES[STYLE_OF[tool]], fit = tool === "twin-blades" ? armed(key) : tool === "staff" ? aside(key) : key;
+  return fit.handN === undefined ? fit : { ...fit, handN: turn === null ? 0 : fit.handN + turn };
+};
 /** Everything that somebody with this weapon can do, and what it takes to get over the roofs. */
 export function roofMoves(tool: Tool): Moves {
   const name = STYLE_OF[tool], known = made.get(name); if (known) return known;
-  const { stance, turn } = STYLES[name], ready: Pose = { ...STANCE, ...stance }, arms = { armN: ready.armN, elbowN: ready.elbowN, handN: ready.handN, armF: ready.armF, elbowF: ready.elbowF };
-  const held = (key: Key): Key => (key.handN === undefined ? key : { ...key, handN: turn === null ? 0 : key.handN + turn });
-  const moves: Moves = { ...movesOf(name), stand: compile("stand", stand(arms), { ...STAND, ...arms }) };
-  for (const [id, clip] of Object.entries(ROOF) as [Exclude<RoofClip, "stand">, Clip][]) moves[id] = compile(id, { ...clip, keys: clip.keys.map((key) => held(tool === "twin-blades" ? armed(key) : tool === "staff" ? aside(key) : key)) }, ready);
+  const ready: Pose = { ...STANCE, ...STYLES[name].stance }, moves: Moves = { ...movesOf(name), stand: compile("stand", stand(armsOf(tool)), standing(tool)) };
+  for (const [id, clip] of Object.entries(ROOF) as [Exclude<RoofClip, "stand">, Clip][]) moves[id] = compile(id, { ...clip, keys: clip.keys.map(fitted(tool)) }, ready);
   made.set(name, moves);
   return moves;
 }

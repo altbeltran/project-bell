@@ -42,7 +42,9 @@ export async function rasterSheet(pieces: Readonly<Record<string, { art: string;
 export interface Net { mesh: Mesh; grid: Grid }
 /** A picture on a net with lines at each of `cols` and `rows`. */
 export function netOf(texture: Texture, view: View, cols: readonly number[], rows: readonly number[]): Net {
-  const grid = gridOf(view, cols, rows), mesh = new Mesh({ geometry: new MeshGeometry({ positions: grid.points.slice(), uvs: grid.uvs, indices: grid.indices }), texture });
+  const grid = gridOf(view, cols, rows), geometry = new MeshGeometry({ positions: grid.points.slice(), uvs: grid.uvs, indices: grid.indices }), mesh = new Mesh({ geometry, texture });
+  // A mesh does not take its points with it when it goes. The surface is used again, so they would stay in the graphics chip for good
+  mesh.once("destroyed", () => geometry.destroy(true));
   return { mesh, grid };
 }
 /** Moves the points of a net. `bend` gets them as they were drawn and writes where they are now. */

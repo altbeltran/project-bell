@@ -7,11 +7,19 @@ import type { TapeId } from "./tapes.ts";
 export interface Touch { delay?: number; attack?: number; hall?: number }
 type Air = Touch & { q?: number; filter?: BiquadFilterType };
 
+/** Each has a loudness of its own. */
+export type Channel = "sfx" | "voice" | "music";
+/** Something that is heard right now: when it ends, and a way to cut it short. */
+export interface Playing { readonly ends: number; readonly stop: () => void }
+interface Strip { readonly dry: GainNode; readonly hall: GainNode; readonly duck: GainNode; readonly sides: Map<number, AudioNode> }
+
 /** Loudness and length of a temple bell's overtones, relative to its named pitch. */
 const BELL = [[0.5, 0.55, 1], [1, 1, 0.8], [1.19, 0.5, 0.65], [1.5, 0.28, 0.5], [2, 0.45, 0.45], [2.52, 0.2, 0.3], [3.01, 0.16, 0.22], [4.17, 0.1, 0.14]] as const;
 /** A thin strip of steel rings on notes that belong to no scale. */
 const STEEL = [[1, 0.8, 1], [1.41, 1, 0.8], [1.77, 0.7, 0.6], [2.32, 0.5, 0.5], [2.75, 0.4, 0.35]] as const;
 
+/** Higher than anybody can hear. */
+const OPEN = 15500;
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
 export class Instruments {
@@ -19,24 +27,33 @@ export class Instruments {
   /** Loudness of whatever is played next, and where it comes from: -1 is left, 1 is right. */
   level = 1;
   side = 0;
-  private readonly dry: GainNode;
-  private readonly hall: GainNode;
+  channel: Channel = "sfx";
+  /** How many sources of each channel are heard at this moment. */
+  readonly busy: Record<Channel, number> = { sfx: 0, voice: 0, music: 0 };
+  private readonly out: GainNode;
+  private readonly loudness: number;
+  private readonly strips: Record<Channel, Strip>;
+  private readonly veil: BiquadFilterNode;
   private readonly noise: AudioBuffer;
   private readonly sparks: AudioBuffer;
   private readonly strings = new Map<number, AudioBuffer>();
   private readonly tapes = new Map<TapeId, AudioBuffer>();
-  private readonly sides = new Map<number, AudioNode>();
 
   constructor(context: BaseAudioContext, loudness = 0.6) {
     const c = (this.context = context), out = c.createGain(), limiter = c.createDynamicsCompressor(), room = c.createConvolver();
     // Holds back only what is really loud, so that quiet sounds stay quiet beside a great blow
     Object.entries({ threshold: -9, knee: 9, ratio: 10, attack: 0.002, release: 0.16 }).forEach(([k, v]) => { limiter[k as "threshold"].value = v; });
-    out.gain.value = loudness;
+    out.gain.value = this.loudness = loudness;
     out.connect(limiter).connect(c.destination);
-    this.dry = out;
-    this.hall = c.createGain();
+    this.out = out;
     room.buffer = this.fill(1.3, 2, (t) => (Math.random() * 2 - 1) * (1 - t / 1.3) ** 3.2);
-    this.hall.connect(room).connect(out);
+    room.connect(out);
+    // The echo of a channel is as loud as the channel itself
+    const strip = (): Strip => { const dry = c.createGain(), hall = c.createGain(), duck = c.createGain(); dry.connect(duck).connect(out); hall.connect(room); return { dry, hall, duck, sides: new Map() }; };
+    this.strips = { sfx: strip(), voice: strip(), music: strip() };
+    // The music goes through a filter that is open nearly always
+    this.veil = c.createBiquadFilter(); this.veil.type = "lowpass"; this.veil.frequency.value = OPEN;
+    this.strips.music.duck.disconnect(); this.strips.music.duck.connect(this.veil).connect(out);
     this.noise = this.fill(2, 1, () => Math.random() * 2 - 1);
     // Fire and lightning: silence, with small sharp cracks in it
     let level = 0;
@@ -49,28 +66,49 @@ export class Instruments {
     return buffer;
   }
 
+  /** From 0 to 1, without a click. */
+  volume(of: Channel | "master", value: number) {
+    const v = Math.max(0, Math.min(1, value)), t = this.context.currentTime;
+    for (const g of of === "master" ? [this.out] : [this.strips[of].dry, this.strips[of].hall]) g.gain.setTargetAtTime(of === "master" ? v * this.loudness : v, t, 0.02);
+  }
+  /** Steps back for a while, so that somebody can be understood. */
+  duck(channel: Channel, to: number, until: number) {
+    const { gain } = this.strips[channel].duck, now = this.context.currentTime;
+    gain.cancelScheduledValues(now); gain.setTargetAtTime(to, now, 0.05); gain.setTargetAtTime(1, Math.max(now + 0.1, until), 0.18);
+  }
+  /** A place at the desk for somebody who brings a finished recording. */
+  seat(channel: Channel): GainNode { const g = this.context.createGain(); g.connect(this.strips[channel].dry); return g; }
+  /** The music sounds as if from behind a wall, until it breaks through again. */
+  muffle(on: boolean) { this.veil.frequency.setTargetAtTime(on ? 420 : OPEN, this.context.currentTime, on ? 0.14 : 0.05); }
+  private count(source: AudioScheduledSourceNode) { const { channel } = this; this.busy[channel]++; source.onended = () => { this.busy[channel]--; }; }
+
   /** Where the next sound goes. Five places from left to right are enough for a stage. */
   private place(): AudioNode {
-    const at = Math.round(Math.max(-1, Math.min(1, this.side)) * 2) / 2;
-    if (!at || !("createStereoPanner" in this.context)) return this.dry;
-    let known = this.sides.get(at);
-    if (!known) { const pan = this.context.createStereoPanner(); pan.pan.value = at * 0.7; pan.connect(this.dry); this.sides.set(at, (known = pan)); }
+    const at = Math.round(Math.max(-1, Math.min(1, this.side)) * 2) / 2, { dry, sides } = this.strips[this.channel];
+    if (!at || !("createStereoPanner" in this.context)) return dry;
+    let known = sides.get(at);
+    if (!known) { const pan = this.context.createStereoPanner(); pan.pan.value = at * 0.7; pan.connect(dry); sides.set(at, (known = pan)); }
     return known;
   }
 
-  /** Plays what was calculated before, or is now. `speed` changes the pitch as well. Returns a way to cut it short. */
-  once(id: TapeId, gain: number, { delay = 0, hall = 0.12, speed = 1 }: Touch & { speed?: number } = {}): () => void {
-    const c = this.context, src = c.createBufferSource(), amp = c.createGain(), t = c.currentTime + delay;
+  /** Plays what was calculated before, or is now. */
+  once(id: TapeId, gain: number, touch: Touch & { speed?: number } = {}): Playing {
     let buffer = this.tapes.get(id);
-    if (!buffer) { const data = tape(id); buffer = c.createBuffer(1, data.length, RATE); buffer.getChannelData(0).set(data); this.tapes.set(id, buffer); }
+    if (!buffer) { const data = tape(id); buffer = this.context.createBuffer(1, data.length, RATE); buffer.getChannelData(0).set(data); this.tapes.set(id, buffer); }
+    return this.clip(buffer, gain, touch);
+  }
+  /** Plays something finished. `speed` changes the pitch as well. */
+  clip(buffer: AudioBuffer, gain: number, { delay = 0, hall = 0.12, speed = 1 }: Touch & { speed?: number } = {}): Playing {
+    const c = this.context, src = c.createBufferSource(), amp = c.createGain(), t = c.currentTime + delay, ends = t + buffer.getChannelData(0).length / RATE / speed;
     src.buffer = buffer;
     src.playbackRate.value = speed;
     amp.gain.setValueAtTime(Math.max(0.0002, gain * this.level), t);
     src.connect(amp).connect(this.place());
-    if (hall > 0) { const send = c.createGain(); send.gain.value = hall; amp.connect(send).connect(this.hall); }
+    if (hall > 0) { const send = c.createGain(); send.gain.value = hall; amp.connect(send).connect(this.strips[this.channel].hall); }
+    this.count(src);
     src.start(t);
-    src.stop(t + buffer.getChannelData(0).length / RATE / speed + 0.02);
-    return () => { const now = Math.max(t, c.currentTime); amp.gain.setTargetAtTime(0.0001, now, 0.018); };
+    src.stop(ends + 0.02);
+    return { ends, stop: () => { const now = Math.max(t, c.currentTime); amp.gain.setTargetAtTime(0.0001, now, 0.018); } };
   }
 
   /** Every sound rises quickly and dies away. */
@@ -81,7 +119,8 @@ export class Instruments {
     amp.gain.exponentialRampToValueAtTime(most * 0.012, end);
     amp.gain.linearRampToValueAtTime(0, end + 0.04);
     through.connect(amp).connect(this.place());
-    if (hall > 0) { const send = this.context.createGain(); send.gain.value = hall; amp.connect(send).connect(this.hall); }
+    if (hall > 0) { const send = this.context.createGain(); send.gain.value = hall; amp.connect(send).connect(this.strips[this.channel].hall); }
+    this.count(source);
     if (offset === undefined) source.start(t); else (source as AudioBufferSourceNode).start(t, offset);
     source.stop(end + 0.05);
   }

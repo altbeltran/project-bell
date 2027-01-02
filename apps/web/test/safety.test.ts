@@ -2,7 +2,6 @@ import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { quietly, report } from "../src/report.ts";
-import { closeSurface } from "../src/stage/surface.ts";
 import { Safety, worthATry } from "../src/ui/Safety.tsx";
 
 // The sounds ask for the player's settings as soon as they are imported
@@ -42,10 +41,51 @@ describe("a screen that fails", () => {
 });
 
 describe("the memory of moving pictures", () => {
-  it("is given back before the graphics are", () => {
-    const steps: string[] = [], canvas = { width: 2556, height: 1437 };
-    closeSurface({ canvas, destroy: () => steps.push(`${canvas.width} x ${canvas.height}`) } as never);
-    expect(steps).toEqual(["1 x 1"]);
+  /** Stands in for the drawing surface of the browser, which there is none of here. */
+  const surfaces = async () => {
+    vi.resetModules();
+    const made: { canvas: { width: number; height: number; lost?: () => void }; size: number[]; gone: string }[] = [], left: string[] = [];
+    class Ticker { running = false; start() { this.running = true; } destroy() { left.push("ticker"); } }
+    class Container { destroy(all: object) { left.push(`stage ${Object.keys(all).join()}`); } }
+    class Application {
+      stage = new Container(); ticker = new Ticker(); size: number[] = []; gone = ""; renderer = { resize: (...size: number[]) => { this.size = size; } };
+      canvas = { width: 0, height: 0, style: {}, lost: undefined as (() => void) | undefined, remove() {}, addEventListener(_: string, then: () => void) { this.lost = then; } };
+      constructor() { made.push(this); }
+      async init({ width, height }: { width: number; height: number }) { Object.assign(this.canvas, { width, height }); }
+      destroy() { this.gone = `${this.canvas.width} x ${this.canvas.height}`; }
+    }
+    vi.doMock("pixi.js", () => ({ Application, Container, Ticker, Texture: {}, TexturePool: { clear: () => left.push("pool") } }));
+    const surface = await import("../src/stage/surface.ts"); vi.doUnmock("pixi.js");
+    return { ...surface, made, left };
+  };
+  it("is used again by the next screen, without anything of the screen before", async () => {
+    const { openSurface, closeSurface, made, left } = await surfaces(), village = await openSurface(844, 475, 3), { stage, ticker } = village;
+    closeSurface(village);
+    expect(left).toEqual(["ticker", "stage children", "pool"]);
+    // While it waits it is a single dot, which takes no memory
+    expect(made[0]!.size).toEqual([1, 1, 1]);
+    const again = await openSurface(800, 450, 2.75);
+    expect(again).toBe(village); expect(made).toHaveLength(1); expect(made[0]!.size).toEqual([800, 450, 2.75]);
+    expect(again.stage).not.toBe(stage); expect(again.ticker).not.toBe(ticker); expect(again.ticker).toMatchObject({ running: true });
+  });
+  it("is given back before the graphics are, when a surface is not kept", async () => {
+    const { openSurface, closeSurface, made } = await surfaces(), one = await openSurface(844, 475, 3), other = await openSurface(844, 475, 3);
+    closeSurface(one); closeSurface(other);
+    expect(made.map((m) => m.gone)).toEqual(["", "1 x 1"]);
+  });
+  it("is not used again when the phone has taken the graphics away", async () => {
+    const { openSurface, closeSurface, whenLost, made } = await surfaces(), then = vi.fn();
+    const shown = await openSurface(844, 475, 3); whenLost(shown, then); made[0]!.canvas.lost!();
+    expect(then).toHaveBeenCalledOnce();
+    closeSurface(shown); const next = await openSurface(844, 475, 3); expect(next).not.toBe(shown);
+    // Nobody is told about one that only waits
+    closeSurface(next); made[1]!.canvas.lost!(); expect(then).toHaveBeenCalledOnce();
+    expect(await openSurface(844, 475, 3)).not.toBe(next);
+  });
+  it("is not kept by the points of a bent picture", async () => {
+    const { Texture } = await import("pixi.js"), { netOf } = await import("../src/motion/net.ts"), { mesh } = netOf(Texture.EMPTY, [0, 0, 10, 10] as never, [0, 10], [0, 10]), { geometry } = mesh, buffers = [...geometry.buffers], gone = vi.fn();
+    for (const b of buffers) b.once("destroy", gone);
+    mesh.destroy(); expect(gone).toHaveBeenCalledTimes(buffers.length); expect(buffers.length).toBeGreaterThan(1);
   });
   it("is asked for and given back in one place only", () => {
     for (const file of readdirSync(resolve(src, "stage")).filter((f) => f !== "surface.ts")) expect(read(`stage/${file}`), file).not.toMatch(/app\.(init|destroy)\(|Texture\.from\(/);

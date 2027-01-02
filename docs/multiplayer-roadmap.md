@@ -395,7 +395,7 @@ Everything stays in landscape and is designed for a phone first, with buttons of
 
 | Screen | Opens from | Shows |
 | --- | --- | --- |
-| **Competitive Arena** | The Arena in the village | Five formats with rating, division and people waiting. Party, search, history. Today's training yard is the tab *Practice* |
+| **Competitive Arena** | The Arena in the village | Five formats with rating, division and people waiting. Party, search, history. It opens behind the tab *PvP*, which says *Coming soon* today. The tabs *vs AI* and *Practice* exist |
 | **Team battle** | A match | Two rows a side, whose turn is next, planning ahead, clock |
 | **Clan Headquarters** | The Clan House | Profile, total and average MMR, division, members, roles, resources, achievements |
 | **Dominion Map** | The Village Gate | Every city with owner, level, war and protection. Each can be opened |
@@ -503,7 +503,7 @@ What changed on the way:
 
 #### Result of step 1.2
 
-The training yard has a second tab, *Teams*: choose a format, your allies, their styles and who stands in front. The server finds rivals. Everybody who is played by the AI carries the mark **AI** in the picker, on the title card, over the fighters and in the result. Practice pays nothing and does not count in your record.
+The arena has a tab for it, *vs AI* (first called *Teams*): choose a format, your allies, their styles and who stands in front. The server finds rivals. Everybody who is played by the AI carries the mark **AI** in the picker, on the title card, over the fighters and in the result. Practice pays nothing and does not count in your record.
 
 | Goal | Result |
 | --- | --- |

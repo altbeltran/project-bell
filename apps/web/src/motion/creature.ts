@@ -211,12 +211,12 @@ export async function createBeast(id: CreatureId, unit: number, zoom: number): P
   }
   place(0, 0);
   return {
-    root, body, shadow, animator,
+    root, body, shadow, animator, aura: null,
     update(dt, wind = 0) { animator.update(dt); place(dt * animator.rate, wind); },
     seek(name, time) { animator.seek(name, time); puppet.settle(); place(0, 0); place(1 / 60, 0); },
     showBones(on) { skeleton.visible = on; if (on) drawBones(); },
     setHeat(level) { heat = level; painted = -1; },
-    loadFaces: async () => {},
+    loadFaces: async () => {}, gaze() {}, light() {}, blade: () => null,
     destroy() { root.destroy({ children: true }); giveBack(); },
   };
 }

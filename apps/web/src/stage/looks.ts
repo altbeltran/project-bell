@@ -1,3 +1,5 @@
+import { DISCIPLINES, isArt, jutsuPath } from "@bell/content";
+import type { Discipline } from "@bell/content";
 import type { ActionDef } from "@bell/engine";
 import { keyOf } from "../fx/books.ts";
 import type { BookName, Key, Tone } from "../fx/books.ts";
@@ -73,17 +75,15 @@ export const LOOKS: Record<string, Look> = {
   // ───────────── Weaver ─────────────
   "first-seal": {
     cast: [{ book: "seal", at: "me", x: 74, y: -14, size: 0.42 }],
-    travel: times(3, (i): Cue => ({ book: "paper", at: "me", x: 70, to: ["foe", (i - 1) * 62, [14, -78, 34][i]!], arc: 60 - i * 40, ms: 250, after: i * 26, size: 0.8, spin: 1 })), arrive: 290,
     hit: [...times(3, (i): Cue => ({ book: "paper", at: "foe", x: (i - 1) * 62, y: [14, -78, 34][i]!, ms: 640, size: 0.95, turn: [-0.3, 0.12, 0.34][i]! })), behind(0.62, 90)],
   },
   "second-seal": {
     cast: [ground(), { book: "paper", at: "me", x: 84, y: -10, size: 1.1, ms: 420 }],
-    travel: times(6, (i): Cue => { const [x, y] = polar((i / 6) * Math.PI * 2, 190); return { book: "paper", at: "foe", x, y, to: ["foe", x * 0.2, y * 0.2], ease: "in", ms: 300, size: 0.72, turn: (i / 6) * Math.PI * 2 + 1.57, spin: 0.25 }; }), arrive: 290,
     hit: [{ book: "seal", at: "foe", size: [1, 1.16], layer: "back" }, { book: "rise", at: "foe.feet", size: 0.95, after: 120, layer: "back" }, behind(0.85, 150)],
   },
   cataclysm: {
     cast: [ground(0.85), { book: "aura", at: "me.feet", ms: 520, size: 0.95, layer: "back" }],
-    travel: [{ book: "seal", at: "foe.head", y: -96, size: [0.7, 1.35], flat: 0.34, layer: "back" }], arrive: 420,
+    travel: [{ book: "seal", at: "foe.head", y: -96, size: [0.7, 1.35], flat: 0.34, layer: "back" }],
     hit: [{ book: "rise", at: "foe.feet", size: 1.24, layer: "back" }, ...[-128, 124].map((x, i): Cue => ({ book: "rise", at: "foe.feet", x, size: 0.7, after: 110 + i * 80, flip: i === 1, layer: "back", more: true })), cracks, puff(1.4)],
   },
   // Two walls of paper grow out of the ground on both sides, and the last sheets close them behind the back
@@ -91,13 +91,11 @@ export const LOOKS: Record<string, Look> = {
 
   // ───────────── Veil ─────────────
   "needle-fan": {
-    travel: times(9, (i): Cue => ({ book: "needle", at: "me", x: 46, y: (i - 4) * 5, to: ["foe", 0, (i - 4) * 23], ms: 190, after: Math.abs(i - 4) * 12, aim: true, size: 0.95, arc: (4 - i) * 9, more: i % 2 === 1 })), arrive: 215,
     hit: [...times(5, (i): Cue => ({ book: "needle", at: "foe", x: -22 - (i % 2) * 16, y: (i - 2) * 38, ms: 620, turn: (i - 2) * -0.13, size: 0.95 })), { book: "clash", at: "foe", x: -20, size: 0.66 }, behind(0.5, 60)],
   },
   "false-step": { doubles: true, self: [{ book: "mist", at: "me.feet", size: 0.95 }] },
-  "mirage-knot": { cast: [ground(0.5)], travel: [{ book: "mist", at: "me.feet", x: 60, to: ["foe.feet", 0, 0], ms: 560, size: [0.6, 0.9] }], arrive: 250, hit: [{ book: "knot", at: "foe.feet", size: 1 }] },
+  "mirage-knot": { cast: [ground(0.5)], travel: [{ book: "mist", at: "me.feet", x: 60, to: ["foe.feet", 0, 0], ms: 560, size: [0.6, 0.9] }], hit: [{ book: "knot", at: "foe.feet", size: 1 }] },
   "thousand-petals": {
-    travel: times(14, (i): Cue => { const roll = dice(i + 3); return { book: "petal", at: "me", x: 40, y: roll(-50, 50), to: ["foe", roll(-70, 90), roll(-110, 90)], arc: roll(-90, 170), ms: roll(230, 330), after: roll(0, 120), size: roll(0.8, 1.25), spin: roll(-1, 1), more: i % 2 === 1 }; }), arrive: 330,
     hit: [...times(12, (i): Cue => { const [x, y] = polar((i / 12) * Math.PI * 2, 96), [tx, ty] = polar((i / 12) * Math.PI * 2 + 2.2, 176); return { book: "petal", at: "foe", x, y, to: ["foe", tx, ty * 0.8], ease: "out", ms: 620, size: 1.2 - (i % 3) * 0.2, spin: 1, more: i % 2 === 1 }; }), { book: "cut", at: "foe", size: 0.62, turn: -0.5 }, { book: "cut", at: "foe", size: 0.62, turn: 0.4, flip: true, after: 100 }, behind(0.66, 160)],
   },
 
@@ -109,45 +107,41 @@ export const LOOKS: Record<string, Look> = {
   "mountain-fall": { hit: [{ book: "peak", at: "foe.feet", y: 6, size: 0.98, layer: "back" }, cracks, puff(1.4), { book: "clash", at: "foe", size: 0.8 }] },
 
   // ───────────── Ember ─────────────
-  "cinder-kiss": { cast: [ground(0.5)], travel: [{ book: "cinder", at: "me", x: 60, y: -20, to: ["foe", 0, 0], arc: 74, ms: 430, size: [0.8, 1.15] }], arrive: 430, hit: [{ book: "cling", at: "foe.feet", ms: 640, size: 1 }, behind(0.52)] },
+  "cinder-kiss": { cast: [ground(0.5)], hit: [{ book: "cling", at: "foe.feet", ms: 640, size: 1 }, behind(0.52)] },
   "kiln-breath": {
     cast: [{ book: "orb", at: "me", x: 60, y: -30, ms: 260, size: [0.3, 0.9] }],
-    travel: times(3, (i): Cue => ({ book: "sweep", at: "me.feet", x: 90, to: ["foe.feet", 40 - i * 70, 0], ms: 330, after: i * 70, size: [0.45, 1 - i * 0.12] })), arrive: 330,
     hit: [{ book: "burst", at: "foe", size: 1.05, layer: "back" }, { book: "sweep", at: "foe.feet", x: -10, to: ["foe.feet", 190, 0], ease: "out", ms: 420, size: [1, 1.12], layer: "back" }],
   },
 
   // ───────────── Gale ─────────────
   // Nothing is seen until it is over
-  "briar-seal": { cast: [{ book: "cling", at: "me.feet", ms: 300, size: 0.8, layer: "back" }], travel: [], arrive: 170, hit: [{ book: "hush", at: "foe", size: 0.92 }, { book: "cling", at: "foe.feet", ms: 620, after: 170, size: 0.95 }] },
+  "briar-seal": { cast: [{ book: "cling", at: "me.feet", ms: 300, size: 0.8, layer: "back" }], hit: [{ book: "hush", at: "foe", size: 0.92 }, { book: "cling", at: "foe.feet", ms: 620, after: 170, size: 0.95 }] },
   "splitting-root": {
     cast: [ground()],
-    travel: [{ book: "rise", at: "me.feet", x: 90, to: ["foe.feet", 0, 0], go: 360, size: [0.55, 1.05] }], arrive: 360,
     hit: [...times(3, (i): Cue => ({ book: "cut", at: "foe", size: 0.92, turn: i * 2.1, after: i * 80, flip: i === 1, more: i === 2, ...(i && { layer: "back" as const }) })), behind(0.95, 200)],
   },
 
   // ───────────── Stone ─────────────
   "pebble-omen": {
-    cast: times(7, (i): Cue => ({ book: "pebble", at: "me.feet", x: (i - 3) * 26 + 20, to: ["me", 40 + (i - 3) * 20, -60 - (i % 3) * 34], ease: "out", ms: 260, size: 0.8 + (i % 3) * 0.22 })),
-    travel: times(7, (i): Cue => ({ book: "pebble", at: "me", x: 40 + (i - 3) * 20, y: -60 - (i % 3) * 34, to: ["foe", -14, (i - 3) * 24], ease: "in", ms: 210, after: i * 18, size: 0.8 + (i % 3) * 0.22 })), arrive: 270,
     hit: [...times(7, (i): Cue => ({ book: "pebble", at: "foe", x: -10, y: (i - 3) * 22, to: ["foe.feet", -90 - i * 14 + (i % 2) * 120, 10], arc: 70 + i * 8, ms: 420, size: 0.7 + (i % 3) * 0.2, spin: 1, more: i % 2 === 1 })), { book: "clash", at: "foe", x: -14, size: 0.6 }, behind(0.56, 40)],
   },
   "falling-gate": {
     cast: [ground()],
-    travel: [{ book: "gate", at: "foe.feet", y: -620, to: ["foe.feet", 0, 0], ease: "in", ms: 300, size: 0.98, layer: "back" }], arrive: 300,
+    travel: [{ book: "gate", at: "foe.feet", y: -620, to: ["foe.feet", 0, 0], ease: "in", ms: 300, size: 0.98, layer: "back" }],
     hit: [{ book: "gate", at: "foe.feet", size: 1, layer: "back" }, cracks, puff(1.5), { book: "burst", at: "foe.feet", y: -30, size: 0.72, after: 280, layer: "back", more: true }],
   },
 
   // ───────────── Storm ─────────────
-  "static-thread": { travel: [{ book: "thread", at: "me", x: 54, y: -16, to: ["foe", 0, 0], stretch: true, ms: 560, size: 0.8 }], arrive: 230, hit: [{ book: "cling", at: "foe.feet", ms: 560, size: 1 }, behind(0.5)] },
+  "static-thread": { travel: [{ book: "thread", at: "me", x: 54, y: -16, to: ["foe", 0, 0], stretch: true, ms: 560, size: 0.8 }], hit: [{ book: "cling", at: "foe.feet", ms: 560, size: 1 }, behind(0.5)] },
   skybreak: {
     cast: [ground()],
-    travel: [{ book: "sky", at: "foe.head", y: -112, size: 1, ms: 900, layer: "back" }], arrive: 240,
+    travel: [{ book: "sky", at: "foe.head", y: -112, size: 1, ms: 900, layer: "back" }],
     hit: [{ book: "rise", at: "foe.feet", size: 1, layer: "back" }, ...[-104, 96].map((x, i): Cue => ({ book: "rise", at: "foe.feet", x, size: 0.82, after: 130 + i * 110, flip: i === 0, layer: "back", more: true })), { book: "burst", at: "foe", size: 0.7, layer: "back" }],
   },
 
   // ───────────── Tide ─────────────
-  undertow: { cast: [{ book: "cling", at: "me.feet", ms: 320, size: 0.85 }], travel: [{ book: "whirl", at: "foe.feet", size: [0.2, 0.9], ms: 300, layer: "ground" }], arrive: 290, hit: [{ book: "whirl", at: "foe.feet", size: [0.9, 0.98], ms: 720, layer: "ground" }, { book: "cling", at: "foe.feet", ms: 640, size: [1.15, 0.72] }] },
-  "drowned-moon": { cast: [ground()], travel: [{ book: "orb", at: "me", x: 60, to: ["foe", 0, 0], arc: 90, ms: 250, size: [0.6, 1.1], aim: true }], arrive: 250, hit: [{ book: "globe", at: "foe.feet", size: 1 }, behind(0.95, 520)] },
+  undertow: { cast: [{ book: "cling", at: "me.feet", ms: 320, size: 0.85 }], travel: [{ book: "whirl", at: "foe.feet", size: [0.2, 0.9], ms: 300, layer: "ground" }], hit: [{ book: "whirl", at: "foe.feet", size: [0.9, 0.98], ms: 720, layer: "ground" }, { book: "cling", at: "foe.feet", ms: 640, size: [1.15, 0.72] }] },
+  "drowned-moon": { cast: [ground()], hit: [{ book: "globe", at: "foe.feet", size: 1 }, behind(0.95, 520)] },
 
   // ───────────── Foes ─────────────
   // Their attacks are shown by their bodies first. This is only what comes of it
@@ -199,7 +193,8 @@ export const LOOKS: Record<string, Look> = {
   },
 
   // ───────────── What everybody can do ─────────────
-  "final-toll": { hit: [{ book: "seal", at: "foe", size: [1.2, 1.5], layer: "back" }, { book: "rise", at: "foe.feet", size: 1.2, layer: "back", after: 60 }, { book: "burst", at: "foe", size: 1.2, layer: "back" }, { book: "cut", at: "foe", size: 1, turn: -0.6 }, { book: "cut", at: "foe", size: 1, turn: 0.6, after: 60 }, cracks, puff(1.6)] },
+  // Everything before its last blow is in ultimates.ts
+  "final-toll": { hit: [{ book: "rise", at: "foe.feet", size: 1.3, layer: "back" }, { book: "burst", at: "foe", size: 1.3, layer: "back" }, cracks, puff(1.6)] },
 };
 
 /** Without a look of its own: what the element does, thrown or struck, small or great. */
@@ -224,5 +219,17 @@ export const COUNTER: readonly Cue[] = [{ book: "cut", tone: "none", at: "foe", 
 /** The strength that comes back at half health. */
 export const rally = (tone: Tone): readonly Cue[] => [tone === "none" ? { book: "aura", at: "me.feet", ms: 820, size: [0.7, 1.12], layer: "back" } : { book: "rise", at: "me.feet", size: 1.25, layer: "back" }, { book: "burst", tone: "none", at: "me", size: 1.35, layer: "back" }, { book: "dust", at: "me.feet", size: 1.5, more: true }];
 export const sheetsFor = (cues: readonly Cue[], tone: Tone): Key[] => cues.map((c) => keyOf(c.book, c.tone ?? tone));
+/** What the great jutsu is called in each discipline, what rises around whoever calls it, and the other drawn effects in it. */
+export const FORMS: Record<Discipline, { readonly name: string; readonly gather: readonly Cue[]; readonly books: readonly BookName[] }> = {
+  edge: { name: "Hundredfold Cut", gather: [{ book: "rise", at: "me.feet", size: 1.15, layer: "back" }], books: [] },
+  weaver: { name: "Falling Sky", gather: [{ book: "rise", at: "me.feet", size: 1.1, layer: "back" }], books: ["orb", "burst"] },
+  veil: { name: "Moonlit Masquerade", gather: [{ book: "mist", at: "me.feet", size: 1.1, layer: "back" }, { book: "petal", at: "me", x: -60, y: 40, to: ["me", 70, -130], ms: 700, size: 0.6, spin: 1 }, { book: "petal", at: "me", x: 60, y: 50, to: ["me", -60, -100], ms: 800, size: 0.5, spin: -1, more: true }], books: [] },
+  warden: { name: "Sky to Stone", gather: [{ book: "cracks", at: "me.feet", size: 0.9, layer: "ground" }, { book: "rise", at: "me.feet", size: 1.3, layer: "back" }, { book: "dust", at: "me.feet", size: 1.4, more: true }], books: [] },
+};
+const ARTS = new Map(DISCIPLINES.flatMap((d) => jutsuPath(d, ["ember"]).filter((s) => isArt(s.action.id)).map((s) => [s.action.id, d] as const)));
+/** How somebody does the great jutsu follows from what else they have learned, and not from what they hold. */
+export const formOf = (actions: readonly ActionDef[]): Discipline => actions.map((a) => ARTS.get(a.id)).find((d) => d !== undefined) ?? "edge";
+/** The sheets that the great jutsu needs on top of what any other blow would. */
+export const sheetsOfForm = (form: Discipline, tone: Tone): Key[] => [...sheetsFor(FORMS[form].gather, tone), ...FORMS[form].books.map((b) => keyOf(b, tone))];
 /** What any blow can need, whoever strikes. */
 export const COMMON: readonly Key[] = ["none/dust", "none/burst", "none/clash"];

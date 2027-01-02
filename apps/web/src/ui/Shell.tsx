@@ -9,10 +9,10 @@ import { Face, Gold, Scene, heroLook, pointsLeft } from "./pieces.tsx";
 import type { Game } from "./pieces.tsx";
 import { Sign } from "./Sign.tsx";
 
-export const ROOMS = { village: "Village", map: "Map", missions: "Missions", ninja: "Ninja", jutsu: "Jutsu", gear: "Gear", training: "Training" } as const satisfies Partial<Record<SignId, string>>;
+export const ROOMS = { village: "Village", map: "Map", missions: "Missions", ninja: "Ninja", jutsu: "Jutsu", gear: "Gear", training: "Arena" } as const satisfies Partial<Record<SignId, string>>;
 export type Room = keyof typeof ROOMS;
 /** The place each room is in. The map paints its own, because pins stand in it. The village is no room but the way into all of them. */
-const SCENES: Partial<Record<Room, string>> = { missions: "hall", ninja: "academy", jutsu: "archive", gear: "armoury", training: "training-yard" };
+export const SCENES: Partial<Record<Room, string>> = { missions: "hall", ninja: "academy", jutsu: "archive", gear: "armoury", training: "training-yard" };
 
 export const Gauge = ({ sign, children, ...bar }: { sign: SignId; children: ReactNode } & ComponentProps<typeof Bar>) => (
   <div className={`gauge ${bar.kind}`}><Sign id={sign} /><Bar {...bar} /><small>{children}</small></div>

@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { existsSync } from "node:fs";
 import cookie from "@fastify/cookie";
 import helmet from "@fastify/helmet";
@@ -7,7 +8,7 @@ import Fastify from "fastify";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { sql } from "kysely";
 import { z } from "zod";
-import { AcceptMission, ChangeLooks, ChooseElement, CreateCharacter, Enhance, SetAttributes, StartBattle, StartTeamBattle, TakeTurn, WearItem } from "@bell/contracts";
+import { AcceptMission, ChangeLooks, ChooseElement, CreateCharacter, Enhance, OpenSession, SetAttributes, StartBattle, StartTeamBattle, TakeTurn, WearItem } from "@bell/contracts";
 import type { ApiErrorBody } from "@bell/contracts";
 import { SESSION_DAYS, createGuest, describePlayer, findPlayer } from "./accounts.ts";
 import type { Player } from "./accounts.ts";
@@ -22,19 +23,24 @@ const COOKIE = "session";
 export interface AppOptions {
   db: Db;
   production: boolean;
-  /** Set only when a load balancer sits in front. Otherwise visitors could fake their address. */
-  behindProxy?: boolean;
+  /** How many load balancers stand in front. One more than there are, and visitors could fake their address. */
+  proxies?: number;
   webRoot?: string;
+  /** What newcomers have to type while the game is tested. Whoever is in already stays in. */
+  accessCode?: string | undefined;
   log?: boolean;
   /** Per minute, from one address. New accounts are limited more tightly. */
   limits?: { requests: number; sessions: number };
 }
 
-export async function buildApp({ db, production, behindProxy = false, webRoot, log = true, limits = { requests: 300, sessions: 20 } }: AppOptions): Promise<FastifyInstance> {
+/** Capitals and spaces around it do not matter, because people read codes to each other. */
+const digest = (code: string) => createHash("sha256").update(code.trim().toLowerCase()).digest();
+
+export async function buildApp({ db, production, proxies = 0, webRoot, accessCode, log = true, limits = { requests: 300, sessions: 20 } }: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({
     logger: log && { level: "info", redact: ["req.headers.cookie", "req.headers.authorization"] },
     bodyLimit: 16 * 1024,
-    trustProxy: behindProxy ? (_address: string, hop: number) => hop === 0 : false,
+    trustProxy: (_address: string, hop: number) => hop < proxies,
   });
   // Only JSON is accepted, which other sites cannot send without the browser asking us first
   app.removeContentTypeParser("text/plain");
@@ -83,6 +89,8 @@ export async function buildApp({ db, production, behindProxy = false, webRoot, l
   app.post("/api/session", { config: { rateLimit: { max: limits.sessions, timeWindow: "1 minute" } } }, async (request, reply) => {
     let player = await findPlayer(db, request.cookies[COOKIE]);
     if (!player) {
+      const { code } = OpenSession.parse(request.body ?? {});
+      if (accessCode && !(code && timingSafeEqual(digest(code), digest(accessCode)))) throw new ApiError(403, "needs_code", code ? "That is not the code. Try again." : "The game is still being tested. Type the code you were given.");
       const token = await createGuest(db);
       reply.setCookie(COOKIE, token, { path: "/", httpOnly: true, sameSite: "lax", secure: production, maxAge: SESSION_DAYS * 86_400 });
       player = await findPlayer(db, token);

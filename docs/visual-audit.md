@@ -55,7 +55,7 @@ Formerly a list inside the profile, now a room of its own: sign, element, damage
 
 ![Fight before and after](images/fight.webp)
 
-The place fills the screen. It is seen from far back, and foes stand near and far. Before the first turn both sides face each other on white paper. Name and health stand under everybody's feet. On your own turn a ring of jutsu opens around a seal, with medallions below it; the seal fills with light and is the great jutsu itself. Everybody runs along an action bar towards the bell. A band across the top calls out the name of a jutsu, and the Final Toll takes over the whole screen. Fighters dash with afterimages, leap, shout and flinch, heavy hits pull comic-style lines towards the blow, and people who fall stay where they fell. A scroll announces victory or defeat, with the player's ninja in front.
+The place fills the screen. It is seen from far back, and foes stand near and far. Before the first turn both sides face each other. (White paper at that time. Since then the [face-off](02-art-direction.md#the-face-off) has taken its place.) Name and health stand under everybody's feet. On your own turn a ring of jutsu opens around a seal, with medallions below it; the seal fills with light and is the great jutsu itself. Everybody runs along an action bar towards the bell. A band across the top calls out the name of a jutsu, and the Final Toll takes over the whole screen. Fighters dash with afterimages, leap, shout and flinch, heavy hits pull comic-style lines towards the blow, and people who fall stay where they fell. A scroll announces victory or defeat, with the player's ninja in front.
 
 ### Also changed
 

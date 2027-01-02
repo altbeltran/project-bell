@@ -1,7 +1,8 @@
-import { APPEARANCE } from "@bell/content";
+import { APPEARANCE, DISCIPLINES, RESONANCES, STATUS_NAMES } from "@bell/content";
 import { ELEMENTS } from "@bell/engine";
 import { describe, expect, it } from "vitest";
-import { Instruments } from "../src/audio/instruments.ts";
+import type { Instruments } from "../src/audio/instruments.ts";
+import { JUTSU_SOUNDS, MOMENTS, jutsuSound } from "../src/audio/jutsu-sounds.ts";
 import { finish } from "../src/audio/dsp.ts";
 import { FOLEY } from "../src/audio/foley.ts";
 import { SOUNDS, perform } from "../src/audio/sounds.ts";
@@ -9,52 +10,20 @@ import type { SoundName } from "../src/audio/sounds.ts";
 import { RATE as TAPE_RATE, another, takesOf, tape } from "../src/audio/tapes.ts";
 import { CRIES, THROATS, VOICES, formsOf, speak } from "../src/audio/voice.ts";
 import type { CryId, ThroatId } from "../src/audio/voice.ts";
+import { listener } from "./help/listener.ts";
 import { HUMAN_FOES, foeBody, throatOf } from "../src/art/cast.ts";
-
-const RATE = 16000;
-
-/** Stands in for the browser's audio, and is as strict: it refuses what a browser would refuse. */
-function listener() {
-  const played: { start: number; stop: number }[] = [];
-  let loudest = 0;
-  const param = (value: number, loud = false) => {
-    let last = 0;
-    const at = (v: number, t: number, positive: boolean) => {
-      if (!Number.isFinite(v) || !Number.isFinite(t) || t < last - 1e-9 || (positive && v <= 0)) throw new Error(`a browser refuses ${v} at ${t}`);
-      last = t;
-      if (loud) loudest = Math.max(loudest, v);
-    };
-    return { value, setValueAtTime: (v: number, t: number) => at(v, t, false), linearRampToValueAtTime: (v: number, t: number) => at(v, t, false), exponentialRampToValueAtTime: (v: number, t: number) => at(v, t, true), setTargetAtTime: (v: number, t: number) => at(v, t, false) };
-  };
-  const node = (more: object = {}) => { const n: object = { connect: (to: unknown) => to, ...more }; return n; };
-  const source = (more: object) => {
-    const time = { start: NaN, stop: NaN };
-    return node({ ...more, start: (t: number) => { time.start = t; }, stop: (t: number) => { time.stop = t; played.push(time); } });
-  };
-  const context = {
-    sampleRate: RATE, currentTime: 3, destination: node(),
-    createGain: () => node({ gain: param(1, true) }),
-    createDynamicsCompressor: () => node(Object.fromEntries(["threshold", "knee", "ratio", "attack", "release"].map((k) => [k, param(0)]))),
-    createStereoPanner: () => node({ pan: param(0) }),
-    createConvolver: () => node({ buffer: null }),
-    createBiquadFilter: () => node({ type: "", Q: param(1), frequency: param(350) }),
-    createOscillator: () => source({ type: "", frequency: param(440) }),
-    createBufferSource: () => source({ buffer: null, loop: false, playbackRate: param(1) }),
-    createBuffer: (_: number, length: number) => { const data = new Float32Array(length); return { getChannelData: () => data }; },
-  };
-  return { instruments: new Instruments(context as unknown as BaseAudioContext), played, loudest: () => loudest };
-}
 
 const EDGES = ["blade", "blunt", "paper", "claw"];
 /** Sounds that differ by weapon, element or weight, in all their forms. */
 const FORMS: Partial<Record<SoundName, unknown[][]>> = {
   swing: EDGES.flatMap((e) => [[e, false], [e, true]]),
-  hit: EDGES.flatMap((e) => [null, ...ELEMENTS].flatMap((x) => [[e, x, false, false], [e, x, true, true]])),
+  hit: [...EDGES, null].flatMap((e) => [null, ...ELEMENTS].flatMap((x) => [[e, x, false, false], [e, x, true, true]])),
   strike: ELEMENTS.flatMap((e) => [[e, false], [e, true]]),
   seal: [null, ...ELEMENTS].map((e) => [e]), cutIn: [null, ...ELEMENTS].map((e) => [e]), ring: ELEMENTS.map((e) => [e]),
   flight: [null, ...ELEMENTS].flatMap((e) => [[e, false], [e, true]]),
-  resonance: ELEMENTS.flatMap((a) => ELEMENTS.filter((b) => b !== a).map((b) => [a, b])),
-  sign: ELEMENTS.map((e, n) => [e, n]), fall: [[false], [true]], combo: [1, 2, 3, 4, 5].map((n) => [n]),
+  resonance: [...ELEMENTS.flatMap((a) => ELEMENTS.filter((b) => b !== a).map((b) => [a, b])), ...Object.keys(RESONANCES).map((id) => ["ember", "tide", id])],
+  condition: Object.keys(STATUS_NAMES).map((id) => [id]), heat: [1, 2, 3, 4, 5].map((n) => [n]),
+  sign: ELEMENTS.map((e, n) => [e, n]), finalToll: DISCIPLINES.map((d) => [d]), fall: [[false], [true]], combo: [1, 2, 3, 4, 5].map((n) => [n]),
 };
 
 describe("sound", () => {
@@ -68,6 +37,19 @@ describe("sound", () => {
       for (const p of played) expect(p.stop, what).toBeGreaterThan(p.start);
       expect(Math.max(...played.map((p) => p.stop)) - 3, what).toBeLessThan(6);
       expect(loudest(), what).toBeGreaterThan(0.1);
+    }
+  });
+
+  it("can play every moment of every jutsu, for every element", () => {
+    for (const id of Object.keys(JUTSU_SOUNDS)) for (const moment of MOMENTS) for (const element of [null, ...ELEMENTS]) {
+      const recipe = jutsuSound(id, moment), { instruments, played } = listener(), what = `${id} ${moment} ${element}`;
+      if (!recipe) continue;
+      recipe(instruments, element);
+      expect(played.length, what).toBeGreaterThan(0);
+      // What is left of a jutsu may begin later. Everything else belongs to a movement
+      if (moment !== "finish") expect(Math.min(...played.map((p) => p.start)), what).toBeCloseTo(3, 1);
+      for (const p of played) expect(p.stop, what).toBeGreaterThan(p.start);
+      expect(Math.max(...played.map((p) => p.stop)) - 3, what).toBeLessThan(5);
     }
   });
 

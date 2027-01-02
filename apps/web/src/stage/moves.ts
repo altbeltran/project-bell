@@ -1,6 +1,7 @@
 import type { ActionDef, BattleEvent } from "@bell/engine";
 import type { Body } from "../art/cast.ts";
 import { castsFromAfar } from "../art/person.ts";
+import { clamp, lerp } from "../motion/bend.ts";
 import { SHARED, beastMoves, movesFor } from "../motion/clips.ts";
 import type { ClipName, Move, Moves } from "../motion/clips.ts";
 import type { Mark } from "../motion/pose.ts";
@@ -18,6 +19,16 @@ export type Way =
   | { kind: "send"; clip: Move }
   /** Nobody else is touched. A stance is kept for as long as its status lasts. */
   | { kind: "self"; clip: Move };
+
+export const ease = {
+  out: (t: number) => 1 - (1 - t) ** 3,
+  in: (t: number) => t ** 3,
+  inOut: (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2),
+  /** Gets going and comes to rest within a few pictures, and is fast in between. */
+  glide: (t: number) => lerp(t, t * t * (3 - 2 * t), 0.72),
+};
+/** How far `t` has come between two moments, so that one long movement can be made of several that overlap. */
+export const part = (t: number, from: number, to = 1) => clamp((t - from) / (to - from), 0, 1);
 
 /** So much power, in percent of attack, that the whole body goes into it. */
 export const GREAT = 180;
@@ -70,11 +81,14 @@ export const REPLIES: { [K in BattleEvent["type"]]: ((e: Extract<BattleEvent, { 
 /** What somebody does while nothing happens to them. */
 export const stanceOf = (a: { charging: boolean; bracing: boolean }): "charge" | "block" | "idle" => (a.charging ? "charge" : a.bracing ? "block" : "idle");
 
-/** Whether `target` will get out of the way of the action that `events` tell the rest of. Then they already move while the blow is coming. */
-export function evades(events: readonly BattleEvent[], target: string): boolean {
+/** How an action ends for the one it is meant for. */
+export type Fate = "hit" | "evade" | "miss";
+/** What `events`, which tell the rest of an action, will do to `target`. Whoever gets out of the way already moves while the blow is coming. */
+export function fateOf(events: readonly BattleEvent[], target: string): Fate {
   for (const e of events) {
-    if (e.type === "action" || e.type === "turn") return false;
-    if ((e.type === "hit" || e.type === "miss") && e.target === target) return e.type === "miss" && e.reason === "evade";
+    if (e.type === "action" || e.type === "turn") break;
+    if ((e.type === "hit" || e.type === "miss") && e.target === target) return e.type === "hit" ? "hit" : e.reason === "evade" ? "evade" : "miss";
   }
-  return false;
+  return "hit";
 }
+export const evades = (events: readonly BattleEvent[], target: string): boolean => fateOf(events, target) === "evade";

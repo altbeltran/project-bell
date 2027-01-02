@@ -1,6 +1,6 @@
 # How to add a jutsu
 
-A jutsu is one line of data, one small sign and one look. The button, the description, the preview and the enemy AI all work from the data.
+A jutsu is one line of data, one small sign, one look and one scene. The button, the description, the preview and the enemy AI all work from the data.
 
 **Names in the code.** Players see new names, but the ids stay, because recorded fights contain them: `ember` is Fire, `thorn` Wind, `stone` Earth, `storm` Lightning, `tide` Water; `edge` is Weapon Arts, `weaver` Ninjutsu, `veil` Genjutsu, `warden` Taijutsu.
 
@@ -56,9 +56,48 @@ A look says what is seen around the fighters. It never changes what happens. In 
 
 **A new drawing** goes into [signs.ts](../apps/web/src/fx/signs.ts): the room it needs, how many frames, and a function that paints the moment `k` from 0 to 1. The line around it is added for you. Use `dice` for anything random, so that every frame and every fight looks the same.
 
-Watch it with `npm run dev` at `/jutsu.html`, where every jutsu can be played in each element and slowly. Without a look of its own, a jutsu shows the plain blow of its element, and a test fails.
+### Its scene
 
-## 3. Check it
+The scene says what the fighters do. Add it to `SKILLS` in [skills.ts](../apps/web/src/stage/skills.ts), under the same id:
+
+```ts
+async "ash-veil"(c) {
+  c.begin("kiss"); c.show("cast");       // the movement, the call, and the seal from looks.ts
+  await c.until("release");              // a mark in the movement
+  c.loose(); c.later(120, () => c.dodge()); // the shout and the sound. Whoever can dodge does it now
+  const from = c.hand(), to = c.goal();
+  c.comet((k) => ({ x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k }), 12 * c.s, 300);
+  await c.beat(300);                     // the blow lands when the function ends
+},
+```
+
+- The function ends **at the moment of the blow**. Number, sound and reaction follow by themselves, and only if the server says that it hit. After a miss, `c.goal()` is a place beside the foe.
+- Wait only with `c.beat()` and `c.until()`. They stop when a fight is left, and nothing stays behind.
+- Strokes to draw with are in [strokes.ts](../apps/web/src/stage/strokes.ts): `slash`, `ring`, `jet`, `comet`, `wave`, `sphere`, `lightning`, `rock` and more. They take the colours of the element.
+- A new movement goes into [clips/skills.ts](../apps/web/src/motion/clips/skills.ts).
+- Keep it short: one second to the blow, one and a half for a great jutsu.
+
+Watch it with `npm run dev` at `/jutsu.html`, where every jutsu can be played in each element and slowly. Tests fail if a jutsu has no look or no scene, if it takes too long, if it is called twice, or if somebody is not back in their place at the end.
+
+## 3. Give it a sound
+
+Three entries under the same id. A test fails if one is missing.
+
+1. **The calculated sound** in [jutsu-sounds.ts](../apps/web/src/audio/jutsu-sounds.ts). `attack` is needed, and `impact` if it strikes somebody. `charge` comes before them and `finish` rings out after them, for great jutsu:
+
+   ```ts
+   "ash-veil": {
+     attack: (i) => { foley(i, "ember", 0.4, { speed: 1.2 }); i.air(700, 1900, 0.3, 0.3); },
+     impact: (i) => { i.crackle(2400, 1500, 0.6, 0.7); },
+   },
+   ```
+
+2. **A description** of the same moments for ElevenLabs in [effects.ts](../art/audio/effects.ts), with the seconds it may take.
+3. **A line** for each voice in [lines.ts](../art/audio/lines.ts), short enough to shout.
+
+Then run `npm run audio` to see what is missing, and [record it](sound.md#recording-with-elevenlabs). Without a key everything works too, with calculated sounds and wordless shouts.
+
+## 4. Check it
 
 ```
 npm run test:rules
@@ -68,7 +107,7 @@ npm run fuzz
 
 `balance` fails if any discipline or element leaves 45–55%. Change power first, by about 5 at a time, then cooldown. Both sides are played by a simple AI, so a pass means "not obviously broken", not "fun".
 
-## 4. Finish
+## 5. Finish
 
 - Play it: `npm run dev`. Read the description as a new player would.
 - If you changed an existing jutsu, raise `CONTENT_VERSION` in [index.ts](../packages/content/src/index.ts). Running fights keep the numbers they started with.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DISCIPLINES, FORMATS, PARTNERS, playerFighter, sparringTeam, teamFight } from "@bell/content";
+import { DISCIPLINES, ENCOUNTERS, FORMATS, PARTNERS, playerFighter, sparringTeam, teamFight } from "@bell/content";
 import type { Discipline } from "@bell/content";
 import { StartTeamBattle } from "@bell/contracts";
 import { ELEMENTS, applyAction, chooseAction, createBattle } from "@bell/engine";
@@ -8,12 +8,23 @@ import { seededRng } from "@bell/engine/testing";
 import { bodyOf, partnerLook } from "../src/art/cast.ts";
 import { displayNames, sameTeam, sentence, showEvent, untouched } from "../src/playback.ts";
 import { depth, formation, sizeOf } from "../src/stage/formation.ts";
-import { change, mayStepBack, resize, shuffled } from "../src/team.ts";
+import { change, gateOf, mayStepBack, resize, roomAfter, shuffled } from "../src/team.ts";
 import type { Plan } from "../src/team.ts";
 
 const dice = (seed: number) => { const rng = seededRng(seed); let i = 0; return (n: number) => rng.combat(i++) % n; };
 const own: { discipline: Discipline; elements: [Element, Element]; allies: [] } = { discipline: "edge", elements: ["ember", "tide"], allies: [] };
 const fits = (plan: Plan) => expect(StartTeamBattle.safeParse(plan).error, JSON.stringify(plan)).toBeUndefined();
+
+describe("the gates of the arena", () => {
+  it("opens on fights between players, and knows the old address of team fights", () => {
+    expect([undefined, "", "anything", "ai", "teams", "practice"].map(gateOf)).toEqual(["pvp", "pvp", "pvp", "ai", "ai", "practice"]);
+  });
+  it("leads back through the gate by which the fight began", () => {
+    const back = (id: string) => gateOf(roomAfter(id).split("/")[1]);
+    for (const f of FORMATS) expect(back(f.id), f.id).toBe("ai");
+    for (const e of ENCOUNTERS) expect(back(e.id), e.id).toBe("practice");
+  });
+});
 
 describe("places in a team", () => {
   type Box = readonly [left: number, top: number, right: number, bottom: number];

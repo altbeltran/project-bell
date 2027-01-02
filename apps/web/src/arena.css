@@ -1,0 +1,238 @@
+/* The arena: three gates, and what lies behind them. Written for a phone on its side; larger windows follow at the end. */
+
+.arena { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); gap: 0.4rem; }
+/* Every gate opens on the same spot, so nothing jumps between them */
+.arena > .training-room { width: 100%; max-width: none; margin: 0; }
+
+/* ───────────── The gates ───────────── */
+
+.gates { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 0.4rem; }
+.gates a { position: relative; display: flex; align-items: center; gap: 0.55rem; min-width: 0; min-height: 2.75rem; padding: 0.2rem 0.75rem 0.3rem; color: #ffe9c4; text-decoration: none; background: linear-gradient(#a8693d, #7c4526); border: 2px solid var(--ink); border-radius: 0.6rem; box-shadow: inset 0 2px 0 rgb(255 220 160 / 0.4), 0 2px 0 rgb(43 22 40 / 0.45); --accent: #ffd166; --hole: #7c4526; transition: translate 0.12s; }
+.gates .sign { flex: none; width: 1.7rem; height: 1.7rem; }
+.gates span { display: grid; min-width: 0; line-height: 1.1; }
+.gates b { font: 400 1.1rem/1.1 var(--title); }
+.gates small { overflow: hidden; font-size: 0.6875rem; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; color: #ffe0ac; }
+.gates [aria-current] { color: #fff; background: linear-gradient(#ffa63a, #e4572a); box-shadow: inset 0 2px 0 rgb(255 243 200 / 0.7), 0 2px 0 rgb(43 22 40 / 0.45); --accent: #fff3b8; --hole: #e4572a; text-shadow: 0 1px 0 #8f2f12; }
+.gates [aria-current] small { color: #fff3d8; }
+/* A flag below the gate that is open, pointing at what it leads to */
+.gates [aria-current]::after { content: ""; position: absolute; left: 50%; bottom: -0.42rem; width: 0.7rem; height: 0.7rem; translate: -50% 0; rotate: 45deg; background: #e4572a; border: solid var(--ink); border-width: 0 2px 2px 0; border-radius: 0 0 0.15rem; }
+.gates em { margin-left: auto; padding: 0.05rem 0.5rem 0.12rem; font: normal 400 0.75rem/1.3 var(--title); color: var(--ink); text-shadow: none; background: #ffd166; border: 2px solid var(--ink); border-radius: 1rem; rotate: -4deg; }
+@media (hover: hover) { .gates a:hover { translate: 0 -2px; } .gates a:not([aria-current]):hover { background: linear-gradient(#c98a50, #96592f); } }
+
+/* ───────────── Player against player ───────────── */
+
+/* Two halves of a ring, yours in the colour of water and the other one in that of fire */
+.pvp-poster { position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template: 100% / minmax(0, 1fr) minmax(0, 1.75fr) minmax(0, 1fr); gap: 0.5rem; padding-block: 0.5rem; }
+.pvp-poster::before { content: ""; position: absolute; z-index: -1; inset: 5px; border-radius: 0.3rem; background: linear-gradient(103deg, #1d5f74, #17384f 36%, #2b1628 46% 54%, #5a1f2c 64%, #a33a24); }
+.pvp-side { position: relative; display: flex; justify-content: center; align-items: flex-end; min-width: 0; min-height: 0; }
+.pvp-side .toll { position: absolute; z-index: -1; left: 50%; top: 52%; height: 112%; translate: -50% -50%; fill: none; stroke: #4db3c9; stroke-linecap: round; opacity: 0.4; }
+.pvp-side.theirs .toll { stroke: #ff9a4a; scale: -1 1; }
+.toll circle { transform-box: view-box; }
+.pvp-side .person { height: 96%; margin-bottom: 2%; filter: drop-shadow(0 0 1px #fff3d0); }
+.pvp-side > img { height: 92%; margin-bottom: 2%; transform: scaleX(-1); filter: brightness(0) drop-shadow(0 0 1.5px #ffb057) drop-shadow(0 0 5px rgb(255 120 50 / 0.75)); }
+.pvp-side > b { position: absolute; left: 50%; top: 25%; translate: -50% 0; font: 400 min(4.6rem, 24cqh)/1 var(--title); color: #ffd166; -webkit-text-stroke: 0.1em var(--ink); paint-order: stroke; }
+.pvp-side p { position: absolute; bottom: 0; max-width: 100%; padding: 0.1rem 0.7rem 0.16rem; overflow: hidden; font: 400 0.875rem/1.3 var(--title); white-space: nowrap; text-overflow: ellipsis; color: #fff6e0; background: rgb(43 22 40 / 0.82); border: 2px solid var(--brass); border-radius: 0.45rem; }
+/* Above the rings, which reach under the words on a narrow window */
+.pvp-news { position: relative; z-index: 1; display: grid; align-content: space-evenly; justify-items: center; gap: 0.3rem; min-width: 0; text-align: center; }
+/* A board on two ropes. It swings a little, as if somebody had just hung it up */
+.hung-sign { position: relative; display: grid; justify-items: center; margin-top: 0.9rem; padding: 0.25rem 1.6rem 0.4rem; transform-origin: 50% -1.4rem; background: repeating-linear-gradient(#0000 0 0.72rem, rgb(43 22 40 / 0.16) 0.72rem 0.78rem), linear-gradient(#c98a50, #95582f); border: 2.5px solid var(--ink); border-radius: 0.5rem; box-shadow: inset 0 2px 0 rgb(255 226 170 / 0.6), 0 3px 0 rgb(43 22 40 / 0.55); }
+.hung-sign::before, .hung-sign::after { content: ""; position: absolute; bottom: calc(100% - 0.2rem); width: 0.26rem; height: 2rem; background: repeating-linear-gradient(160deg, #e9c98a 0 3px, #b98a4c 3px 5px); border: 1.5px solid var(--ink); border-bottom-width: 3px; border-radius: 0 0 2px 2px; }
+.hung-sign::before { left: 16%; } .hung-sign::after { right: 16%; }
+.hung-sign small { font-size: 0.6875rem; font-weight: 900; color: #fff0cf; text-shadow: 0 1px 0 #5f3216; }
+.hung-sign h2 { font-size: 1.75rem; line-height: 1.1; color: #fff6e0; -webkit-text-stroke: 0.14em var(--ink); paint-order: stroke; }
+.pvp-poster .lead { font-size: 0.8125rem; line-height: 1.35; max-width: 27rem; }
+.pvp-poster .facts { display: none; }
+.ways { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
+.ways .sign, .arena footer .button .sign { width: 1.2rem; height: 1.2rem; }
+
+/* ───────────── How many on each side ───────────── */
+
+.sizes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.3rem; }
+.sizes > * { display: grid; justify-items: center; align-content: center; gap: 0.05rem; min-height: 2.75rem; padding: 0.2rem 0.1rem; text-align: center; background: var(--well); border: 2px solid var(--line); border-radius: 0.5rem; }
+.sizes b { font: 400 1rem/1.1 var(--title); }
+.sizes > * > span { font-size: 0.6875rem; font-weight: 700; line-height: 1.15; color: var(--soft); }
+.pvp-news .sizes { width: 100%; max-width: 27rem; }
+.pvp-news .sizes > * { min-width: 0; }
+.heads { display: flex; justify-content: center; color: var(--accent); }
+.heads .sign { width: 0.8rem; height: 0.8rem; margin-inline: -0.11rem; }
+
+/* ───────────── Your team ───────────── */
+
+.arena .options { margin-bottom: 0.55rem; }
+.arena .options legend { margin-bottom: 0.2rem; }
+.members { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.3rem; }
+.members .option { display: grid; justify-items: center; gap: 0.05rem; padding: 0.15rem 0.1rem 0.2rem; background: var(--well); border: 2px solid var(--line); border-radius: 0.5rem; }
+.members .face { width: 2.2rem; height: 2.2rem; border-radius: 50%; background: color-mix(in oklab, var(--tint, var(--line)) 45%, #fff6dc); border: 2px solid var(--line); }
+.members b { display: flex; align-items: center; gap: 0.15rem; font-size: 0.75rem; line-height: 1.2; white-space: nowrap; }
+.members small { font-size: 0.6875rem; line-height: 1.2; font-weight: 700; color: var(--soft); }
+.members .front small { color: var(--accent); }
+.members.partners { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.standings { display: grid; grid-template-columns: 1fr 1fr auto; gap: 0.3rem; align-items: stretch; }
+.standings .option { display: grid; align-content: center; min-height: 2.6rem; padding: 0.15rem 0.6rem 0.2rem; line-height: 1.2; background: var(--well); border: 2px solid var(--line); border-radius: 0.5rem; }
+.standings b { font-size: 0.8125rem; }
+.standings small { font-size: 0.6875rem; font-weight: 700; color: var(--soft); }
+.standings .option:has(:disabled) { opacity: 0.6; }
+.arena :is(.sizes, .members, .standings, .foe-cards) .option:has(:checked), .style-window .members .option:has(:checked) { border-color: var(--orange); box-shadow: 0 0 0 1.5px var(--orange); background: var(--pick); }
+.shuffle { padding-inline: 0.7rem; font-size: 0.8125rem; }
+.shuffle .sign { width: 1.2rem; height: 1.2rem; }
+.hero .plate .ai { margin-left: 0.4rem; vertical-align: 0.2em; }
+.arena .plate .change { font-size: 0.8125rem; }
+
+.stranger { display: grid; grid-template-columns: 5.4rem minmax(0, 1fr); align-items: center; gap: 0.8rem; margin-bottom: 0.55rem; padding: 0 0.7rem 0 0.3rem; overflow: hidden; background: var(--well); border: 2px solid var(--line); border-radius: 0.5rem; }
+.stranger img { height: 6.6rem; margin: 0.35rem auto -1.4rem; transform: scaleX(-1); filter: brightness(0) drop-shadow(0 0 1.5px var(--orange)); }
+.stranger p { font-size: 0.8125rem; line-height: 1.4; }
+.stranger b { display: block; font: 400 1rem/1.3 var(--title); color: var(--accent); }
+
+.facts { display: grid; gap: 0.25rem; font-size: 0.8125rem; line-height: 1.35; }
+.facts li { display: flex; align-items: flex-start; gap: 0.5rem; }
+.facts .sign { flex: none; width: 1.25rem; height: 1.25rem; color: var(--accent); --tint: var(--accent); }
+.training-room .folder { grid-template-rows: minmax(0, 1fr) auto; }
+.arena .folder > footer { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 0.8rem; }
+.arena .folder > footer .hint { line-height: 1.25; }
+.arena .folder > footer .button { flex: none; min-width: 8.5rem; }
+
+/* ───────────── Who waits in practice ───────────── */
+
+.foe-cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.35rem; }
+.foe-cards .option { display: grid; grid-template-rows: auto 1fr; overflow: hidden; text-align: center; background: var(--well); border: 2px solid var(--line); border-radius: 0.55rem; transition: translate 0.12s; }
+.foe-cards .foe-window { position: relative; isolation: isolate; display: block; height: clamp(4.6rem, 25cqh, 13rem); overflow: hidden; background: #6b4a5c; border-bottom: 2px solid var(--line); }
+.foe-cards .view { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 70%; filter: saturate(0.85); }
+.foe-cards .lineup { z-index: 0; inset: auto 0 -2%; right: 0; height: 96%; justify-content: center; }
+.foe-cards .lineup img { flex: none; height: calc(96% * min(var(--size, 1), 1.06)); margin-inline: -1.1rem; animation: none; }
+.foe-cards .unknown .lineup img { filter: brightness(0) drop-shadow(0 0 1.5px #ffb057); }
+.foe-cards .foe-window i { position: absolute; z-index: 1; left: 50%; top: 22%; translate: -50% 0; font: normal 400 min(2.6rem, 13cqh)/1 var(--title); color: #ffd166; -webkit-text-stroke: 0.12em var(--ink); paint-order: stroke; }
+.foe-cards b { align-self: center; padding: 0.2rem 0.15rem 0.25rem; font-size: 0.75rem; line-height: 1.15; }
+.foe-cards .option:has(:checked) .foe-window { border-color: var(--orange); }
+.foe-note h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 0.4rem; font-size: 1.05rem; }
+.foe-note p { font-size: 0.8125rem; line-height: 1.35; }
+.tag { display: inline-flex; align-items: center; gap: 0.2rem; padding: 0.05rem 0.45rem; font: 700 0.6875rem/1.4 var(--plain); color: var(--soft); background: var(--well); border: 1.5px solid var(--line); border-radius: 1rem; }
+.tag.boss { color: #fff; --hole: #b3262e; background: #b3262e; border-color: var(--ink); }
+.tag .sign { width: 0.9rem; height: 0.9rem; }
+
+/* ───────────── The window for a style ───────────── */
+
+.style-window { width: min(54rem, calc(100vw - 1rem)); max-width: none; height: min(34rem, calc(100dvh - 0.8rem)); padding: 0.8rem 1rem; }
+.style-window[open] { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 0.42fr) minmax(0, 1fr); gap: 0.6rem; }
+.style-window .hero .person { height: 94%; margin-bottom: 0.3rem; }
+.style-window .hero::before { margin-bottom: 0; }
+.style-window h2 { margin: 0; font-size: 1.2rem; outline: none; }
+.style-window .options { margin-bottom: 0.6rem; }
+.style-window .hint { margin-top: 0.3rem; }
+.style-window .cards { grid-template-columns: 1fr 1fr; }
+.chosen-line { display: none; }
+.style-window .folder > footer { justify-content: flex-end; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .hung-sign { animation: hung 4.6s ease-in-out infinite alternate; }
+  .pvp-side.yours { animation: from-the-left 0.4s cubic-bezier(0.2, 1, 0.3, 1) backwards; }
+  .pvp-side.theirs { animation: from-the-right 0.4s cubic-bezier(0.2, 1, 0.3, 1) backwards; }
+  .gates a:nth-child(1) em { animation: nudge 1.1s ease-in-out infinite alternate; }
+}
+@keyframes hung { from { rotate: -1.3deg; } to { rotate: 1.3deg; } }
+@keyframes from-the-left { from { opacity: 0; translate: -2.5rem 0; } }
+@keyframes from-the-right { from { opacity: 0; translate: 2.5rem 0; } }
+
+/* ───────────── Small phones ───────────── */
+
+@container game (max-width: 740px) {
+  .gates small, .pvp-news .sizes > * > span, .arena .sizes > * > span { display: none; }
+  .gates a { gap: 0.4rem; padding-inline: 0.55rem; }
+  .pvp-poster { grid-template-columns: minmax(0, 0.8fr) minmax(0, 2fr) minmax(0, 0.8fr); }
+  .pvp-side p { padding-inline: 0.4rem; font-size: 0.75rem; }
+  /* The gate to it is right above */
+  .ways .button:not(.gold) { display: none; }
+  .arena .folder > footer .hint { font-size: 0.75rem; }
+  .arena .folder > footer .button { min-width: 7rem; }
+  .shuffle { width: 2.75rem; padding: 0; font-size: 0; gap: 0; }
+  .members.partners { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+@container game (max-height: 430px) {
+  .arena .options:has(> :is(.sizes, .foe-cards, .standings)) legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .arena .panel.folder { padding-block: 0.55rem; }
+  .training-room .sizes > * > span { display: none; }
+  /* The whole style at one glance: what the chosen discipline is like stands beside the heading */
+  .style-window .folder { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto; gap: 0.3rem 0.8rem; }
+  .style-window .folder > h2 { align-self: center; }
+  .style-window .folder > .scroller { grid-area: 2 / 1 / 3 / 3; }
+  .style-window .folder > footer { grid-area: 1 / 2; }
+  .style-window .chosen-line { display: inline; }
+  .style-window .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.3rem; }
+  .style-window .option.card { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 0.1rem; padding: 0.25rem 0.2rem 0.3rem; text-align: center; font-size: 0.875rem; line-height: 1.15; }
+  .style-window .option.card .sign { grid-row: auto; width: 2.1rem; height: 2.1rem; }
+  .style-window .option.card span { display: none; }
+  .style-window .folder > footer .button { min-height: 2.5rem; }
+  .style-window .elements .option { padding-block: 0.25rem; }
+  .style-window .elements .element svg { width: 1.35rem; height: 1.35rem; }
+  .training-room .options { margin-bottom: 0.4rem; }
+  .training-room .members .face { width: 2rem; height: 2rem; }
+  .training-room .members .option { padding-block: 0.1rem; }
+}
+@container game (max-height: 430px) and (min-width: 741px) { .style-window .elements .element { flex-direction: row; gap: 0.35rem; } }
+@container game (max-height: 345px) {
+  .training-room .heads { display: none; }
+  .training-room .sizes > * { min-height: 2.15rem; }
+  .training-room .members .face { width: 1.8rem; height: 1.8rem; }
+  .foe-cards .foe-window { height: 3.7rem; }
+  .foe-note h3 { font-size: 0.9375rem; }
+  .pvp-poster .lead { font-size: 0.75rem; line-height: 1.25; }
+  .hung-sign { margin-top: 0.6rem; } .hung-sign h2 { font-size: 1.35rem; }
+  .pvp-news .heads { display: none; }
+  .pvp-news .sizes > * { min-height: 1.9rem; }
+  .ways .button { min-height: 2.5rem; }
+}
+
+/* ───────────── Large windows ───────────── */
+
+@container game (min-width: 900px) and (min-height: 561px) {
+  .arena { gap: 0.8rem; max-width: 86rem; margin-inline: auto; }
+  .gates { gap: 0.8rem; }
+  .gates a { min-height: 4rem; gap: 0.9rem; padding-inline: 1.3rem; border-radius: 0.8rem; }
+  .gates .sign { width: 2.5rem; height: 2.5rem; }
+  .gates b { font-size: 1.5rem; }
+  .gates small { font-size: 0.875rem; }
+  .gates em { font-size: 1rem; padding-inline: 0.8rem; }
+  .gates [aria-current]::after { bottom: -0.55rem; width: 0.95rem; height: 0.95rem; }
+
+  .pvp-poster { padding: 1rem; }
+  .pvp-side .person { max-height: 44rem; } .pvp-side > img { max-height: 42rem; }
+  .pvp-side > b { font-size: 7rem; top: 20%; }
+  .pvp-side p { font-size: 1.15rem; padding-inline: 1.2rem; }
+  .pvp-news { gap: 1rem; align-content: center; }
+  .hung-sign { padding: 0.6rem min(3rem, 2.4cqw) 0.9rem; margin: 0 0 0.6rem; transform-origin: 50% -7rem; }
+  .hung-sign::before, .hung-sign::after { height: 20rem; width: 0.4rem; }
+  .hung-sign small { font-size: 1rem; }
+  .hung-sign h2 { font-size: min(3rem, 3.8cqw); white-space: nowrap; }
+  .pvp-poster .lead { font-size: 1.05rem; max-width: 32rem; }
+  .pvp-poster .facts { display: grid; text-align: left; padding: 0.7rem 1rem; background: rgb(43 22 40 / 0.5); border-radius: 0.6rem; }
+  .pvp-news .sizes { max-width: 36rem; gap: 0.5rem; }
+  .ways .button { min-height: 3.1rem; padding-inline: 1.5rem; font-size: 1.1rem; }
+
+  .sizes > * { min-height: 4.4rem; }
+  .sizes b { font-size: 1.3rem; }
+  .sizes > * > span { font-size: 0.8125rem; }
+  .heads .sign { width: 1.05rem; height: 1.05rem; }
+  .arena .options { margin-bottom: 1.1rem; }
+  .arena .options legend { margin-bottom: 0.45rem; }
+  .members .face { width: 3.6rem; height: 3.6rem; }
+  .members b { font-size: 0.9375rem; } .members small { font-size: 0.8125rem; }
+  .members .option { padding-block: 0.4rem; }
+  .standings .option { min-height: 3.4rem; padding-inline: 1rem; }
+  .standings b { font-size: 1rem; } .standings small { font-size: 0.8125rem; }
+  .shuffle { font-size: 0.9375rem; padding-inline: 1.1rem; }
+  .facts { gap: 0.45rem; font-size: 0.9375rem; }
+  .facts .sign { width: 1.5rem; height: 1.5rem; }
+  .stranger { grid-template-columns: 9rem minmax(0, 1fr); margin-bottom: 1.1rem; }
+  .stranger img { height: 11rem; margin-bottom: -2.4rem; }
+  .stranger p { font-size: 1rem; } .stranger b { font-size: 1.3rem; }
+  .foe-cards { gap: 0.6rem; }
+  .foe-cards .foe-window { height: clamp(9rem, 30cqh, 20rem); }
+  .foe-cards .lineup img { margin-inline: -2rem; }
+  .foe-cards b { font-size: 0.9375rem; padding-block: 0.4rem; }
+  .foe-cards .foe-window i { font-size: 4rem; }
+  .foe-note h3 { font-size: 1.4rem; } .foe-note p { font-size: 1rem; }
+  .tag { font-size: 0.8125rem; }
+  .arena .folder > footer .button { min-width: 12rem; min-height: 3.1rem; font-size: 1.15rem; }
+  .style-window { height: min(44rem, calc(100dvh - 3rem)); width: min(66rem, calc(100vw - 4rem)); padding: 1.3rem 1.6rem; }
+  .style-window h2 { font-size: 1.6rem; }
+}
+@media (hover: hover) { .foe-cards .option:hover { translate: 0 -2px; } }

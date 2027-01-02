@@ -4,9 +4,11 @@ import type { AuraId } from "../art/auras.ts";
 import { TONES } from "../fx/brush.ts";
 import type { Tones } from "../fx/brush.ts";
 import { clamp, lerp } from "../motion/bend.ts";
+import { Fire } from "./fire.ts";
 
 // The auras of art/auras.ts, alive: flames that climb, water that circles, lightning that never strikes twice the same way.
-// Everything is drawn anew for every frame, on the grid of the characters: the feet are at 0, 0 and the head is at -610.
+// Everything is drawn anew many times a second, on the grid of the characters: the feet are at 0, 0 and the head is at -610.
+// Fire is left to the graphics card, see fire.ts. All others are lines and shapes that the processor works out.
 
 export const TONE_OF: Record<AuraId, Element | "none"> = { flames: "ember", currents: "tide", sparks: "storm", stones: "stone", leaves: "thorn", echoes: "none" };
 
@@ -20,36 +22,54 @@ interface Tongue { root: [number, number]; tip: [number, number]; next: [number,
 
 export class Aura {
   /** One half is behind the body, the other one in front of it. */
-  readonly behind = new Graphics();
-  readonly before = new Graphics();
+  readonly behind = new Container();
+  readonly before = new Container();
+  private readonly back = new Graphics();
+  private readonly front = new Graphics();
   /** 0 is out, 1 is how it burns all the time. It may be more for a moment. */
   power = 0;
-  private readonly kind: AuraId;
+  /** How far the wind takes the flames at the height of the head, in hundreds of points of the grid. */
+  lean = 0;
+  /** Burns slowly, for players who ask for less motion. */
+  calm = false;
+  /** How many seconds a drawing stays before the next one. New shapes for every frame would be too much for a phone in a fight, and nobody sees the difference. */
+  pace = 0;
+  private since = Infinity;
+  readonly kind: AuraId;
   private readonly tones: Tones;
   private clock = 0;
-  constructor(kind: AuraId) { this.kind = kind; this.tones = TONES[TONE_OF[kind]]; }
+  /** What has burnt so far. A strong fire is a fast one. */
+  private burnt = Math.random() * 40;
+  private readonly fires: readonly [behind: Fire, before: Fire] | null;
+  constructor(kind: AuraId) {
+    this.kind = kind; this.tones = TONES[TONE_OF[kind]];
+    this.fires = kind === "flames" ? [new Fire(false), new Fire(true)] : null;
+    if (this.fires) { this.behind.addChild(this.fires[0].sheet); this.before.addChild(this.fires[1].sheet); }
+    this.behind.addChild(this.back); this.before.addChild(this.front);
+  }
 
   update(dt: number): void {
-    this.clock += dt;
+    this.clock += dt * (this.calm ? 0.25 : 1); this.since += dt; this.burnt += dt * (0.62 + 0.3 * this.power) * (this.calm ? 0.2 : 1);
     const { behind, before } = this;
-    behind.clear(); before.clear();
-    if (this.power < 0.02) return;
+    behind.visible = before.visible = this.power >= 0.02;
+    if (!behind.visible) return;
     behind.alpha = before.alpha = clamp(this.power * 1.6, 0, 1);
+    if (!this.fires) { if (this.since < this.pace) return; this.since = 0; this.back.clear(); this.front.clear(); }
     this[this.kind]();
   }
   addTo(under: Container, over: Container): void { under.addChild(this.behind); over.addChild(this.before); }
-  destroy(): void { this.behind.destroy(); this.before.destroy(); }
+  destroy(): void { for (const f of this.fires ?? []) f.destroy(); this.behind.destroy({ children: true }); this.before.destroy({ children: true }); }
 
   // ───────────── What several of them are made of ─────────────
 
   /** Light around the whole body, in steps, as it is painted. */
   private glow(color: string, strength = 1): void {
     const beat = 1 + 0.03 * wave(this.clock * 0.9), p = Math.min(1.5, this.power);
-    for (const [r, a] of [[0.94, 0.07], [0.8, 0.08], [0.66, 0.09]] as const) this.behind.ellipse(0, -300, 250 * r * beat * (0.8 + 0.2 * p), 390 * r * beat * (0.8 + 0.2 * p)).fill({ color, alpha: a * strength });
+    for (const [r, a] of [[0.94, 0.07], [0.8, 0.08], [0.66, 0.09]] as const) this.back.ellipse(0, -300, 250 * r * beat * (0.8 + 0.2 * p), 390 * r * beat * (0.8 + 0.2 * p)).fill({ color, alpha: a * strength });
   }
   /** A body of fire. Its tongues climb all the time: each of them is born at the ground and dies at the top. */
   private blaze(color: string, alpha: number, size: number, rough: number, speed: number, seed: number): void {
-    const t = this.clock, n = 7, flow = t * speed + seed, first = Math.floor(flow), part = flow - first, strong = 0.66 + 0.34 * this.power, tall = 650 * strong * size, g = this.behind;
+    const t = this.clock, n = 7, flow = t * speed + seed, first = Math.floor(flow), part = flow - first, strong = 0.66 + 0.34 * this.power, tall = 650 * strong * size, g = this.back;
     const wide = (k: number) => (84 + 74 * size * Math.sin(Math.PI * Math.min(1, k * 0.86 + 0.16))) * (1 - 0.7 * Math.max(0, k - 0.55) / 0.45) * (0.74 + 0.26 * this.power);
     const side = (s: 1 | -1): Tongue[] => Array.from({ length: n }, (_, i) => {
       const a = clamp((i - 1 + part) / (n - 1), 0, 1), b = clamp((i + part) / (n - 1), 0, 1), id = i - first + (s > 0 ? 500 : 0) + seed * 90, grow = rough * between(0.6, 1.25, id) * (0.45 + 0.9 * Math.sin(Math.PI * clamp(a * 0.9 + 0.12, 0, 1)));
@@ -64,18 +84,11 @@ export class Aura {
     for (const { root, tip, next } of [...right].reverse()) g.quadraticCurveTo(next[0] - 4, lerp(tip[1], next[1], 0.45), tip[0], tip[1]).lineTo(tip[0], tip[1]).quadraticCurveTo(lerp(root[0], tip[0], 0.5) + rough * 0.5, lerp(root[1], tip[1], 0.42), root[0], root[1]);
     g.quadraticCurveTo(60, 20, 0, 20).fill({ color, alpha });
   }
-  /** Small tongues around the feet. */
-  private hem(colors: readonly string[], n: number, tall: number): void {
-    for (const [layer, color] of colors.entries()) for (let i = 0; i < n; i++) {
-      const a = (i + 0.5) / n, x = lerp(-150, 150, a), near = Math.sin(a * Math.PI), y = 6 + near * 20, h = tall * (0.6 + 0.4 * this.power) * (1 - layer * 0.3) * (0.62 + 0.38 * wave(this.clock * between(1.6, 2.6, i) + chance(i * 3.1))) * (1.15 - near * 0.5), w = (17 - layer * 5) * (1 + 0.3 * chance(i)), lean = wave(this.clock * 1.1 + i * 0.3) * 8 - x * 0.05;
-      this.before.moveTo(x - w, y).quadraticCurveTo(x - w * 1.15, y - h * 0.5, x + lean, y - h).quadraticCurveTo(x + w * 1.1, y - h * 0.45, x + w, y).quadraticCurveTo(x, y + w * 0.5, x - w, y).fill({ color, alpha: 0.9 });
-    }
-  }
   /** Little things that rise beside the body and get smaller. */
   private rising(n: number, seconds: number, draw: (g: Graphics, x: number, y: number, size: number, id: number) => void): void {
     for (let i = 0; i < n; i++) {
       const life = this.clock / (seconds * between(0.8, 1.3, i)) + chance(i * 7.7), turn = Math.floor(life), k = life - turn, id = i + turn * 31, s = i % 2 ? 1 : -1, x = s * between(96, 205, id) * (1 - k * 0.25) + wave(k * 1.4 + chance(id)) * 15;
-      draw(i % 3 ? this.behind : this.before, x, -20 - k * between(420, 690, id + 0.5), Math.sin(Math.PI * Math.min(1, k * 1.15 + 0.08)) * between(0.7, 1.25, id + 0.3) * (0.7 + 0.3 * this.power), id);
+      draw(i % 3 ? this.back : this.front, x, -20 - k * between(420, 690, id + 0.5), Math.sin(Math.PI * Math.min(1, k * 1.15 + 0.08)) * between(0.7, 1.25, id + 0.3) * (0.7 + 0.3 * this.power), id);
     }
   }
   /** A ribbon on a tilted ring around the body. What is at the back is drawn behind it. */
@@ -83,26 +96,19 @@ export class Aura {
     const n = 18, points = Array.from({ length: n + 1 }, (_, i) => { const a = (from - (long * i) / n) * TAU, x = Math.cos(a) * rx; return { x, y: y + Math.sin(a) * ry + x * tilt, front: Math.sin(a) > 0, w: width * Math.sin(Math.PI * Math.min(1, (i / n) ** 0.6 * 0.93 + 0.07)) * (0.72 + 0.28 * Math.sin(a)) }; });
     for (const [color, size, up, alpha] of layers) for (let i = 0; i < n;) {
       let j = i; while (j < n && points[j]!.front === points[i]!.front) j++;
-      const line = points.slice(i, j + 1), g = points[i]!.front ? this.before : this.behind, rim = (s: 1 | -1) => line.map((p): [number, number] => [p.x, p.y - p.w * up + (s * p.w * size) / 2]);
+      const line = points.slice(i, j + 1), g = points[i]!.front ? this.front : this.back, rim = (s: 1 | -1) => line.map((p): [number, number] => [p.x, p.y - p.w * up + (s * p.w * size) / 2]);
       if (line.length > 1) g.poly([...rim(-1), ...rim(1).reverse()].flat()).fill({ color, alpha });
       i = j;
     }
   }
   /** Somewhere on a slow way around the body, with a place on the ring for each. */
   private around(n: number, speed: number, draw: (g: Graphics, x: number, y: number, size: number, i: number) => void): void {
-    for (let i = 0; i < n; i++) { const a = (i / n + this.clock * speed * between(0.85, 1.15, i)) * TAU, s = Math.sin(a), high = lerp(-60, -560, chance(i * 5.3)); draw(s > 0 ? this.before : this.behind, Math.cos(a) * between(172, 226, i), high + s * 24 + wave(this.clock * 0.35 + chance(i)) * 16, 0.82 + 0.2 * s, i); }
+    for (let i = 0; i < n; i++) { const a = (i / n + this.clock * speed * between(0.85, 1.15, i)) * TAU, s = Math.sin(a), high = lerp(-60, -560, chance(i * 5.3)); draw(s > 0 ? this.front : this.back, Math.cos(a) * between(172, 226, i), high + s * 24 + wave(this.clock * 0.35 + chance(i)) * 16, 0.82 + 0.2 * s, i); }
   }
 
   // ───────────── One for each way to shine ─────────────
 
-  protected flames(): void {
-    const { deep, base, light, core } = this.tones;
-    // While it burns quietly, one can see through it
-    const thick = clamp(0.5 + 0.5 * this.power, 0.5, 1.15);
-    this.glow(base); this.blaze(deep, 0.72 * thick, 1, 66, 1.5, 0); this.blaze(base, 0.68 * thick, 0.84, 54, 1.8, 0.37); this.blaze(light, 0.56 * thick, 0.62, 42, 2.1, 0.71); if (this.power > 1) this.blaze(core, Math.min(0.85, (this.power - 1) * 1.6), 0.5, 24, 2.3, 0.2);
-    this.rising(9, 1.5, (g, x, y, s, id) => { const lean = wave(chance(id)) * 8; for (const [color, q] of [[base, 1], [light, 0.56]] as const) { const w = 11 * s * q, h = 34 * s * q; g.moveTo(x, y + w).bezierCurveTo(x - w * 1.5, y, x - w * 0.5, y - h * 0.5, x + lean * s, y - h).bezierCurveTo(x + w * 0.9, y - h * 0.5, x + w * 1.5, y, x, y + w).fill({ color, alpha: 0.95 }); } });
-    this.hem([deep, base, light], 11, 74);
-  }
+  protected flames(): void { for (const fire of this.fires ?? []) fire.burn(this.burnt, Math.min(2, this.power), this.lean); }
   protected currents(): void {
     const { deep, base, light, core } = this.tones, t = this.clock, water = [[deep, 1, 0, 0.92], [base, 0.66, 0.1, 0.95], [core, 0.16, 0.26, 0.95]] as const;
     this.glow(base); this.blaze(base, 0.3, 0.94, 34, 0.9, 0.1); this.blaze(light, 0.3, 0.7, 26, 1.1, 0.5);
@@ -120,16 +126,16 @@ export class Aura {
     for (let i = 0; i < 5; i++) {
       const seed = Math.floor((beat + i) / 2) * 17.3 + i * 5; if (chance(seed + 0.4) > 0.55 + 0.3 * this.power) continue;
       const s = i % 2 ? 1 : -1, low = between(-250, -10, seed), high = low - between(200, 340, seed + 1);
-      bolt(i < 3 ? this.behind : this.before, [s * between(120, 200, seed + 2), low], [s * between(92, 190, seed + 3), Math.max(-640, high)], i < 3 ? 7 : 4, seed);
+      bolt(i < 3 ? this.back : this.front, [s * between(120, 200, seed + 2), low], [s * between(92, 190, seed + 3), Math.max(-640, high)], i < 3 ? 7 : 4, seed);
     }
-    for (let i = 0; i < 2; i++) { const seed = beat * 3.7 + i * 9; bolt(this.before, [between(-190, 0, seed), between(2, 24, seed + 1)], [between(10, 200, seed + 2), between(2, 24, seed + 3)], 3.4, seed); }
+    for (let i = 0; i < 2; i++) { const seed = beat * 3.7 + i * 9; bolt(this.front, [between(-190, 0, seed), between(2, 24, seed + 1)], [between(10, 200, seed + 2), between(2, 24, seed + 3)], 3.4, seed); }
     this.rising(8, 0.9, (g, x, y, s) => { const r = 9 * s; g.poly([x, y - r * 1.6, x + r * 0.4, y - r * 0.3, x + r * 1.1, y, x + r * 0.4, y + r * 0.3, x, y + r * 1.6, x - r * 0.4, y + r * 0.3, x - r * 1.1, y, x - r * 0.4, y - r * 0.3]).fill({ color: light }); });
   }
   protected stones(): void {
     const { ink, deep, base, light, core } = this.tones, t = this.clock;
     this.glow(light); this.blaze(base, 0.34, 0.92, 30, 0.8, 0.3); this.blaze(light, 0.4, 0.7, 24, 1, 0.6);
     // Dust that runs around the feet
-    for (let i = 0; i < 10; i++) { const a = (i / 10 + t * 0.16) * TAU, s = Math.sin(a), r = between(22, 40, i) * (0.85 + 0.15 * wave(t * 0.8 + i * 0.3)); (s > 0 ? this.before : this.behind).ellipse(Math.cos(a) * 158, 4 + s * 26, r * 1.2, r * 0.7).fill({ color: base, alpha: 0.6 }); }
+    for (let i = 0; i < 10; i++) { const a = (i / 10 + t * 0.16) * TAU, s = Math.sin(a), r = between(22, 40, i) * (0.85 + 0.15 * wave(t * 0.8 + i * 0.3)); (s > 0 ? this.front : this.back).ellipse(Math.cos(a) * 158, 4 + s * 26, r * 1.2, r * 0.7).fill({ color: base, alpha: 0.6 }); }
     this.around(9, 0.11, (g, x, y, size, i) => {
       const r = between(20, 40, i * 2.3) * size * (0.85 + 0.15 * this.power), turn = t * between(-0.5, 0.5, i) + i, corner = (q: number, k = 1): [number, number] => { const a = (q / 6) * TAU + turn, l = r * between(0.8, 1.2, i * 7 + q) * k; return [x + Math.cos(a) * l, y + Math.sin(a) * l]; };
       const rim = Array.from({ length: 6 }, (_, q) => corner(q)); g.poly(rim.flat()).fill(deep).stroke({ color: ink, width: 4.5, join: "round" }).poly([...rim.slice(3), rim[0]!, corner(1.5, 0.15)].flat()).fill(base).poly([rim[4]!, rim[5]!, corner(4.6, 0.3)].flat()).fill(light);
@@ -150,8 +156,8 @@ export class Aura {
     const { ink, base, light, core } = this.tones, t = this.clock;
     this.glow(base); this.blaze(light, 0.34, 0.9, 30, 1, 0.3);
     // What a bell leaves in the air: rings that grow, fade, and are never quite closed
-    for (let i = 0; i < 4; i++) { const k = (t * 0.42 + i / 4) % 1, r = 70 + k * 200, open = 0.5 + i * 1.7 + t * 0.3; this.behind.moveTo(Math.cos(open) * r, -330 + Math.sin(open) * r).arc(0, -330, r, open, open + TAU * 0.86).stroke({ color: i % 2 ? light : base, width: 22 * (1 - k) + 4, alpha: 0.95 * Math.sin(Math.PI * Math.min(1, k * 0.9 + 0.1)) }); }
-    for (const q of [0, 0.5]) { const k = (t * 0.5 + q) % 1; this.before.ellipse(0, 4, 60 + 170 * k, 8 + 22 * k).stroke({ color: light, width: 5 * (1 - k) + 1, alpha: 1 - k }); }
+    for (let i = 0; i < 4; i++) { const k = (t * 0.42 + i / 4) % 1, r = 70 + k * 200, open = 0.5 + i * 1.7 + t * 0.3; this.back.moveTo(Math.cos(open) * r, -330 + Math.sin(open) * r).arc(0, -330, r, open, open + TAU * 0.86).stroke({ color: i % 2 ? light : base, width: 22 * (1 - k) + 4, alpha: 0.95 * Math.sin(Math.PI * Math.min(1, k * 0.9 + 0.1)) }); }
+    for (const q of [0, 0.5]) { const k = (t * 0.5 + q) % 1; this.front.ellipse(0, 4, 60 + 170 * k, 8 + 22 * k).stroke({ color: light, width: 5 * (1 - k) + 1, alpha: 1 - k }); }
     this.around(6, 0.13, (g, x, y, size, i) => {
       const r = 26 * size, swing = wave(t * 1.1 + chance(i)) * 0.4, c = Math.cos(swing), s = Math.sin(swing), at = (q: number, w: number): [number, number] => [x + (q * c - w * s) * r, y + (q * s + w * c) * r];
       g.circle(...at(0.1, 1), r * 0.26).fill(base).stroke({ color: ink, width: 3 }).moveTo(...at(-1, 0.8)).quadraticCurveTo(...at(-0.7, 0.3), ...at(-0.6, -0.4)).quadraticCurveTo(...at(-0.5, -1.2), ...at(0, -1.25)).quadraticCurveTo(...at(0.5, -1.2), ...at(0.6, -0.4)).quadraticCurveTo(...at(0.7, 0.3), ...at(1, 0.8)).closePath().fill(base).stroke({ color: ink, width: 4, join: "round" });

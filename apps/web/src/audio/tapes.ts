@@ -10,12 +10,9 @@ import type { CryId, ThroatId } from "./voice.ts";
 export const RATE = 32000;
 /** How many forms there are of the same blow. */
 export const TAKES = 3;
-/** `/` and a number is a calculated sound, `@` and a number a recorded one. */
-export type TapeId = `${FoleyId}/${number}` | `${ThroatId}:${CryId}/${number}` | `${ThroatId}:${CryId}@${number}`;
+export type TapeId = `${FoleyId}/${number}` | `${ThroatId}:${CryId}/${number}`;
 
 const kept = new Map<TapeId, Float32Array>();
-/** Puts a recording beside what is calculated. */
-export const keep = (id: TapeId, data: Float32Array): void => void kept.set(id, data);
 export function tape(id: TapeId): Float32Array {
   let data = kept.get(id);
   if (!data) {

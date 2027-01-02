@@ -1,12 +1,13 @@
 import { Container, Graphics } from "pixi.js";
 import type { Sprite, Texture } from "pixi.js";
 import { STIFF } from "../art/extras.ts";
-import { mix } from "../art/pen.ts";
+import { INK, mix } from "../art/pen.ts";
 import type { Point } from "../art/pen.ts";
 import { PARTS, drawFace, drawParts } from "../art/person.ts";
 import type { Part, PersonLook } from "../art/person.ts";
 import { onHead } from "../art/head.ts";
 import { BONES, HIPS, UPPER, raised } from "../art/rig.ts";
+import { Aura } from "../stage/aura.ts";
 import { Animator } from "./animator.ts";
 import { bendCloth, bendLimb, bendToes, bendTrunk, clamp, evenly, layDown, lerp, turned } from "./bend.ts";
 import { bladeAt, gripOf, holdOn } from "./blade.ts";
@@ -60,19 +61,30 @@ export interface Actor {
   /** It lies on the ground under the feet. Whoever leaves the ground altogether has to hide it. */
   shadow: Container;
   animator: Animator<Move>;
+  /** What is alive around the body, if anything is. */
+  aura: Aura | null;
   /** `wind` is how fast the air goes by: minus the speed of a runner whose picture stays in its place. */
   update(dt: number, wind?: number): void;
   /** Shows one moment of a clip, with hair and cloth at rest. */
   seek(name: Move, time: number): void;
   /** Shows the bones over the drawing. */
   showBones(on: boolean): void;
-  /** Draws the other faces: a shout, pain, joy. Until then the calm one is shown, so that nobody has to wait for them. `pause` comes before each of them, or all would be drawn in a single frame. */
-  loadFaces(pause?: () => Promise<void>): Promise<void>;
+  /** Turns the head away from where the clip holds it, in degrees, as towards something to look at. */
+  gaze(degrees: number): void;
+  /** The strength of an element in hands and weapon: it glows, and the lines that it draws have its colour. */
+  light(color: number | null): void;
+  /** The two ends of the blade as it is held now, seen from the feet. Null for whoever holds none. */
+  blade(): readonly [from: Point, to: Point] | null;
+  /** Draws the other faces: a shout, pain, joy. Until then the calm one is shown, so that nobody has to wait for them. `pause` comes before each of them, or all would be drawn in a single frame. `drawn` are faces that whoever calls keeps for the next time. */
+  loadFaces(pause?: () => Promise<void>, drawn?: (mood: Face) => Promise<Texture>): Promise<void>;
   destroy(): void;
 }
 
-/** Every part of somebody, drawn. */
-export type Prints = Record<Part, HTMLCanvasElement | null>;
+/** How strongly the fire around somebody burns while they do something, and at all other times. */
+const BURNS: Partial<Record<Move, number>> = { charge: 1.75, special: 1.3, "cast-heavy": 1.3, cast: 1, seal: 1, strike: 0.95, victory: 1.35, hit: 0.4, "hit-heavy": 0.3, defeat: 0, iai: 1.5, aftercut: 0.8, hover: 1.4, hurl: 1.7, snap: 1.1, barrage: 1.5, uppercut: 1.5, tossed: 0.3 }, CALMLY = 0.62;
+
+/** Every part of somebody, drawn: as dots, or on the graphics chip already. */
+export type Prints = Record<Part, HTMLCanvasElement | Texture | null>;
 export async function printsOf(look: PersonLook, zoom: number): Promise<Prints> {
   const art = drawParts(look);
   return Object.fromEntries(await Promise.all(PARTS.map(async (k) => [k, art[k] ? await printOf(art[k], VIEW[k], zoom) : null] as const))) as Prints;
@@ -80,20 +92,25 @@ export async function printsOf(look: PersonLook, zoom: number): Promise<Prints> 
 
 /** `moves` is what they can do, if it is not what their weapon teaches. `kept` are drawings that whoever calls keeps for the next time. */
 export async function createActor(look: PersonLook, unit: number, zoom: number, moves: Partial<Moves> = movesFor(look.tool), kept?: Prints): Promise<Actor> {
+  // An aura is alive, and so it is not among the pictures. Only drawings that came with one keep it
+  const fire = look.aura !== "none" && !kept?.aura ? new Aura(look.aura) : null; if (fire) { look = { ...look, aura: "none" }; fire.pace = 1 / 20; }
   const faceOf: Partial<Record<Face, Texture>> = {}, prints = kept ?? (await printsOf(look, zoom));
-  const texture = Object.fromEntries(PARTS.map((k) => [k, prints[k] && pressed(prints[k], kept !== undefined)])) as Record<Part, Texture | null>;
+  /** What goes when this one goes. Textures that came from outside belong to whoever made them. */
+  const own: Texture[] = [], take = (print: HTMLCanvasElement) => { const t = pressed(print, kept !== undefined); own.push(t); return t; };
+  const texture = Object.fromEntries(PARTS.map((k) => { const print = prints[k]; return [k, print instanceof HTMLCanvasElement ? take(print) : print]; })) as Record<Part, Texture | null>;
   let faces: Promise<void> | null = null, gone = false;
-  const loadFaces = async (pause?: () => Promise<void>) => {
+  const loadFaces = async (pause?: () => Promise<void>, drawn?: (mood: Face) => Promise<Texture>) => {
     if (look.traits?.includes("mouthless")) return;
     for (const mood of ["shout", "hurt", "focus", "blink", "joy"] as const) {
       await pause?.();
       if (gone) return;
-      const t = await raster(drawFace({ ...look, mood }), VIEW.head, zoom);
-      if (gone) { t.destroy(true); return; }
+      const t = drawn ? await drawn(mood) : await raster(drawFace({ ...look, mood }), VIEW.head, zoom);
+      if (!drawn) own.push(t);
+      if (gone) { if (!drawn) t.destroy(true); return; }
       faceOf[mood] = t;
     }
   };
-  const root = new Container(), body = new Container(), shadow = new Graphics().ellipse(0, 0, 100, 17).fill({ color: 0x07050f, alpha: 0.24 }).ellipse(0, 0, 70, 11).fill({ color: 0x07050f, alpha: 0.24 }), trail = new Graphics(), skeleton = new Graphics();
+  const root = new Container(), body = new Container(), shadow = new Graphics().ellipse(0, 0, 100, 17).fill({ color: 0x07050f, alpha: 0.24 }).ellipse(0, 0, 70, 11).fill({ color: 0x07050f, alpha: 0.24 }), trail = new Graphics(), gleam = new Graphics(), skeleton = new Graphics();
   body.position.set(-FEET[0] * unit, -FEET[1] * unit); body.scale.set(unit); shadow.scale.set(unit);
   root.addChild(shadow, body);
 
@@ -118,12 +135,14 @@ export async function createActor(look: PersonLook, unit: number, zoom: number, 
   // Hands and weapons are drawn as they are held in the first pose. From there they only turn
   const near = gripOf(look, "near"), far = gripOf(look, "far");
   held("tool", near.at); held("hand", near.at); held("farTool", far.at); held("farHand", far.at); held("head", NECK); held("sheath", raised([306, 404])); held("aura", [248, 690]); held("float", [250, 320]);
-  for (const k of PARTS) { if (k === "tool") body.addChild(trail); for (const o of [nets[k]?.mesh, sprites[k], ...cloths.filter((c) => c.part === k).map((c) => c.mesh)]) if (o) body.addChild(o); }
+  for (const k of PARTS) { if (k === "tool") body.addChild(trail); for (const o of [nets[k]?.mesh, sprites[k], ...cloths.filter((c) => c.part === k).map((c) => c.mesh)]) if (o) body.addChild(o); if (k === "tool") body.addChild(gleam); }
+  if (fire) { body.addChildAt(fire.behind, 0); body.addChild(fire.before); fire.power = CALMLY; }
   body.addChild(skeleton); skeleton.visible = false;
 
   const skirt = new Chain(SKIRT, 9);
   const animator = new Animator<Move>(moves, "idle"), calm = texture.head, long = sprites.tool?.scale.x ?? 1, longF = sprites.farTool?.scale.x ?? 1;
-  let now = solve(animator.pose, look.frame), clock = 0;
+  let now = solve(animator.pose, look.frame), clock = 0, glow: number | null = null, gaze = 0;
+  const hex = (c: string | number) => (typeof c === "string" ? c : `#${c.toString(16).padStart(6, "0")}`), /** So that not everybody's steel shines at once. */ steel = Number.parseInt(look.colors[0].slice(1), 16) % 5;
   const drift: [number, number] = [0, 0];
   // Two hands on one shaft: the far one goes where the near one takes it
   const holding = (b: Bones, grip: number): Bones => { const shaft = bladeAt(look.tool, b.armN, near.angle)?.shaft; return shaft ? { ...b, armF: holdOn(b.armF, shaft, grip) } : b; };
@@ -138,18 +157,34 @@ export async function createActor(look: PersonLook, unit: number, zoom: number, 
   };
   function drawTrail(): void {
     trail.clear();
-    const clip = animator.clip, t = animator.time;
+    const clip = animator.clip, t = animator.time; halo();
     if (!clip.trail || !bladeAt(look.tool, now.armN, near.angle) || t < clip.trail[0] || t > clip.trail[1] + 0.1) return;
     // The poses of the last moments are looked up again, so the line is round however slow the computer is
-    const n = 40, past = 0.1, line: [Point, Point][] = [];
+    const n = 40, past = 0.12, line: [Point, Point][] = [];
     for (let i = 0; i <= n; i++) { const at = t - (past * i) / n; if (at < clip.trail[0] || at > clip.trail[1]) continue; const { from, to } = bladeAt(look.tool, solve(sample(clip, at), look.frame).armN, near.angle)!; line.push([from, to]); }
     if (line.length < 3) return;
-    const left = clamp(1 - (t - clip.trail[1]) / 0.1, 0, 1), ribbon = (wide: number, color: number, alpha: number) => {
-      line.forEach(([, p], i) => (i ? trail.lineTo(p[0], p[1]) : trail.moveTo(p[0], p[1])));
-      for (let i = line.length - 1; i >= 0; i--) { const [g, p] = line[i]!, k = wide * (1 - i / (line.length - 1)) ** 0.8; trail.lineTo(lerp(p[0], g[0], k), lerp(p[1], g[1], k)); }
+    // The edge of the cut lies a little outside of its colours, as on a drawing in ink
+    const left = clamp(1 - (t - clip.trail[1]) / 0.12, 0, 1), ribbon = (wide: number, out: number, color: string | number, alpha: number) => {
+      const at = (i: number, k: number): Point => { const [g, p] = line[i]!; return [lerp(p[0], g[0], k), lerp(p[1], g[1], k)]; };
+      for (let i = 0; i < line.length; i++) { const [x, y] = at(i, -out); if (i) trail.lineTo(x, y); else trail.moveTo(x, y); }
+      for (let i = line.length - 1; i >= 0; i--) { const [x, y] = at(i, wide * (1 - i / (line.length - 1)) ** 0.8); trail.lineTo(x, y); }
       trail.closePath().fill({ color, alpha: alpha * left });
     };
-    ribbon(0.86, Number(`0x${look.colors[0].slice(1)}`), 0.55); ribbon(0.6, Number(`0x${mix(look.colors[0], "#fff4d8", 0.72).slice(1)}`), 0.9); ribbon(0.26, 0xffffff, 1);
+    const color = glow ?? look.colors[0];
+    ribbon(1, 0.05, INK, 0.5); ribbon(0.92, 0, color, 0.85); ribbon(0.62, 0, mix(hex(color), "#fff4d8", 0.7), 0.95); ribbon(0.3, 0, 0xffffff, 1);
+  }
+  /** Around the steel, or around the fists of whoever needs none. */
+  function halo(): void {
+    gleam.clear(); const blade = bladeAt(look.tool, now.armN, near.angle), other = bladeAt(look.tool, now.armF, far.angle, "far"), lit = glow ?? 0;
+    if (glow !== null) {
+      const beat = 1 + 0.16 * Math.sin(clock * 23), along = ({ from, to }: { from: Point; to: Point }) => { for (const [w, color, alpha] of [[38, lit, 0.3], [24, lit, 0.55], [13, mix(hex(lit), "#ffffff", 0.6), 0.9]] as const) trail.moveTo(from[0], from[1]).lineTo(to[0], to[1]).stroke({ width: w * beat, color, alpha, cap: "round" }); };
+      if (blade) along(blade); if (other) along(other);
+      if (!blade) for (const { end: [x, y] } of [now.armF, now.armN]) trail.circle(x, y, 40 * beat).fill({ color: lit, alpha: 0.3 }).circle(x, y, 29 * beat).fill({ color: lit, alpha: 0.5 }).circle(x, y, 20 * beat).fill({ color: mix(hex(lit), "#ffffff", 0.6), alpha: 0.85 });
+    }
+    // Now and then a light runs along the steel of whoever only stands there
+    const k = ((clock + steel) % 5.2) / 0.42; if (k >= 1 || !blade || animator.playing !== "idle") return;
+    const { from: [x1, y1], to: [x2, y2] } = blade, far2 = Math.hypot(x2 - x1, y2 - y1) || 1, [u, v] = [(x2 - x1) / far2, (y2 - y1) / far2], x = lerp(x1, x2, k), y = lerp(y1, y2, k), w = 15 * Math.sin(k * Math.PI);
+    gleam.poly([x - u * w * 2.6, y - v * w * 2.6, x - v * w * 0.45, y + u * w * 0.45, x + u * w * 2.6, y + v * w * 2.6, x + v * w * 0.45, y - u * w * 0.45]).fill(0xffffff).poly([x - v * w * 1.9, y + u * w * 1.9, x + u * 2.4, y + v * 2.4, x + v * w * 1.9, y - u * w * 1.9, x - u * 2.4, y - v * 2.4]).fill(0xffffff);
   }
   function drawBones(b: Bones): void {
     skeleton.clear();
@@ -162,7 +197,10 @@ export async function createActor(look: PersonLook, unit: number, zoom: number, 
     clock += dt;
     const hips: Point = [TRUNK.hips[0] + animator.pose.x, TRUNK.hips[1] + animator.pose.y];
     skirt.step(dt, hips, animator.pose.hip * (Math.PI / 180) * 0.3, wind);
+    // The pose belongs to the clip, so the head goes back to where it was as soon as the bones know
+    animator.pose.head += gaze;
     const b = (now = holding(solve(animator.pose, look.frame, -clamp(skirt.turns[4]! - skirt.turns[0]!, -0.7, 0.7) * 0.8), animator.pose.grip));
+    animator.pose.head -= gaze;
     for (const c of cloths) { const [at, turn] = tieTo(c, b); if (dt || !clock) c.chain.step(dt, at, turn, wind); bendNet(c, (f, to) => { bendCloth(f, to, c.tie.knot, c.tie.end, at, c.chain.turns); if (c.part === "robe") layDown(to); }); }
     bendNet(nets.torso, (f, to) => bendTrunk(f, to, TRUNK, b.trunk));
     for (const [k, l, top] of [["arm", b.armN, shoulder.near], ["farArm", b.armF, shoulder.far]] as const) bendNet(nets[k], (f, to) => bendLimb(f, to, { top, bones: [BONES.upperArm, BONES.forearm], round: [24, 1], half: [18] }, l.root, [l.upper, l.lower, l.lower]));
@@ -178,15 +216,26 @@ export async function createActor(look: PersonLook, unit: number, zoom: number, 
     const face = animator.face, head = sprites.head; if (head && calm) head.texture = (face && faceOf[face]) || calm;
     // The shadow stays on the ground and gets smaller under a leap
     const high = clamp((60 - animator.pose.y) / 260, 0, 1); shadow.position.x = animator.pose.x * unit; shadow.scale.set(unit * (1.12 - high * 0.4), unit); shadow.alpha = 1 - high * 0.45;
+    if (fire) flare(fire, dt, wind, high);
     drawTrail(); if (skeleton.visible) drawBones(b);
+  }
+  /** Fire follows what the body does, a little late: it streams behind a runner, and flares up with the chakra. */
+  function flare(f: Aura, dt: number, wind: number, high: number): void {
+    const want = BURNS[animator.playing] ?? CALMLY, breeze = Math.sin(clock * 0.8) * 0.14, lean = clamp(wind / 340, -3.2, 3.2) + breeze;
+    f.power += (want - f.power) * (1 - Math.exp(-dt * (want > f.power ? 9 : 3.5))); f.lean += (lean - f.lean) * (1 - Math.exp(-dt * 11));
+    // In the air there is no ground to burn on
+    f.behind.position.set(248 + animator.pose.x * 0.8, 700 + Math.min(0, animator.pose.y) * 0.85); f.before.position.set(f.behind.x, 700); f.update(dt); f.before.alpha *= 1 - high;
   }
   place(0, 0);
   return {
-    root, body, shadow, animator,
+    root, body, shadow, animator, aura: fire,
     update(dt, wind = 0) { animator.update(dt); place(dt * animator.rate, wind); },
     seek(name, time) { animator.seek(name, time); for (const c of [...cloths.map((x) => x.chain), skirt]) c.forget(); place(0, 0); place(1 / 60, 0); },
     showBones(on) { skeleton.visible = on; if (on) drawBones(now); },
-    loadFaces: (pause) => (faces ??= loadFaces(pause)),
-    destroy() { gone = true; root.destroy({ children: true }); for (const t of [...Object.values(texture), ...Object.values(faceOf)]) t?.destroy(true); },
+    gaze(degrees) { gaze = degrees; },
+    light(color) { glow = color; },
+    blade() { const b = bladeAt(look.tool, now.armN, near.angle); return b && ([b.from, b.to].map(([x, y]) => [(x - FEET[0]) * unit, (y - FEET[1]) * unit] as const) as unknown as [Point, Point]); },
+    loadFaces: (pause, drawn) => (faces ??= loadFaces(pause, drawn)),
+    destroy() { gone = true; fire?.destroy(); root.destroy({ children: true }); for (const t of own) t.destroy(true); },
   };
 }

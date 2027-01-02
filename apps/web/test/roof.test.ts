@@ -7,8 +7,11 @@ import { BONES } from "../src/art/rig.ts";
 import { RAD, turned } from "../src/motion/bend.ts";
 import { HELD, bladeAt, gripOf } from "../src/motion/blade.ts";
 import { SHARED } from "../src/motion/clips.ts";
-import { ROOF_CLIPS, roofMoves } from "../src/motion/clips/roof.ts";
-import { sample } from "../src/motion/pose.ts";
+import { MIRROR_CLIPS, mirrorMoves } from "../src/motion/clips/mirror.ts";
+import { ROOF_CLIPS, roofMoves, standing } from "../src/motion/clips/roof.ts";
+import type { Move } from "../src/motion/clips/shared.ts";
+import { CHANNELS, sample } from "../src/motion/pose.ts";
+import type { Compiled } from "../src/motion/pose.ts";
 import { GROUND, ankleOf, solve } from "../src/motion/skeleton.ts";
 import { COURSES, HOME, RUN_SPEED, TALL, lasts, momentOf } from "../src/stage/course.ts";
 import type { CourseId, Moment } from "../src/stage/course.ts";
@@ -47,21 +50,24 @@ describe("the ways over the roofs", () => {
   });
 });
 
-describe("what it takes to get over them", () => {
-  const TOOLS = Object.keys(HELD) as (keyof typeof HELD)[], moments = (length: number) => Array.from({ length: Math.round(length * 120) + 1 }, (_, i) => Math.min(length, i / 120));
-  it("keeps feet, knees, elbows and weapons where they can be, with every weapon and build", () => {
-    for (const tool of TOOLS) for (const frame of APPEARANCE.frame) for (const name of ROOF_CLIPS) {
-      const clip = roofMoves(tool)[name]!, look = { ...playerLook(DEFAULT_APPEARANCE, "edge", []), frame, tool }, grips = { near: gripOf(look, "near").angle, far: gripOf(look, "far").angle }, grounded = !["vault", "tuck", "drop"].includes(name);
-      for (const t of moments(clip.length)) {
-        const p = sample(clip, t), b = solve(p, frame), what = `${name}, ${tool}, ${frame} at ${t.toFixed(2)}`;
-        if (b.reach >= 1) expect.fail(`${what}: a leg is too short, ${b.reach}`);
-        for (const [foot, lift, heel, side] of [[p.footN, p.liftN, p.heelN, "near"], [p.footF, p.liftF, p.heelF, "far"]] as const) { const y = ankleOf(foot, lift, heel, side)[1] + turned(heel >= 0 ? 52 : -20, BONES.sole, heel * RAD)[1]; if (y > GROUND + 1) expect.fail(`${what}: ${side} foot in the ground, ${y}`); }
-        for (const leg of [b.legN, b.legF]) { const knee = (leg.upper - leg.lower) / RAD; if (knee < -0.5 || knee > 156) expect.fail(`${what}: knee ${knee}`); }
-        for (const elbow of [p.elbowN, p.elbowF]) if (elbow < 0 || elbow > 140) expect.fail(`${what}: elbow ${elbow}`);
-        if (grounded) for (const side of ["near", "far"] as const) { const blade = bladeAt(tool, side === "near" ? b.armN : b.armF, grips[side], side); if (blade && blade.to[1] > GROUND + 6) expect.fail(`${what}: the ${side} point is in the roof, ${blade.to[1]}`); }
-      }
+const TOOLS = Object.keys(HELD) as (keyof typeof HELD)[], moments = (length: number) => Array.from({ length: Math.round(length * 120) + 1 }, (_, i) => Math.min(length, i / 120));
+/** Feet, knees, elbows and weapons have to be where they can be, with every weapon and build. */
+const fits = (moves: (tool: keyof typeof HELD) => Partial<Record<Move, Compiled>>, names: readonly Move[], flying: readonly Move[]) => {
+  for (const tool of TOOLS) for (const frame of APPEARANCE.frame) for (const name of names) {
+    const clip = moves(tool)[name]!, look = { ...playerLook(DEFAULT_APPEARANCE, "edge", []), frame, tool }, grips = { near: gripOf(look, "near").angle, far: gripOf(look, "far").angle }, grounded = !flying.includes(name);
+    for (const t of moments(clip.length)) {
+      const p = sample(clip, t), b = solve(p, frame), what = `${name}, ${tool}, ${frame} at ${t.toFixed(2)}`;
+      if (b.reach >= 1) expect.fail(`${what}: a leg is too short, ${b.reach}`);
+      for (const [foot, lift, heel, side] of [[p.footN, p.liftN, p.heelN, "near"], [p.footF, p.liftF, p.heelF, "far"]] as const) { const y = ankleOf(foot, lift, heel, side)[1] + turned(heel >= 0 ? 52 : -20, BONES.sole, heel * RAD)[1]; if (y > GROUND + 1) expect.fail(`${what}: ${side} foot in the ground, ${y}`); }
+      for (const leg of [b.legN, b.legF]) { const knee = (leg.upper - leg.lower) / RAD; if (knee < -0.5 || knee > 156) expect.fail(`${what}: knee ${knee}`); }
+      for (const elbow of [p.elbowN, p.elbowF]) if (elbow < 0 || elbow > 140) expect.fail(`${what}: elbow ${elbow}`);
+      if (grounded) for (const side of ["near", "far"] as const) { const blade = bladeAt(tool, side === "near" ? b.armN : b.armF, grips[side], side); if (blade && blade.to[1] > GROUND + 6) expect.fail(`${what}: the ${side} point is in the roof, ${blade.to[1]}`); }
     }
-  });
+  }
+};
+
+describe("what it takes to get over them", () => {
+  it("keeps feet, knees, elbows and weapons where they can be, with every weapon and build", () => { fits(roofMoves, ROOF_CLIPS, ["vault", "tuck", "drop"]); });
   it("stands still on both feet", () => {
     const { stand } = roofMoves("edge"), first = sample(stand!, 0);
     for (const t of moments(stand!.length)) { const p = sample(stand!, t); for (const c of ["footN", "footF", "liftN", "liftF"] as const) expect(Math.abs(p[c] - first[c])).toBeLessThan(1e-6); }
@@ -70,4 +76,12 @@ describe("what it takes to get over them", () => {
     for (const e of ELEMENTS) expect(Object.keys(AURAS)).toContain(AURA_OF[e]);
     expect(Object.keys(AURAS).sort()).toEqual(APPEARANCE.aura.filter((a) => a !== "none").sort());
   });
+});
+
+describe("what they do while they are being dressed", () => {
+  it("is possible with every weapon and build, and nothing but the toes of a hop leaves the ground", () => { fits(mirrorMoves, MIRROR_CLIPS, ["hop"]); });
+  it("starts from standing and ends there, so that any two can follow each other", () => {
+    for (const tool of TOOLS) { const rest = standing(tool); for (const name of MIRROR_CLIPS) { const clip = mirrorMoves(tool)[name]!; for (const t of [0, clip.length]) { const p = sample(clip, t); for (const c of CHANNELS) if (Math.abs(p[c] - rest[c]) > 0.5) expect.fail(`${name}, ${tool} at ${t}: ${c} is ${p[c]} and not ${rest[c]}`); } } }
+  });
+  it("is over soon, because the player is waiting to choose", () => { for (const name of MIRROR_CLIPS) expect(mirrorMoves("edge")[name]!.length, name).toBeLessThan(4); });
 });

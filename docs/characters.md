@@ -34,6 +34,7 @@ flowchart LR
 | `apps/web/src/art/person.ts` | Puts the layers together. Knows no single piece. `drawParts` gives the same person in 18 parts with straight limbs, for the new animations |
 | `apps/web/src/art/showcase.ts` | How each piece is framed on its button |
 | `apps/web/src/ui/Create.tsx`, `Mirror.tsx` | The creator, for new ninja and for later changes (`#/looks`) |
+| `apps/web/src/stage/mirror.ts`, `motion/clips/mirror.ts` | The living ninja in it, and the nine movements that only they have |
 
 ## 2. The canvas, the layers and the joints
 
@@ -108,6 +109,18 @@ Canvas and origin are the same for every piece and stand once at the top of the 
 
 Locked pieces can be **tried on** in the creator. The mirror shows them, a line says how to earn them, and saving leaves them out.
 
+### The mirror
+
+The ninja in the creator is alive, with the skeleton, the face and the aura they have in a fight (`stage/mirror.ts`). The Ninja room shows them in the same way.
+
+- **They breathe, blink, look after the finger or the mouse, and find something to do** every few seconds: look down at their clothes, go through their hair, stretch, wave, hop, twirl the weapon, do a somersault.
+- **They answer what the player picks.** A new weapon is swung, new shoes are tapped on the ground, clothes are looked at from both sides, an aura flares up. Hair and face get a nod up close. Random and ready-made looks arrive in a puff of smoke.
+- **The stand glows in the colour of the element.** Whoever picks an element without wearing an aura is lent the aura of that element for about three seconds.
+- **Five buttons show moves of a fight,** two others turn the ninja and bring the mirror closer. A tap on the ninja does something at random, and a drag turns them.
+- **The buttons for auras are small mirrors:** the same ninja, moving, in each aura. One of them is drawn per frame.
+- **Only what changed is drawn again.** Every part of the body is kept by what is on it, and a new outfit is brought to the graphics chip two parts at a time.
+- Without WebGL, or for people who asked for less movement, a still picture stands there, and the buttons show poses.
+
 ### Ready-made ninjas
 
 ![The eight archetypes](images/archetypes.webp)
@@ -165,7 +178,7 @@ The renderer, the creator and the server need no change.
 | Headwear | `headwear.ts` | `head`, at times `back` | Follows the band around the head and brings its own shadow. `flat` presses the hair down |
 | Extras | `extras.ts` | As in the manifest | Drawn over any clothes. Where clothes already have such a part or cover it, name a clash. Things on the back that must not bend are listed in `STIFF` |
 | Weapon | `weapons.ts` | `arm`, `farArm` | Drawn from the hand. Swords are a line in `swordOf`, everything else is a drawing. Needs a stance and a pose in `rig.ts`. At most 285 units from the hand |
-| Aura | `auras.ts` | `aura`, `float` | Thins out before the edge of the canvas. In front of the body only small things |
+| Aura | `auras.ts` | `aura`, `float` | Thins out before the edge of the canvas. In front of the body only small things. The flames are one moment of the living fire, worked out in `fire.ts` |
 | Eyes, brows, nose, mouth | `face.ts` | `head` | Numbers and paths in one table for each. Moods replace them for a moment. Brows and upper lids come after the hair |
 | Jaw, ears, marks, beards, masks | `head.ts` | `head` | Outlines keep ear, nose and chin where they are, so that every mask and beard fits |
 
@@ -173,8 +186,8 @@ The renderer, the creator and the server need no change.
 
 | Moment | In menus | In fights |
 | --- | --- | --- |
-| Idle | Breathing, hair and scarf follow (CSS) | A stance for each kind of weapon, breathing and blinking |
-| Attack, cast, guard, hurt, victory | Poses in the mirror | Clips on a skeleton of 17 bones with elbows and knees |
+| Idle | In the creator and the Ninja room like in fights, and much more, see [The mirror](#the-mirror). Elsewhere breathing, hair and scarf (CSS) | A stance for each kind of weapon, breathing and blinking |
+| Attack, cast, guard, hurt, victory | The same clips in the mirror | Clips on a skeleton of 17 bones with elbows and knees |
 | Defeat | Pained face on the result screen | The knees give way, then the back meets the ground |
 | Faces | Hurt, battle cry, joy | The same, and focus and blinking. The clip says when |
 
@@ -193,12 +206,15 @@ The renderer, the creator and the server need no change.
 
 People fight in one of eight styles, chosen by what they hold: `sword`, `knife`, `twin`, `fists`, `staff`, `maul`, `fan` or `palm`. A style has its own stance and basic blow, and fits the other clips to the weapon. Two more styles belong to foes only: `thief` and `bell`. Beasts have the same list of clips and a skeleton of their own.
 
-Besides that list, each foe has a clip for each of its own attacks, such as `pounce` or `raking-coals`. The clip has the name of the action, and its first pose must look like no other pose of the same foe.
+Besides that list, every style has two more blows (`motion/clips/blows.ts`), and the three take turns. Jutsu and ultimates have clips of their own, which work with every weapon. Each foe has a clip for each of its own attacks, such as `pounce` or `raking-coals`. The clip has the name of the action, and its first pose must look like no other pose of the same foe.
 
 | File in `apps/web/src/motion` | What it does |
 | --- | --- |
 | `clips/shared.ts` | The movements that everybody shares, as data: at this moment, this angle. Also faces, and marks such as "hit" and "step" |
 | `clips/styles.ts` | What each kind of weapon does differently |
+| `clips/blows.ts` | The second and the third blow of each style |
+| `clips/skills.ts` | The movements of the jutsu |
+| `clips/ultimates.ts` | The movements of the four ultimates |
 | `clips/foes.ts` | The attacks that only a bandit, a smith or an acolyte has |
 | `clips/hound.ts`, `moth.ts`, `sentinel.ts`, `kiln.ts` | All clips of one beast |
 | `beasts.ts` | From a pose to the bones of a beast. Paws stay where they stand |

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { BattleView, Me } from "@bell/contracts";
+import { ELEMENTS } from "@bell/engine";
 import type { BattleEvent } from "@bell/engine";
 import { RequestFailed, api } from "./api.ts";
 import { sound } from "./audio/sound.ts";
@@ -16,7 +17,7 @@ import { Settings } from "./ui/Settings.tsx";
 import { ROOMS, Shell } from "./ui/Shell.tsx";
 import type { Room } from "./ui/Shell.tsx";
 import { TITLE_SCENES, Title } from "./ui/Title.tsx";
-import { Training } from "./ui/Training.tsx";
+import { Arena } from "./ui/Arena.tsx";
 import { Turn } from "./ui/Turn.tsx";
 import { VILLAGE_SCENES, Village } from "./ui/Village.tsx";
 import { WorldMap } from "./ui/WorldMap.tsx";
@@ -33,14 +34,14 @@ interface Fight {
 }
 
 export function App() {
-  const [me, setMe] = useState<Me | null>(null), [fight, setFight] = useState<Fight | null>(null), [error, setError] = useState<string | null>(null);
+  const [me, setMe] = useState<Me | null>(null), [fight, setFight] = useState<Fight | null>(null), [error, setError] = useState<string | null>(null), [locked, setLocked] = useState(false);
   const [screen, detail] = useRoute(), settings = useRef<HTMLDialogElement>(null);
 
   /** Asks the server where things stand, including a fight that is still open. */
-  const load = async () => {
+  const load = async (code?: string) => {
     setError(null);
     try {
-      const scenes = painted(screen === "" ? TITLE_SCENES : screen === "village" || !(screen in ROOMS) ? VILLAGE_SCENES : []), start = met(), who = await api.session();
+      const scenes = painted(screen === "" ? TITLE_SCENES : screen === "village" || !(screen in ROOMS) ? VILLAGE_SCENES : []), start = met(), who = await api.session(code);
       const { battle } = await api.current();
       if (battle) await loadBattle();
       // A fight brings its own place
@@ -48,19 +49,26 @@ export function App() {
       setFight(battle && { battle, opening: [], resumed: true });
       setMe(who);
     } catch (e) {
+      setLocked(e instanceof RequestFailed && e.body?.error === "needs_code");
       setError((e as Error).message);
     }
   };
   useEffect(() => {
     void load();
     const unlock = () => sound.unlock(), tap = (e: MouseEvent) => sound.tap(e);
-    addEventListener("pointerdown", unlock);
-    addEventListener("keydown", unlock);
+    // A mouse counts when it goes down, a finger only when it is lifted
+    const touches = ["pointerdown", "touchend", "keydown"] as const;
+    for (const t of touches) addEventListener(t, unlock);
     addEventListener("click", tap);
-    return () => { removeEventListener("pointerdown", unlock); removeEventListener("keydown", unlock); removeEventListener("click", tap); };
+    return () => { for (const t of touches) removeEventListener(t, unlock); removeEventListener("click", tap); };
   }, []);
 
   useEffect(() => (me ? stay() : undefined), [me !== null]);
+  // The music gets ready with the first screen, and begins by itself wherever no touch is needed for it
+  useEffect(() => { if (me) sound.unlock(); }, [me !== null]);
+  // A fight brings its own music
+  const fighting = fight !== null && screen !== "";
+  useEffect(() => { if (!fighting) sound.setMood(screen === "" ? "title" : "village"); }, [screen === "", fighting]);
   const inside = me?.character != null && screen !== "";
   useEffect(() => { if (inside) loadBattle().catch(() => {}); }, [inside]);
   useEffect(() => {
@@ -89,9 +97,9 @@ export function App() {
   const resume = async () => { await load(); go("village"); };
 
   const view = () => {
-    if (error || !me) return <Loading error={error} onRetry={load} />;
+    if (error || !me) return <Loading error={error} locked={locked} onRetry={load} />;
     if (screen === "") return <Title me={me} fighting={fight !== null && me.character != null} onResume={resume} onSettings={() => settings.current?.showModal()} />;
-    if (!me.character) return <Create me={me} onDone={(created) => { setMe(created); go("village"); }} />;
+    if (!me.character) return <Create me={me} first={ELEMENTS.find((e) => e === detail)} onDone={(created) => { setMe(created); go("village"); }} />;
     const game: Game = { me, hero: me.character, act: async (change) => setMe(await change()), fight: start };
     // It is here before anybody has a fight, so nothing has to fill a gap
     if (fight && Battle) return <Battle key={fight.battle.id} game={game} start={fight.battle} opening={fight.opening} resumed={fight.resumed} onLeave={leave} />;
@@ -106,7 +114,7 @@ export function App() {
           ninja: () => <Ninja game={game} tab={detail} />,
           jutsu: () => <Jutsu game={game} />,
           gear: () => <Gear game={game} />,
-          training: () => <Training game={game} tab={detail} />,
+          training: () => <Arena game={game} tab={detail} />,
         }[room]()}
       </Shell>
     );

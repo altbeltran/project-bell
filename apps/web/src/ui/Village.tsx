@@ -12,9 +12,9 @@ import type { PersonLook } from "../art/person.ts";
 import { sound } from "../audio/sound.ts";
 import { quietly, report } from "../report.ts";
 import { statusOf } from "./Missions.tsx";
-import { Backdrop, Face, Failure, Gold, Leaves, Medal, Person, at, heroLook, pointsLeft, useTask } from "./pieces.tsx";
+import { Backdrop, Face, Failure, Gold, Leaves, Medal, Person, at, fetchEarly, heroLook, pointsLeft, useTask } from "./pieces.tsx";
 import type { Game } from "./pieces.tsx";
-import { Gauge, useRoom } from "./Shell.tsx";
+import { Gauge, SCENES, useRoom } from "./Shell.tsx";
 import { Sign } from "./Sign.tsx";
 import type { VillageLife } from "../stage/village.ts";
 
@@ -41,11 +41,14 @@ const boxOf = ([x, y, w, h]: Four): CSSProperties => ({ left: `${x / 16}%`, top:
 const signAt = (b: Building): CSSProperties => ({ left: `${((b.at[0] - b.box[0]) / b.box[2]) * 100}%`, top: `${((b.at[1] - b.box[1]) / b.box[3]) * 100}%` });
 
 /** Some people look after a place. */
-const LEADS: Partial<Record<PersonId, [href: string, label: string]>> = { sae: ["#/missions", "Show me the board"], doju: ["#/training", "Let me train"] };
+const LEADS: Partial<Record<PersonId, [href: string, label: string]>> = { sae: ["#/missions", "Show me the board"], doju: ["#/training/practice", "Let me train"] };
 
 /** Home: the village from above. Every building leads somewhere. */
 export const VILLAGE_SCENES = ["village-sky", "village-clouds", "village", "village-wall", "village-front"];
 type Here = PersonId | "self";
+
+/** Resolves a moment after the browser has shown what is on the page now. What moves takes a while to prepare, and the village should not wait for it. */
+const onceShown = () => new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done, 120)));
 
 /** The moving part of the picture. It is fetched after everything else, and until it has drawn somebody, `onHere` is not told about them: their still picture stands there. */
 function Life({ self, onHere }: { self: PersonLook; onHere: (who: Here | null) => void }) {
@@ -53,7 +56,7 @@ function Life({ self, onHere }: { self: PersonLook; onHere: (who: Here | null) =
   useEffect(() => {
     let gone = false, life: VillageLife | null = null, timer = 0;
     const again = () => { if (gone || timer) return; onHere(null); if (tries < 4) timer = window.setTimeout(() => setTries(tries + 1), 600); };
-    import("../stage/village.ts").then(({ VillageLife }) => gone ? null : VillageLife.open(host.current!, self, { arrived: (who) => { if (!gone) onHere(who); }, again, gone: () => gone }))
+    onceShown().then(() => import("../stage/village.ts")).then(({ VillageLife }) => gone ? null : VillageLife.open(host.current!, self, { arrived: (who) => { if (!gone) onHere(who); }, again, gone: () => gone }))
       .then((l) => { if (gone) l?.destroy(); else life = l; })
       // Without graphics support the village is still there, it only stands still
       .catch((error: unknown) => report("The village could not be brought to life", error));
@@ -72,6 +75,8 @@ export function Village({ game, onSettings }: { game: Game; onSettings: () => vo
   const second = hero.level >= SECOND_ELEMENT_LEVEL && hero.elements.length < 2, shut = CLOSED.find((c) => c.id === closed), better = betterGear(hero, me.items).length > 0;
   const talk = (p: PersonId) => setSpeaker(p), self = heroLook(me, hero);
   const [here, setHere] = useState<readonly Here[]>([]), onHere = useCallback((who: Here | null) => setHere((all) => (who ? [...all, who] : [])), []), drawn = (who: Here) => (here.includes(who) ? " here" : "");
+  // Every door leads from here. Once everybody has arrived, the rooms behind them are fetched, so that none of them opens empty
+  useEffect(() => { const later = setTimeout(() => fetchEarly([...VILLAGE_SCENES, "map", ...Object.values(SCENES)]), 2500); return () => clearTimeout(later); }, []);
   const dot = (what: string) => <><i className="dot" /><span className="sr-only">, {what}</span></>;
   const plate = (b: Building, more?: ReactNode) => <span className="shingle" style={signAt(b)}><Sign id={b.sign} />{b.name}{more}</span>;
 
@@ -129,7 +134,7 @@ export function Village({ game, onSettings }: { game: Game; onSettings: () => vo
           <Medal href={free > 0 ? "#/ninja/attributes" : "#/ninja"} sign="ninja" label="Ninja" badge={free > 0 && <><span className="tally new">{free}</span><span className="sr-only"> {free === 1 ? "point" : "points"} to spend</span></>} />
           <Medal href="#/jutsu" sign="jutsu" label="Jutsu" badge={second && dot("choose your second element")} />
           <Medal href="#/gear" sign="gear" label="Gear" badge={better && dot("you own something better")} />
-          <Medal href="#/training" sign="training" label="Training" />
+          <Medal href="#/training" sign="training" label="Arena" />
           <Medal sign="settings" label="Settings" onClick={onSettings} />
         </nav>
       </footer>

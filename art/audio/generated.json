@@ -1,0 +1,2438 @@
+{
+ "voice/bright/agony-0": {
+  "status": "generated",
+  "fingerprint": "ee32e281ba56",
+  "credits": 26,
+  "tries": 1
+ },
+ "voice/bright/agony-1": {
+  "status": "generated",
+  "fingerprint": "d8319c0e0e19",
+  "credits": 17,
+  "tries": 1
+ },
+ "voice/bright/answering-stance": {
+  "status": "generated",
+  "fingerprint": "7c8ebc1c9d0a",
+  "credits": 28,
+  "tries": 1
+ },
+ "voice/bright/brace-0": {
+  "status": "generated",
+  "fingerprint": "ba764c111f48",
+  "credits": 17,
+  "tries": 1
+ },
+ "voice/bright/brace-1": {
+  "status": "generated",
+  "fingerprint": "7e1fd1d0bad1",
+  "credits": 16,
+  "tries": 1
+ },
+ "voice/bright/briar-seal": {
+  "status": "generated",
+  "fingerprint": "6167ddab9efd",
+  "credits": 17,
+  "tries": 1
+ },
+ "voice/bright/bulwark": {
+  "status": "generated",
+  "fingerprint": "02fed92efca1",
+  "credits": 25,
+  "tries": 1
+ },
+ "voice/bright/cast-0": {
+  "status": "generated",
+  "fingerprint": "985606818653",
+  "credits": 16,
+  "tries": 1
+ },
+ "voice/bright/cast-1": {
+  "status": "generated",
+  "fingerprint": "9e2daebf5a4a",
+  "credits": 17,
+  "tries": 1
+ },
+ "voice/bright/cast-line": {
+  "status": "generated",
+  "fingerprint": "a247788b985d",
+  "credits": 14,
+  "tries": 1
+ },
+ "voice/bright/cataclysm": {
+  "status": "generated",
+  "fingerprint": "b55e0abe163f",
+  "credits": 33,
+  "tries": 1
+ },
+ "voice/bright/cinder-kiss": {
+  "status": "generated",
+  "fingerprint": "4518c7bc622c",
+  "credits": 25,
+  "tries": 1
+ },
+ "voice/bright/counter-line": {
+  "status": "generated",
+  "fingerprint": "14520ba7c302",
+  "credits": 27,
+  "tries": 1
+ },
+ "voice/bright/crescent-rush": {
+  "status": "generated",
+  "fingerprint": "32431ba79c51",
+  "credits": 33,
+  "tries": 1
+ },
+ "voice/bright/crit-line": {
+  "status": "generated",
+  "fingerprint": "92697c7ad5dd",
+  "credits": 18,
+  "tries": 1
+ },
+ "voice/bright/drowned-moon": {
+  "status": "generated",
+  "fingerprint": "499110d7f3cf",
+  "credits": 29,
+  "tries": 1
+ },
+ "voice/bright/evade-line": {
+  "status": "generated",
+  "fingerprint": "90232820acb8",
+  "credits": 19,
+  "tries": 1
+ },
+ "voice/bright/fall-0": {
+  "status": "generated",
+  "fingerprint": "4cdad7ce2539",
+  "credits": 30,
+  "tries": 1
+ },
+ "voice/bright/fall-line": {
+  "status": "generated",
+  "fingerprint": "428c4d2538f1",
+  "credits": 16,
+  "tries": 1
+ },
+ "voice/bright/falling-gate": {
+  "status": "generated",
+  "fingerprint": "c01f6d056822",
+  "credits": 26,
+  "tries": 1
+ },
+ "voice/bright/false-step": {
+  "status": "generated",
+  "fingerprint": "e2928b30e0e7",
+  "credits": 29,
+  "tries": 1
+ },
+ "voice/bright/final-toll": {
+  "status": "generated",
+  "fingerprint": "28c7ec02f233",
+  "credits": 46,
+  "tries": 1
+ },
+ "voice/bright/first-seal": {
+  "status": "generated",
+  "fingerprint": "ec107c7a7335",
+  "credits": 26,
+  "tries": 1
+ },
+ "voice/bright/gather-0": {
+  "status": "generated",
+  "fingerprint": "8b196b63cae0",
+  "credits": 44,
+  "tries": 1
+ },
+ "voice/bright/hop-0": {
+  "status": "generated",
+  "fingerprint": "ef3e6ef91aa5",
+  "credits": 19,
+  "tries": 1
+ },
+ "voice/bright/hop-1": {
+  "status": "generated",
+  "fingerprint": "8a9aa861cb97",
+  "credits": 22,
+  "tries": 1
+ },
+ "voice/bright/hurt-0": {
+  "status": "generated",
+  "fingerprint": "a97f9fd097d9",
+  "credits": 14,
+  "tries": 1
+ },
+ "voice/bright/hurt-1": {
+  "status": "generated",
+  "fingerprint": "ad504d271694",
+  "credits": 14,
+  "tries": 1
+ },
+ "voice/bright/hurt-2": {
+  "status": "generated",
+  "fingerprint": "50d8f0ea73a9",
+  "credits": 14,
+  "tries": 1
+ },
+ "voice/bright/kiln-breath": {
+  "status": "generated",
+  "fingerprint": "a9b36490811e",
+  "credits": 24,
+  "tries": 1
+ },
+ "voice/bright/lacerate": {
+  "status": "generated",
+  "fingerprint": "816d628b37a5",
+  "credits": 23,
+  "tries": 1
+ },
+ "voice/bright/mighty-0": {
+  "status": "generated",
+  "fingerprint": "504df1cd6d8d",
+  "credits": 20,
+  "tries": 1
+ },
+ "voice/bright/mighty-1": {
+  "status": "generated",
+  "fingerprint": "9505dbae6543",
+  "credits": 18,
+  "tries": 1
+ },
+ "voice/bright/mighty-line": {
+  "status": "generated",
+  "fingerprint": "bec4473f3e2d",
+  "credits": 21,
+  "tries": 1
+ },
+ "voice/bright/mirage-knot": {
+  "status": "generated",
+  "fingerprint": "832eb9bfc563",
+  "credits": 23,
+  "tries": 1
+ },
+ "voice/bright/mountain-fall": {
+  "status": "generated",
+  "fingerprint": "f6e8b48ce9bc",
+  "credits": 28,
+  "tries": 1
+ },
+ "voice/bright/needle-fan": {
+  "status": "generated",
+  "fingerprint": "4b2fa71505fa",
+  "credits": 28,
+  "tries": 1
+ },
+ "voice/bright/paper-ward": {
+  "status": "generated",
+  "fingerprint": "d16a85149d39",
+  "credits": 25,
+  "tries": 1
+ },
+ "voice/bright/pebble-omen": {
+  "status": "generated",
+  "fingerprint": "5022a34096d3",
+  "credits": 20,
+  "tries": 1
+ },
+ "voice/bright/quickdraw": {
+  "status": "generated",
+  "fingerprint": "ae783a15b27e",
+  "credits": 29,
+  "tries": 1
+ },
+ "voice/bright/read-the-blade": {
+  "status": "generated",
+  "fingerprint": "93ab59e1fe99",
+  "credits": 22,
+  "tries": 1
+ },
+ "voice/bright/resonance-line": {
+  "status": "generated",
+  "fingerprint": "84c72cddf7c6",
+  "credits": 25,
+  "tries": 1
+ },
+ "voice/bright/roar-0": {
+  "status": "generated",
+  "fingerprint": "d965da46530a",
+  "credits": 19,
+  "tries": 1
+ },
+ "voice/bright/roar-line": {
+  "status": "generated",
+  "fingerprint": "66dee7a52740",
+  "credits": 28,
+  "tries": 1
+ },
+ "voice/bright/scoff-0": {
+  "status": "generated",
+  "fingerprint": "62aaeb6fa69a",
+  "credits": 14,
+  "tries": 1
+ },
+ "voice/bright/scoff-line": {
+  "status": "generated",
+  "fingerprint": "b0803125ab1b",
+  "credits": 25,
+  "tries": 1
+ },
+ "voice/bright/second-seal": {
+  "status": "generated",
+  "fingerprint": "61648c2764d0",
+  "credits": 23,
+  "tries": 1
+ },
+ "voice/bright/skybreak": {
+  "status": "generated",
+  "fingerprint": "fe2cbe139709",
+  "credits": 25,
+  "tries": 1
+ },
+ "voice/bright/splitting-root": {
+  "status": "generated",
+  "fingerprint": "02d71bfdc78b",
+  "credits": 28,
+  "tries": 1
+ },
+ "voice/bright/static-thread": {
+  "status": "generated",
+  "fingerprint": "d29383286454",
+  "credits": 15,
+  "tries": 1
+ },
+ "voice/bright/strike-0": {
+  "status": "generated",
+  "fingerprint": "745cb4058f05",
+  "credits": 15,
+  "tries": 1
+ },
+ "voice/bright/strike-1": {
+  "status": "generated",
+  "fingerprint": "65547d754575",
+  "credits": 15,
+  "tries": 1
+ },
+ "voice/bright/strike-2": {
+  "status": "generated",
+  "fingerprint": "ad2586d95a4d",
+  "credits": 15,
+  "tries": 1
+ },
+ "voice/bright/strike-3": {
+  "status": "generated",
+  "fingerprint": "65042bbd0b13",
+  "credits": 15,
+  "tries": 1
+ },
+ "voice/bright/sunder": {
+  "status": "generated",
+  "fingerprint": "7812df173dfc",
+  "credits": 17,
+  "tries": 1
+ },
+ "voice/bright/thousand-petals": {
+  "status": "generated",
+  "fingerprint": "aee0e77fe54e",
+  "credits": 25,
+  "tries": 1
+ },
+ "voice/bright/undertow": {
+  "status": "generated",
+  "fingerprint": "54bfd0993a70",
+  "credits": 18,
+  "tries": 1
+ },
+ "voice/bright/won-0": {
+  "status": "generated",
+  "fingerprint": "10109c171e95",
+  "credits": 28,
+  "tries": 1
+ },
+ "voice/bright/won-line": {
+  "status": "generated",
+  "fingerprint": "6862fdb1e078",
+  "credits": 24,
+  "tries": 1
+ },
+ "voice/calm/agony-0": {
+  "status": "generated",
+  "fingerprint": "59ece872e266",
+  "credits": 26,
+  "tries": 1
+ },
+ "voice/calm/agony-1": {
+  "status": "generated",
+  "fingerprint": "0c99df86ca39",
+  "credits": 17,
+  "tries": 1
+ },
+ "voice/calm/answering-stance": {
+  "status": "generated",
+  "fingerprint": "faad32c09d8d",
+  "credits": 27,
+  "tries": 1
+ },
+ "voice/calm/brace-0": {
+  "status": "generated",
+  "fingerprint": "24364b75f935",
+  "credits": 17,
+  "tries": 1
+ },
+ "voice/calm/brace-1": {
+  "status": "generated",
+  "fingerprint": "1f99236bdc8a",
+  "credits": 16,
+  "tries": 1
+ },
+ "voice/calm/briar-seal": {
+  "status": "generated",
+  "fingerprint": "35b855ce48c4",
+  "credits": 32,
+  "tries": 1
+ },
+ "voice/calm/bulwark": {
+  "status": "generated",
+  "fingerprint": "fde1f282708a",
+  "credits": 17,
+  "tries": 1
+ },
+ "voice/calm/cast-0": {
+  "status": "generated",
+  "fingerprint": "293c44d746cc",
+  "credits": 16,
+  "tries": 1
+ },
+ "voice/calm/cast-1": {
+  "status": "generated",
+  "fingerprint": "18b816f30cab",
+  "credits": 17,
+  "tries": 1
+ },
+ "voice/calm/cast-line": {
+  "status": "generated",
+  "fingerprint": "565545ee8421",
+  "credits": 18,
+  "tries": 1
+ },
+ "voice/calm/cataclysm": {
+  "status": "generated",
+  "fingerprint": "28ecdbb56add",
+  "credits": 31,
+  "tries": 1
+ },
+ "voice/calm/cinder-kiss": {
+  "status": "generated",
+  "fingerprint": "beafc14d585f",
+  "credits": 28,
+  "tries": 1
+ },
+ "voice/calm/counter-line": {
+  "status": "generated",
+  "fingerprint": "3dcf717cf98a",
+  "credits": 20,
+  "tries": 1
+ },
+ "voice/calm/crescent-rush": {
+  "status": "generated",
+  "fingerprint": "72bbb9514ddc",
+  "credits": 26,
+  "tries": 1
+ },
+ "voice/calm/crit-line": {
+  "status": "generated",
+  "fingerprint": "2a5ac10207c2",
+  "credits": 17,
+  "tries": 1
+ },
+ "voice/calm/drowned-moon": {
+  "status": "generated",
+  "fingerprint": "cea2f6b1ceb8",
+  "credits": 28,
+  "tries": 1
+ },
+ "voice/calm/evade-line": {
+  "status": "generated",
+  "fingerprint": "cbe07892eaf9",
+  "credits": 21,
+  "tries": 1
+ },
+ "voice/calm/fall-0": {
+  "status": "generated",
+  "fingerprint": "248ad833c645",
+  "credits": 30,
+  "tries": 1
+ },
+ "voice/calm/fall-line": {
+  "status": "generated",
+  "fingerprint": "c0af34a1911d",
+  "credits": 21,
+  "tries": 1
+ },
+ "voice/calm/falling-gate": {
+  "status": "generated",
+  "fingerprint": "a10c09d6ca26",
+  "credits": 27,
+  "tries": 1
+ },
+ "voice/calm/false-step": {
+  "status": "generated",
+  "fingerprint": "8244920c239e",
+  "credits": 25,
+  "tries": 1
+ },
+ "voice/calm/final-toll": {
+  "status": "generated",
+  "fingerprint": "7deae0304d9f",
+  "credits": 34,
+  "tries": 1
+ },
+ "voice/calm/first-seal": {
+  "status": "generated",
+  "fingerprint": "fc3c91a617ab",
+  "credits": 29,
+  "tries": 1
+ },
+ "voice/calm/gather-0": {
+  "status": "generated",
+  "fingerprint": "ec35c55e2409",
+  "credits": 44,
+  "tries": 1
+ },
+ "voice/calm/hop-0": {
+  "status": "generated",
+  "fingerprint": "f21e4abe995e",
+  "credits": 19,
+  "tries": 1
+ },
+ "voice/calm/hop-1": {
+  "status": "generated",
+  "fingerprint": "41bec5a923d9",
+  "credits": 22,
+  "tries": 1
+ },
+ "voice/calm/hurt-0": {
+  "status": "generated",
+  "fingerprint": "1b123237ce4b",
+  "credits": 14,
+  "tries": 1
+ },
+ "voice/calm/hurt-1": {
+  "status": "generated",
+  "fingerprint": "db92e87c440a",
+  "credits": 14,
+  "tries": 1
+ },
+ "voice/calm/hurt-2": {
+  "status": "generated",
+  "fingerprint": "b98f3412ebfe",
+  "credits": 14,
+  "tries": 1
+ },
+ "voice/calm/kiln-breath": {
+  "status": "generated",
+  "fingerprint": "b971c94cb811",
+  "credits": 23,
+  "tries": 1
+ },
+ "voice/calm/lacerate": {
+  "status": "generated",
+  "fingerprint": "f5b247ce9beb",
+  "credits": 20,
+  "tries": 1
+ },
+ "voice/calm/mighty-0": {
+  "status": "generated",
+  "fingerprint": "d8979a33a92d",
+  "credits": 20,
+  "tries": 1
+ },
+ "voice/calm/mighty-1": {
+  "status": "generated",
+  "fingerprint": "4cdb5ff76359",
+  "credits": 18,
+  "tries": 1
+ },
+ "voice/calm/mighty-line": {
+  "status": "generated",
+  "fingerprint": "94b81a229cb2",
+  "credits": 21,
+  "tries": 1
+ },
+ "voice/calm/mirage-knot": {
+  "status": "generated",
+  "fingerprint": "48369842c3c4",
+  "credits": 28,
+  "tries": 1
+ },
+ "voice/calm/mountain-fall": {
+  "status": "generated",
+  "fingerprint": "b4ed203944ca",
+  "credits": 20,
+  "tries": 1
+ },
+ "voice/calm/needle-fan": {
+  "status": "generated",
+  "fingerprint": "187b9c37b8b5",
+  "credits": 26,
+  "tries": 1
+ },
+ "voice/calm/paper-ward": {
+  "status": "generated",
+  "fingerprint": "6a827a1a98fc",
+  "credits": 14,
+  "tries": 1
+ },
+ "voice/calm/pebble-omen": {
+  "status": "generated",
+  "fingerprint": "e1936a874f1d",
+  "credits": 24,
+  "tries": 1
+ },
+ "voice/calm/quickdraw": {
+  "status": "generated",
+  "fingerprint": "2c426b80fe4b",
+  "credits": 27,
+  "tries": 1
+ },
+ "voice/calm/read-the-blade": {
+  "status": "generated",
+  "fingerprint": "7e8dc1d380be",
+  "credits": 26,
+  "tries": 1
+ },
+ "voice/calm/resonance-line": {
+  "status": "generated",
+  "fingerprint": "2f86b6385d60",
+  "credits": 17,
+  "tries": 1
+ },
+ "voice/calm/roar-0": {
+  "status": "generated",
+  "fingerprint": "f0e8cd1779ee",
+  "credits": 19,
+  "tries": 1
+ },
+ "voice/calm/roar-line": {
+  "status": "generated",
+  "fingerprint": "c0f3b45e5c2f",
+  "credits": 18,
+  "tries": 1
+ },
+ "voice/calm/scoff-0": {
+  "status": "generated",
+  "fingerprint": "9d402f377f57",
+  "credits": 14,
+  "tries": 1
+ },
+ "voice/calm/scoff-line": {
+  "status": "generated",
+  "fingerprint": "111c93c0944e",
+  "credits": 15,
+  "tries": 1
+ },
+ "voice/calm/second-seal": {
+  "status": "generated",
+  "fingerprint": "15fbf712a21e",
+  "credits": 28,
+  "tries": 1
+ },
+ "voice/calm/skybreak": {
+  "status": "generated",
+  "fingerprint": "78765848c38d",
+  "credits": 25,
+  "tries": 1
+ },
+ "voice/calm/splitting-root": {
+  "status": "generated",
+  "fingerprint": "28dd465a9805",
+  "credits": 19,
+  "tries": 1
+ },
+ "voice/calm/static-thread": {
+  "status": "generated",
+  "fingerprint": "3875faa289f9",
+  "credits": 30,
+  "tries": 1
+ },
+ "voice/calm/strike-0": {
+  "status": "generated",
+  "fingerprint": "f72996e92be3",
+  "credits": 15,
+  "tries": 1
+ },
+ "voice/calm/strike-1": {
+  "status": "generated",
+  "fingerprint": "cb86c594a2f9",
+  "credits": 15,
+  "tries": 1
+ },
+ "voice/calm/strike-2": {
+  "status": "generated",
+  "fingerprint": "ac1bbd2c0430",
+  "credits": 15,
+  "tries": 1
+ },
+ "voice/calm/strike-3": {
+  "status": "generated",
+  "fingerprint": "5d908c244a4e",
+  "credits": 15,
+  "tries": 1
+ },
+ "voice/calm/sunder": {
+  "status": "generated",
+  "fingerprint": "57b6275aaf15",
+  "credits": 22,
+  "tries": 1
+ },
+ "voice/calm/thousand-petals": {
+  "status": "generated",
+  "fingerprint": "9835fbe3d67a",
+  "credits": 28,
+  "tries": 1
+ },
+ "voice/calm/undertow": {
+  "status": "generated",
+  "fingerprint": "8196b80ca862",
+  "credits": 19,
+  "tries": 1
+ },
+ "voice/calm/won-0": {
+  "status": "generated",
+  "fingerprint": "fd1e4464e258",
+  "credits": 28,
+  "tries": 1
+ },
+ "voice/calm/won-line": {
+  "status": "generated",
+  "fingerprint": "84adb7ef8e86",
+  "credits": 16,
+  "tries": 1
+ },
+ "voice/clear/agony-0": {
+  "status": "generated",
+  "fingerprint": "be49cd56334a",
+  "credits": 26,
+  "tries": 1
+ },
+ "voice/clear/agony-1": {
+  "status": "generated",
+  "fingerprint": "987ed8e850c6",
+  "credits": 17,
+  "tries": 1
+ },
+ "voice/clear/answering-stance": {
+  "status": "generated",
+  "fingerprint": "7decaa505399",
+  "credits": 30,
+  "tries": 1
+ },
+ "voice/clear/brace-0": {
+  "status": "generated",
+  "fingerprint": "de4dcd3cf646",
+  "credits": 17,
+  "tries": 1
+ },
+ "voice/clear/brace-1": {
+  "status": "generated",
+  "fingerprint": "6e0ec9a60899",
+  "credits": 16,
+  "tries": 1
+ },
+ "voice/clear/briar-seal": {
+  "status": "generated",
+  "fingerprint": "7751ecbce116",
+  "credits": 23,
+  "tries": 1
+ },
+ "voice/clear/bulwark": {
+  "status": "generated",
+  "fingerprint": "b475242e54a7",
+  "credits": 23,
+  "tries": 1
+ },
+ "voice/clear/cast-0": {
+  "status": "generated",
+  "fingerprint": "22394ec722df",
+  "credits": 16,
+  "tries": 1
+ },
+ "voice/clear/cast-1": {
+  "status": "generated",
+  "fingerprint": "c8ff03c37018",
+  "credits": 17,
+  "tries": 1
+ },
+ "voice/clear/cast-line": {
+  "status": "generated",
+  "fingerprint": "9541118dd891",
+  "credits": 21,
+  "tries": 1
+ },
+ "voice/clear/cataclysm": {
+  "status": "generated",
+  "fingerprint": "d99cedfbd1e6",
+  "credits": 23,
+  "tries": 1
+ },
+ "voice/clear/cinder-kiss": {
+  "status": "generated",
+  "fingerprint": "24e41588d3f4",
+  "credits": 16,
+  "tries": 1
+ },
+ "voice/clear/counter-line": {
+  "status": "generated",
+  "fingerprint": "2d43d27df398",
+  "credits": 20,
+  "tries": 1
+ },
+ "voice/clear/crescent-rush": {
+  "status": "generated",
+  "fingerprint": "c29a930df67f",
+  "credits": 27,
+  "tries": 1
+ },
+ "voice/clear/crit-line": {
+  "status": "generated",
+  "fingerprint": "54722a0711ac",
+  "credits": 20,
+  "tries": 1
+ },
+ "voice/clear/drowned-moon": {
+  "status": "generated",
+  "fingerprint": "727076ad0966",
+  "credits": 26,
+  "tries": 1
+ },
+ "voice/clear/evade-line": {
+  "status": "generated",
+  "fingerprint": "9459dd36b6ef",
+  "credits": 21,
+  "tries": 1
+ },
+ "voice/clear/fall-0": {
+  "status": "generated",
+  "fingerprint": "c177e92d4872",
+  "credits": 30,
+  "tries": 1
+ },
+ "voice/clear/fall-line": {
+  "status": "generated",
+  "fingerprint": "f29a7e570a27",
+  "credits": 23,
+  "tries": 1
+ },
+ "voice/clear/falling-gate": {
+  "status": "generated",
+  "fingerprint": "c517b0f51a65",
+  "credits": 26,
+  "tries": 1
+ },
+ "voice/clear/false-step": {
+  "status": "generated",
+  "fingerprint": "53e3ff96e722",
+  "credits": 28,
+  "tries": 1
+ },
+ "voice/clear/final-toll": {
+  "status": "generated",
+  "fingerprint": "76ebcb05a3e8",
+  "credits": 39,
+  "tries": 1
+ },
+ "voice/clear/first-seal": {
+  "status": "generated",
+  "fingerprint": "92bff4fc3796",
+  "credits": 22,
+  "tries": 1
+ },
+ "voice/clear/gather-0": {
+  "status": "generated",
+  "fingerprint": "7cbef3b12067",
+  "credits": 44,
+  "tries": 1
+ },
+ "voice/clear/hop-0": {
+  "status": "generated",
+  "fingerprint": "444e30fb0d49",
+  "credits": 19,
+  "tries": 1
+ },
+ "voice/clear/hop-1": {
+  "status": "generated",
+  "fingerprint": "fdd5a3f75b9b",
+  "credits": 22,
+  "tries": 1
+ },
+ "voice/clear/hurt-0": {
+  "status": "generated",
+  "fingerprint": "e5af289ca4ea",
+  "credits": 14,
+  "tries": 1
+ },
+ "voice/clear/hurt-1": {
+  "status": "generated",
+  "fingerprint": "08e982482fa1",
+  "credits": 14,
+  "tries": 1
+ },
+ "voice/clear/hurt-2": {
+  "status": "generated",
+  "fingerprint": "1dfb3fcd1fdf",
+  "credits": 14,
+  "tries": 1
+ },
+ "voice/clear/kiln-breath": {
+  "status": "generated",
+  "fingerprint": "9886f277ea70",
+  "credits": 25,
+  "tries": 1
+ },
+ "voice/clear/lacerate": {
+  "status": "generated",
+  "fingerprint": "eff2e523e671",
+  "credits": 20,
+  "tries": 1
+ },
+ "voice/clear/mighty-0": {
+  "status": "generated",
+  "fingerprint": "ad0cf0a18b3d",
+  "credits": 20,
+  "tries": 1
+ },
+ "voice/clear/mighty-1": {
+  "status": "generated",
+  "fingerprint": "5088b3e0353f",
+  "credits": 18,
+  "tries": 1
+ },
+ "voice/clear/mighty-line": {
+  "status": "generated",
+  "fingerprint": "f47cba3fdb59",
+  "credits": 23,
+  "tries": 1
+ },
+ "voice/clear/mirage-knot": {
+  "status": "generated",
+  "fingerprint": "be836403ab5e",
+  "credits": 23,
+  "tries": 1
+ },
+ "voice/clear/mountain-fall": {
+  "status": "generated",
+  "fingerprint": "1d183e07b5b3",
+  "credits": 27,
+  "tries": 1
+ },
+ "voice/clear/needle-fan": {
+  "status": "generated",
+  "fingerprint": "401376a9be3e",
+  "credits": 22,
+  "tries": 1
+ },
+ "voice/clear/paper-ward": {
+  "status": "generated",
+  "fingerprint": "4f7d62c12da9",
+  "credits": 22,
+  "tries": 1
+ },
+ "voice/clear/pebble-omen": {
+  "status": "generated",
+  "fingerprint": "4790313beca1",
+  "credits": 23,
+  "tries": 1
+ },
+ "voice/clear/quickdraw": {
+  "status": "generated",
+  "fingerprint": "c5ebeb5d9a09",
+  "credits": 21,
+  "tries": 1
+ },
+ "voice/clear/read-the-blade": {
+  "status": "generated",
+  "fingerprint": "be51ba9b398b",
+  "credits": 28,
+  "tries": 1
+ },
+ "voice/clear/resonance-line": {
+  "status": "generated",
+  "fingerprint": "5901de5a80d4",
+  "credits": 25,
+  "tries": 1
+ },
+ "voice/clear/roar-0": {
+  "status": "generated",
+  "fingerprint": "826d7389d9f2",
+  "credits": 19,
+  "tries": 1
+ },
+ "voice/clear/roar-line": {
+  "status": "generated",
+  "fingerprint": "38fce44646a8",
+  "credits": 19,
+  "tries": 1
+ },
+ "voice/clear/scoff-0": {
+  "status": "generated",
+  "fingerprint": "cb45a5df1999",
+  "credits": 14,
+  "tries": 1
+ },
+ "voice/clear/scoff-line": {
+  "status": "generated",
+  "fingerprint": "5875816b7887",
+  "credits": 20,
+  "tries": 1
+ },
+ "voice/clear/second-seal": {
+  "status": "generated",
+  "fingerprint": "8b1de97fa8b7",
+  "credits": 30,
+  "tries": 1
+ },
+ "voice/clear/skybreak": {
+  "status": "generated",
+  "fingerprint": "e63b6daeb548",
+  "credits": 22,
+  "tries": 1
+ },
+ "voice/clear/splitting-root": {
+  "status": "generated",
+  "fingerprint": "96a29079f5e9",
+  "credits": 24,
+  "tries": 1
+ },
+ "voice/clear/static-thread": {
+  "status": "generated",
+  "fingerprint": "d50b746ec05a",
+  "credits": 25,
+  "tries": 1
+ },
+ "voice/clear/strike-0": {
+  "status": "generated",
+  "fingerprint": "d86395511a03",
+  "credits": 15,
+  "tries": 1
+ },
+ "voice/clear/strike-1": {
+  "status": "generated",
+  "fingerprint": "89a1caffa34c",
+  "credits": 15,
+  "tries": 1
+ },
+ "voice/clear/strike-2": {
+  "status": "generated",
+  "fingerprint": "b63939c4de65",
+  "credits": 15,
+  "tries": 1
+ },
+ "voice/clear/strike-3": {
+  "status": "generated",
+  "fingerprint": "e5d3b8c906bc",
+  "credits": 15,
+  "tries": 1
+ },
+ "voice/clear/sunder": {
+  "status": "generated",
+  "fingerprint": "ecf1db2227d4",
+  "credits": 25,
+  "tries": 1
+ },
+ "voice/clear/thousand-petals": {
+  "status": "generated",
+  "fingerprint": "914a16f2515a",
+  "credits": 29,
+  "tries": 1
+ },
+ "voice/clear/undertow": {
+  "status": "generated",
+  "fingerprint": "c5af5933b2b7",
+  "credits": 20,
+  "tries": 1
+ },
+ "voice/clear/won-0": {
+  "status": "generated",
+  "fingerprint": "92fffbe7d671",
+  "credits": 28,
+  "tries": 1
+ },
+ "voice/clear/won-line": {
+  "status": "generated",
+  "fingerprint": "11a7f1225cb7",
+  "credits": 26,
+  "tries": 1
+ },
+ "voice/deep/agony-0": {
+  "status": "generated",
+  "fingerprint": "d9cc0956781c",
+  "credits": 26,
+  "tries": 1
+ },
+ "voice/deep/agony-1": {
+  "status": "generated",
+  "fingerprint": "3c25f374f354",
+  "credits": 17,
+  "tries": 1
+ },
+ "voice/deep/answering-stance": {
+  "status": "generated",
+  "fingerprint": "205bbbf0c922",
+  "credits": 27,
+  "tries": 1
+ },
+ "voice/deep/brace-0": {
+  "status": "generated",
+  "fingerprint": "ec981bcf75e0",
+  "credits": 17,
+  "tries": 1
+ },
+ "voice/deep/brace-1": {
+  "status": "generated",
+  "fingerprint": "d77cdb7289f0",
+  "credits": 16,
+  "tries": 1
+ },
+ "voice/deep/briar-seal": {
+  "status": "generated",
+  "fingerprint": "0590a7c32a35",
+  "credits": 21,
+  "tries": 1
+ },
+ "voice/deep/bulwark": {
+  "status": "generated",
+  "fingerprint": "e4b05e6de088",
+  "credits": 26,
+  "tries": 1
+ },
+ "voice/deep/cast-0": {
+  "status": "generated",
+  "fingerprint": "26822310d975",
+  "credits": 16,
+  "tries": 1
+ },
+ "voice/deep/cast-1": {
+  "status": "generated",
+  "fingerprint": "b2dbc2f9a151",
+  "credits": 17,
+  "tries": 1
+ },
+ "voice/deep/cast-line": {
+  "status": "generated",
+  "fingerprint": "c59ed03c5b69",
+  "credits": 17,
+  "tries": 1
+ },
+ "voice/deep/cataclysm": {
+  "status": "generated",
+  "fingerprint": "cd2ea767d5e1",
+  "credits": 30,
+  "tries": 1
+ },
+ "voice/deep/cinder-kiss": {
+  "status": "generated",
+  "fingerprint": "19bdb8ba484a",
+  "credits": 18,
+  "tries": 1
+ },
+ "voice/deep/counter-line": {
+  "status": "generated",
+  "fingerprint": "85ba823adda1",
+  "credits": 17,
+  "tries": 1
+ },
+ "voice/deep/crescent-rush": {
+  "status": "generated",
+  "fingerprint": "54d778616935",
+  "credits": 29,
+  "tries": 1
+ },
+ "voice/deep/crit-line": {
+  "status": "generated",
+  "fingerprint": "d219597999fa",
+  "credits": 20,
+  "tries": 1
+ },
+ "voice/deep/drowned-moon": {
+  "status": "generated",
+  "fingerprint": "9874a9212b71",
+  "credits": 32,
+  "tries": 1
+ },
+ "voice/deep/evade-line": {
+  "status": "generated",
+  "fingerprint": "0c6d25cebb13",
+  "credits": 19,
+  "tries": 1
+ },
+ "voice/deep/fall-0": {
+  "status": "generated",
+  "fingerprint": "b67890d64030",
+  "credits": 30,
+  "tries": 1
+ },
+ "voice/deep/fall-line": {
+  "status": "generated",
+  "fingerprint": "774ad158dbd0",
+  "credits": 18,
+  "tries": 1
+ },
+ "voice/deep/falling-gate": {
+  "status": "generated",
+  "fingerprint": "6fe508310325",
+  "credits": 30,
+  "tries": 1
+ },
+ "voice/deep/false-step": {
+  "status": "generated",
+  "fingerprint": "921ee0fe1a83",
+  "credits": 24,
+  "tries": 1
+ },
+ "voice/deep/final-toll": {
+  "status": "generated",
+  "fingerprint": "d686bbed8af3",
+  "credits": 31,
+  "tries": 1
+ },
+ "voice/deep/first-seal": {
+  "status": "generated",
+  "fingerprint": "a523e0d1ecd6",
+  "credits": 20,
+  "tries": 1
+ },
+ "voice/deep/gather-0": {
+  "status": "generated",
+  "fingerprint": "a6d77e5776ce",
+  "credits": 44,
+  "tries": 1
+ },
+ "voice/deep/hop-0": {
+  "status": "generated",
+  "fingerprint": "8f6aaca83160",
+  "credits": 19,
+  "tries": 1
+ },
+ "voice/deep/hop-1": {
+  "status": "generated",
+  "fingerprint": "4966e69ab32f",
+  "credits": 22,
+  "tries": 1
+ },
+ "voice/deep/hurt-0": {
+  "status": "generated",
+  "fingerprint": "596c314750a1",
+  "credits": 14,
+  "tries": 1
+ },
+ "voice/deep/hurt-1": {
+  "status": "generated",
+  "fingerprint": "40aefe8348d0",
+  "credits": 14,
+  "tries": 1
+ },
+ "voice/deep/hurt-2": {
+  "status": "generated",
+  "fingerprint": "fe9f22991d1d",
+  "credits": 14,
+  "tries": 1
+ },
+ "voice/deep/kiln-breath": {
+  "status": "generated",
+  "fingerprint": "591783159631",
+  "credits": 29,
+  "tries": 1
+ },
+ "voice/deep/lacerate": {
+  "status": "generated",
+  "fingerprint": "0d63a08ca036",
+  "credits": 25,
+  "tries": 1
+ },
+ "voice/deep/mighty-0": {
+  "status": "generated",
+  "fingerprint": "b43d015bf634",
+  "credits": 20,
+  "tries": 1
+ },
+ "voice/deep/mighty-1": {
+  "status": "generated",
+  "fingerprint": "e48fc72d066d",
+  "credits": 18,
+  "tries": 1
+ },
+ "voice/deep/mighty-line": {
+  "status": "generated",
+  "fingerprint": "32fcb3955d92",
+  "credits": 16,
+  "tries": 1
+ },
+ "voice/deep/mirage-knot": {
+  "status": "generated",
+  "fingerprint": "268d7c7a386c",
+  "credits": 19,
+  "tries": 1
+ },
+ "voice/deep/mountain-fall": {
+  "status": "generated",
+  "fingerprint": "03d4dad28920",
+  "credits": 32,
+  "tries": 1
+ },
+ "voice/deep/needle-fan": {
+  "status": "generated",
+  "fingerprint": "fd93f99860a9",
+  "credits": 18,
+  "tries": 1
+ },
+ "voice/deep/paper-ward": {
+  "status": "generated",
+  "fingerprint": "5216a52899c1",
+  "credits": 25,
+  "tries": 1
+ },
+ "voice/deep/pebble-omen": {
+  "status": "generated",
+  "fingerprint": "84cc9259ef2f",
+  "credits": 31,
+  "tries": 1
+ },
+ "voice/deep/quickdraw": {
+  "status": "generated",
+  "fingerprint": "2297dfbe83e3",
+  "credits": 24,
+  "tries": 1
+ },
+ "voice/deep/read-the-blade": {
+  "status": "generated",
+  "fingerprint": "73155919a278",
+  "credits": 17,
+  "tries": 1
+ },
+ "voice/deep/resonance-line": {
+  "status": "generated",
+  "fingerprint": "f3c563524ca5",
+  "credits": 23,
+  "tries": 1
+ },
+ "voice/deep/roar-0": {
+  "status": "generated",
+  "fingerprint": "0e49a8f7e15e",
+  "credits": 19,
+  "tries": 1
+ },
+ "voice/deep/roar-line": {
+  "status": "generated",
+  "fingerprint": "130a4ead1554",
+  "credits": 25,
+  "tries": 1
+ },
+ "voice/deep/scoff-0": {
+  "status": "generated",
+  "fingerprint": "319a3ac91505",
+  "credits": 14,
+  "tries": 1
+ },
+ "voice/deep/scoff-line": {
+  "status": "generated",
+  "fingerprint": "cb4d1bd814cd",
+  "credits": 20,
+  "tries": 1
+ },
+ "voice/deep/second-seal": {
+  "status": "generated",
+  "fingerprint": "53e23d2a3f60",
+  "credits": 18,
+  "tries": 1
+ },
+ "voice/deep/skybreak": {
+  "status": "generated",
+  "fingerprint": "b86f8ec3e9c5",
+  "credits": 29,
+  "tries": 1
+ },
+ "voice/deep/splitting-root": {
+  "status": "generated",
+  "fingerprint": "89522c1cd74e",
+  "credits": 24,
+  "tries": 1
+ },
+ "voice/deep/static-thread": {
+  "status": "generated",
+  "fingerprint": "ef457fd509d4",
+  "credits": 17,
+  "tries": 1
+ },
+ "voice/deep/strike-0": {
+  "status": "generated",
+  "fingerprint": "5a8e9f55bb13",
+  "credits": 15,
+  "tries": 1
+ },
+ "voice/deep/strike-1": {
+  "status": "generated",
+  "fingerprint": "bb7f6f87750f",
+  "credits": 15,
+  "tries": 1
+ },
+ "voice/deep/strike-2": {
+  "status": "generated",
+  "fingerprint": "8a964fed8769",
+  "credits": 15,
+  "tries": 1
+ },
+ "voice/deep/strike-3": {
+  "status": "generated",
+  "fingerprint": "44efb7336b87",
+  "credits": 15,
+  "tries": 1
+ },
+ "voice/deep/sunder": {
+  "status": "generated",
+  "fingerprint": "460c6377c5d3",
+  "credits": 29,
+  "tries": 1
+ },
+ "voice/deep/thousand-petals": {
+  "status": "generated",
+  "fingerprint": "417b80c5552a",
+  "credits": 33,
+  "tries": 1
+ },
+ "voice/deep/undertow": {
+  "status": "generated",
+  "fingerprint": "3fa3d01a11dd",
+  "credits": 27,
+  "tries": 1
+ },
+ "voice/deep/won-0": {
+  "status": "generated",
+  "fingerprint": "2ded0180e357",
+  "credits": 28,
+  "tries": 1
+ },
+ "voice/deep/won-line": {
+  "status": "generated",
+  "fingerprint": "136a2744a165",
+  "credits": 18,
+  "tries": 1
+ },
+ "voice/kiln/agony-0": {
+  "status": "generated",
+  "fingerprint": "1246f3b98188",
+  "credits": 26,
+  "tries": 1
+ },
+ "voice/kiln/cast-0": {
+  "status": "generated",
+  "fingerprint": "bd1328c11c74",
+  "credits": 17,
+  "tries": 1
+ },
+ "voice/kiln/draw-breath": {
+  "status": "generated",
+  "fingerprint": "863a2b3fe899",
+  "credits": 26,
+  "tries": 1
+ },
+ "voice/kiln/fall-0": {
+  "status": "generated",
+  "fingerprint": "fcc84b44c452",
+  "credits": 26,
+  "tries": 1
+ },
+ "voice/kiln/fall-line": {
+  "status": "generated",
+  "fingerprint": "a08cd13fa931",
+  "credits": 29,
+  "tries": 1
+ },
+ "voice/kiln/gather-0": {
+  "status": "generated",
+  "fingerprint": "72e56d64cfb0",
+  "credits": 23,
+  "tries": 1
+ },
+ "voice/kiln/glaze": {
+  "status": "generated",
+  "fingerprint": "08747819dde2",
+  "credits": 18,
+  "tries": 1
+ },
+ "voice/kiln/hurt-0": {
+  "status": "generated",
+  "fingerprint": "8dbde5a456c5",
+  "credits": 16,
+  "tries": 1
+ },
+ "voice/kiln/hurt-1": {
+  "status": "generated",
+  "fingerprint": "0dd815a1c2b4",
+  "credits": 16,
+  "tries": 1
+ },
+ "voice/kiln/mighty-0": {
+  "status": "generated",
+  "fingerprint": "5d70a559646a",
+  "credits": 18,
+  "tries": 1
+ },
+ "voice/kiln/open-the-kiln": {
+  "status": "generated",
+  "fingerprint": "33a58be04025",
+  "credits": 15,
+  "tries": 1
+ },
+ "voice/kiln/raking-coals": {
+  "status": "generated",
+  "fingerprint": "f6a4d4439fe3",
+  "credits": 24,
+  "tries": 1
+ },
+ "voice/kiln/roar-0": {
+  "status": "generated",
+  "fingerprint": "529db27132b7",
+  "credits": 21,
+  "tries": 1
+ },
+ "voice/kiln/roar-line": {
+  "status": "generated",
+  "fingerprint": "9154e60533f4",
+  "credits": 23,
+  "tries": 1
+ },
+ "voice/kiln/strike-0": {
+  "status": "generated",
+  "fingerprint": "892f54a4fc79",
+  "credits": 16,
+  "tries": 1
+ },
+ "voice/kiln/strike-1": {
+  "status": "generated",
+  "fingerprint": "38bfedc070f8",
+  "credits": 16,
+  "tries": 1
+ },
+ "voice/rough/agony-0": {
+  "status": "generated",
+  "fingerprint": "7e855cd3b9eb",
+  "credits": 26,
+  "tries": 1
+ },
+ "voice/rough/agony-1": {
+  "status": "generated",
+  "fingerprint": "e6655a63e49e",
+  "credits": 17,
+  "tries": 1
+ },
+ "voice/rough/answering-stance": {
+  "status": "generated",
+  "fingerprint": "aa2a5b1af114",
+  "credits": 29,
+  "tries": 1
+ },
+ "voice/rough/brace-0": {
+  "status": "generated",
+  "fingerprint": "e8b59650ee6e",
+  "credits": 17,
+  "tries": 1
+ },
+ "voice/rough/brace-1": {
+  "status": "generated",
+  "fingerprint": "288cb79af37e",
+  "credits": 16,
+  "tries": 1
+ },
+ "voice/rough/briar-seal": {
+  "status": "generated",
+  "fingerprint": "90b9f8cf886f",
+  "credits": 28,
+  "tries": 1
+ },
+ "voice/rough/bulwark": {
+  "status": "generated",
+  "fingerprint": "bbf8ded1a3bc",
+  "credits": 25,
+  "tries": 1
+ },
+ "voice/rough/cast-0": {
+  "status": "generated",
+  "fingerprint": "6dbe3df1c33e",
+  "credits": 16,
+  "tries": 1
+ },
+ "voice/rough/cast-1": {
+  "status": "generated",
+  "fingerprint": "899dfcc023da",
+  "credits": 17,
+  "tries": 1
+ },
+ "voice/rough/cast-line": {
+  "status": "generated",
+  "fingerprint": "4518deffdbaa",
+  "credits": 20,
+  "tries": 1
+ },
+ "voice/rough/cataclysm": {
+  "status": "generated",
+  "fingerprint": "0088d471822d",
+  "credits": 30,
+  "tries": 1
+ },
+ "voice/rough/cinder-kiss": {
+  "status": "generated",
+  "fingerprint": "74e86b4b779d",
+  "credits": 23,
+  "tries": 1
+ },
+ "voice/rough/counter-line": {
+  "status": "generated",
+  "fingerprint": "b20259f85cda",
+  "credits": 17,
+  "tries": 1
+ },
+ "voice/rough/crescent-rush": {
+  "status": "generated",
+  "fingerprint": "ff29d20575d8",
+  "credits": 27,
+  "tries": 1
+ },
+ "voice/rough/crit-line": {
+  "status": "generated",
+  "fingerprint": "d126d08f8726",
+  "credits": 24,
+  "tries": 1
+ },
+ "voice/rough/dirty-cut": {
+  "status": "generated",
+  "fingerprint": "bd0ae1030ee9",
+  "credits": 27,
+  "tries": 1
+ },
+ "voice/rough/drowned-moon": {
+  "status": "generated",
+  "fingerprint": "d1019b37dbb4",
+  "credits": 30,
+  "tries": 1
+ },
+ "voice/rough/evade-line": {
+  "status": "generated",
+  "fingerprint": "4c79468bd578",
+  "credits": 19,
+  "tries": 1
+ },
+ "voice/rough/fall-0": {
+  "status": "generated",
+  "fingerprint": "7954c931d036",
+  "credits": 30,
+  "tries": 1
+ },
+ "voice/rough/fall-line": {
+  "status": "generated",
+  "fingerprint": "409e06c56059",
+  "credits": 17,
+  "tries": 1
+ },
+ "voice/rough/falling-gate": {
+  "status": "generated",
+  "fingerprint": "a54e4486e9d7",
+  "credits": 28,
+  "tries": 1
+ },
+ "voice/rough/false-step": {
+  "status": "generated",
+  "fingerprint": "c229a24789fb",
+  "credits": 28,
+  "tries": 1
+ },
+ "voice/rough/final-toll": {
+  "status": "generated",
+  "fingerprint": "612d54f05ace",
+  "credits": 35,
+  "tries": 1
+ },
+ "voice/rough/first-seal": {
+  "status": "generated",
+  "fingerprint": "b41a0b0ad739",
+  "credits": 26,
+  "tries": 1
+ },
+ "voice/rough/gather-0": {
+  "status": "generated",
+  "fingerprint": "571dec023088",
+  "credits": 44,
+  "tries": 1
+ },
+ "voice/rough/hop-0": {
+  "status": "generated",
+  "fingerprint": "4f9b1e3ebc09",
+  "credits": 19,
+  "tries": 1
+ },
+ "voice/rough/hop-1": {
+  "status": "generated",
+  "fingerprint": "791835032419",
+  "credits": 22,
+  "tries": 1
+ },
+ "voice/rough/hurt-0": {
+  "status": "generated",
+  "fingerprint": "82b02aedfa34",
+  "credits": 14,
+  "tries": 1
+ },
+ "voice/rough/hurt-1": {
+  "status": "generated",
+  "fingerprint": "3b59b14cfda8",
+  "credits": 14,
+  "tries": 1
+ },
+ "voice/rough/hurt-2": {
+  "status": "generated",
+  "fingerprint": "b0537ff6101c",
+  "credits": 14,
+  "tries": 1
+ },
+ "voice/rough/kiln-breath": {
+  "status": "generated",
+  "fingerprint": "5f78c96026ca",
+  "credits": 27,
+  "tries": 1
+ },
+ "voice/rough/lacerate": {
+  "status": "generated",
+  "fingerprint": "66d1d623bab7",
+  "credits": 32,
+  "tries": 1
+ },
+ "voice/rough/mighty-0": {
+  "status": "generated",
+  "fingerprint": "205d9b391e29",
+  "credits": 20,
+  "tries": 1
+ },
+ "voice/rough/mighty-1": {
+  "status": "generated",
+  "fingerprint": "02e32fd097a3",
+  "credits": 18,
+  "tries": 1
+ },
+ "voice/rough/mighty-line": {
+  "status": "generated",
+  "fingerprint": "669b3caac751",
+  "credits": 17,
+  "tries": 1
+ },
+ "voice/rough/mirage-knot": {
+  "status": "generated",
+  "fingerprint": "99f1bac4c744",
+  "credits": 25,
+  "tries": 1
+ },
+ "voice/rough/mountain-fall": {
+  "status": "generated",
+  "fingerprint": "9f39bdb2fde8",
+  "credits": 21,
+  "tries": 1
+ },
+ "voice/rough/needle-fan": {
+  "status": "generated",
+  "fingerprint": "64589206f5c9",
+  "credits": 23,
+  "tries": 1
+ },
+ "voice/rough/paper-ward": {
+  "status": "generated",
+  "fingerprint": "a4da36078354",
+  "credits": 31,
+  "tries": 1
+ },
+ "voice/rough/pebble-omen": {
+  "status": "generated",
+  "fingerprint": "facb368e8e80",
+  "credits": 20,
+  "tries": 1
+ },
+ "voice/rough/quickdraw": {
+  "status": "generated",
+  "fingerprint": "74caa2870c15",
+  "credits": 27,
+  "tries": 1
+ },
+ "voice/rough/read-the-blade": {
+  "status": "generated",
+  "fingerprint": "47b748886599",
+  "credits": 30,
+  "tries": 1
+ },
+ "voice/rough/resonance-line": {
+  "status": "generated",
+  "fingerprint": "188613685ae1",
+  "credits": 26,
+  "tries": 1
+ },
+ "voice/rough/roar-0": {
+  "status": "generated",
+  "fingerprint": "a5031f454ba2",
+  "credits": 19,
+  "tries": 1
+ },
+ "voice/rough/roar-line": {
+  "status": "generated",
+  "fingerprint": "11dedae0abc3",
+  "credits": 23,
+  "tries": 1
+ },
+ "voice/rough/scoff-0": {
+  "status": "generated",
+  "fingerprint": "ce05d74c36ec",
+  "credits": 14,
+  "tries": 1
+ },
+ "voice/rough/scoff-line": {
+  "status": "generated",
+  "fingerprint": "b2ba61f7484e",
+  "credits": 23,
+  "tries": 1
+ },
+ "voice/rough/second-seal": {
+  "status": "generated",
+  "fingerprint": "c4af1e9c21b1",
+  "credits": 29,
+  "tries": 1
+ },
+ "voice/rough/skybreak": {
+  "status": "generated",
+  "fingerprint": "da90a1e4e2c8",
+  "credits": 30,
+  "tries": 1
+ },
+ "voice/rough/smoke-pellet": {
+  "status": "generated",
+  "fingerprint": "5b881971372d",
+  "credits": 26,
+  "tries": 1
+ },
+ "voice/rough/splitting-root": {
+  "status": "generated",
+  "fingerprint": "e998fb2f542e",
+  "credits": 28,
+  "tries": 1
+ },
+ "voice/rough/static-thread": {
+  "status": "generated",
+  "fingerprint": "484e64afa161",
+  "credits": 24,
+  "tries": 1
+ },
+ "voice/rough/strike-0": {
+  "status": "generated",
+  "fingerprint": "b1c483894074",
+  "credits": 15,
+  "tries": 1
+ },
+ "voice/rough/strike-1": {
+  "status": "generated",
+  "fingerprint": "aae825345192",
+  "credits": 15,
+  "tries": 1
+ },
+ "voice/rough/strike-2": {
+  "status": "generated",
+  "fingerprint": "e7da369bf22c",
+  "credits": 15,
+  "tries": 1
+ },
+ "voice/rough/strike-3": {
+  "status": "generated",
+  "fingerprint": "5ed8bddabb3f",
+  "credits": 15,
+  "tries": 1
+ },
+ "voice/rough/sunder": {
+  "status": "generated",
+  "fingerprint": "7942c4a1256a",
+  "credits": 29,
+  "tries": 1
+ },
+ "voice/rough/thousand-petals": {
+  "status": "generated",
+  "fingerprint": "7cc9f8773800",
+  "credits": 30,
+  "tries": 1
+ },
+ "voice/rough/undertow": {
+  "status": "generated",
+  "fingerprint": "9a28c1ada466",
+  "credits": 26,
+  "tries": 1
+ },
+ "voice/rough/won-0": {
+  "status": "generated",
+  "fingerprint": "eedbc6d743e5",
+  "credits": 28,
+  "tries": 1
+ },
+ "voice/rough/won-line": {
+  "status": "generated",
+  "fingerprint": "0f9be8bee162",
+  "credits": 25,
+  "tries": 1
+ },
+ "voice/smith/agony-0": {
+  "status": "generated",
+  "fingerprint": "c0d3ee1d79a5",
+  "credits": 26,
+  "tries": 1
+ },
+ "voice/smith/agony-1": {
+  "status": "generated",
+  "fingerprint": "277e6360b820",
+  "credits": 17,
+  "tries": 1
+ },
+ "voice/smith/anvil-drop": {
+  "status": "generated",
+  "fingerprint": "cf442046da14",
+  "credits": 22,
+  "tries": 1
+ },
+ "voice/smith/brace-0": {
+  "status": "generated",
+  "fingerprint": "6273bf32b0dd",
+  "credits": 17,
+  "tries": 1
+ },
+ "voice/smith/brace-1": {
+  "status": "generated",
+  "fingerprint": "474655aa89d0",
+  "credits": 16,
+  "tries": 1
+ },
+ "voice/smith/cast-0": {
+  "status": "generated",
+  "fingerprint": "b66521ef74f7",
+  "credits": 16,
+  "tries": 1
+ },
+ "voice/smith/cast-1": {
+  "status": "generated",
+  "fingerprint": "26d84e7daf25",
+  "credits": 17,
+  "tries": 1
+ },
+ "voice/smith/cast-line": {
+  "status": "generated",
+  "fingerprint": "74ae3f8cd3ee",
+  "credits": 16,
+  "tries": 1
+ },
+ "voice/smith/counter-line": {
+  "status": "generated",
+  "fingerprint": "6057eb04dea3",
+  "credits": 23,
+  "tries": 1
+ },
+ "voice/smith/crit-line": {
+  "status": "generated",
+  "fingerprint": "773e0df83d40",
+  "credits": 25,
+  "tries": 1
+ },
+ "voice/smith/evade-line": {
+  "status": "generated",
+  "fingerprint": "15bfec545fd2",
+  "credits": 22,
+  "tries": 1
+ },
+ "voice/smith/fall-0": {
+  "status": "generated",
+  "fingerprint": "36643d9e23d2",
+  "credits": 30,
+  "tries": 1
+ },
+ "voice/smith/fall-line": {
+  "status": "generated",
+  "fingerprint": "f57a28c17e9e",
+  "credits": 19,
+  "tries": 1
+ },
+ "voice/smith/gather-0": {
+  "status": "generated",
+  "fingerprint": "58d1b2a2a1c9",
+  "credits": 44,
+  "tries": 1
+ },
+ "voice/smith/hop-0": {
+  "status": "generated",
+  "fingerprint": "f278550d3f89",
+  "credits": 19,
+  "tries": 1
+ },
+ "voice/smith/hop-1": {
+  "status": "generated",
+  "fingerprint": "05a71c619ce8",
+  "credits": 22,
+  "tries": 1
+ },
+ "voice/smith/hurt-0": {
+  "status": "generated",
+  "fingerprint": "2a6169d4c1e2",
+  "credits": 14,
+  "tries": 1
+ },
+ "voice/smith/hurt-1": {
+  "status": "generated",
+  "fingerprint": "85a2e6672787",
+  "credits": 14,
+  "tries": 1
+ },
+ "voice/smith/hurt-2": {
+  "status": "generated",
+  "fingerprint": "1d6fb6742bb6",
+  "credits": 14,
+  "tries": 1
+ },
+ "voice/smith/mighty-0": {
+  "status": "generated",
+  "fingerprint": "2aa06b81d3f4",
+  "credits": 20,
+  "tries": 1
+ },
+ "voice/smith/mighty-1": {
+  "status": "generated",
+  "fingerprint": "0cdbe762b0d9",
+  "credits": 18,
+  "tries": 1
+ },
+ "voice/smith/mighty-line": {
+  "status": "generated",
+  "fingerprint": "effc4e1a35bf",
+  "credits": 17,
+  "tries": 1
+ },
+ "voice/smith/raise-the-hammer": {
+  "status": "generated",
+  "fingerprint": "4f25f61d54ed",
+  "credits": 20,
+  "tries": 1
+ },
+ "voice/smith/roar-0": {
+  "status": "generated",
+  "fingerprint": "e19390ca3e4f",
+  "credits": 19,
+  "tries": 1
+ },
+ "voice/smith/roar-line": {
+  "status": "generated",
+  "fingerprint": "a871abc25525",
+  "credits": 24,
+  "tries": 1
+ },
+ "voice/smith/scoff-0": {
+  "status": "generated",
+  "fingerprint": "a688375bfa47",
+  "credits": 14,
+  "tries": 1
+ },
+ "voice/smith/scoff-line": {
+  "status": "generated",
+  "fingerprint": "7992e220b136",
+  "credits": 23,
+  "tries": 1
+ },
+ "voice/smith/slag-plate": {
+  "status": "generated",
+  "fingerprint": "dd444227e5e8",
+  "credits": 25,
+  "tries": 1
+ },
+ "voice/smith/strike-0": {
+  "status": "generated",
+  "fingerprint": "460dd7f7c602",
+  "credits": 15,
+  "tries": 1
+ },
+ "voice/smith/strike-1": {
+  "status": "generated",
+  "fingerprint": "b117a8145070",
+  "credits": 15,
+  "tries": 1
+ },
+ "voice/smith/strike-2": {
+  "status": "generated",
+  "fingerprint": "2fd309da0ee1",
+  "credits": 15,
+  "tries": 1
+ },
+ "voice/smith/strike-3": {
+  "status": "generated",
+  "fingerprint": "05f022084999",
+  "credits": 15,
+  "tries": 1
+ },
+ "voice/smith/won-0": {
+  "status": "generated",
+  "fingerprint": "cf571b084bdb",
+  "credits": 28,
+  "tries": 1
+ },
+ "voice/smith/won-line": {
+  "status": "generated",
+  "fingerprint": "17cca4bf44e7",
+  "credits": 21,
+  "tries": 1
+ },
+ "voice/soft/agony-0": {
+  "status": "generated",
+  "fingerprint": "e6455b91ac36",
+  "credits": 26,
+  "tries": 1
+ },
+ "voice/soft/agony-1": {
+  "status": "generated",
+  "fingerprint": "049540a710e4",
+  "credits": 17,
+  "tries": 1
+ },
+ "voice/soft/answering-stance": {
+  "status": "generated",
+  "fingerprint": "36220fd31850",
+  "credits": 17,
+  "tries": 1
+ },
+ "voice/soft/brace-0": {
+  "status": "generated",
+  "fingerprint": "cd7af6eae658",
+  "credits": 17,
+  "tries": 1
+ },
+ "voice/soft/brace-1": {
+  "status": "generated",
+  "fingerprint": "4b7d1a0772ee",
+  "credits": 16,
+  "tries": 1
+ },
+ "voice/soft/briar-seal": {
+  "status": "generated",
+  "fingerprint": "c51865005850",
+  "credits": 25,
+  "tries": 1
+ },
+ "voice/soft/bulwark": {
+  "status": "generated",
+  "fingerprint": "4aeb937f2d2b",
+  "credits": 23,
+  "tries": 1
+ },
+ "voice/soft/cast-0": {
+  "status": "generated",
+  "fingerprint": "0671c9266c66",
+  "credits": 16,
+  "tries": 1
+ },
+ "voice/soft/cast-1": {
+  "status": "generated",
+  "fingerprint": "44d20433897e",
+  "credits": 17,
+  "tries": 1
+ },
+ "voice/soft/cast-line": {
+  "status": "generated",
+  "fingerprint": "7f4982666597",
+  "credits": 15,
+  "tries": 1
+ },
+ "voice/soft/cataclysm": {
+  "status": "generated",
+  "fingerprint": "02cf3825a2a3",
+  "credits": 27,
+  "tries": 1
+ },
+ "voice/soft/cinder-kiss": {
+  "status": "generated",
+  "fingerprint": "fe7a195c0dab",
+  "credits": 27,
+  "tries": 1
+ },
+ "voice/soft/counter-line": {
+  "status": "generated",
+  "fingerprint": "05a0c7dd7b19",
+  "credits": 16,
+  "tries": 1
+ },
+ "voice/soft/crescent-rush": {
+  "status": "generated",
+  "fingerprint": "6850dfa777f8",
+  "credits": 30,
+  "tries": 1
+ },
+ "voice/soft/crit-line": {
+  "status": "generated",
+  "fingerprint": "f22a1246309f",
+  "credits": 21,
+  "tries": 1
+ },
+ "voice/soft/drowned-moon": {
+  "status": "generated",
+  "fingerprint": "ffc429e88e35",
+  "credits": 28,
+  "tries": 1
+ },
+ "voice/soft/evade-line": {
+  "status": "generated",
+  "fingerprint": "a4a6ee0747bd",
+  "credits": 19,
+  "tries": 1
+ },
+ "voice/soft/fall-0": {
+  "status": "generated",
+  "fingerprint": "d7fb7b41ae95",
+  "credits": 30,
+  "tries": 1
+ },
+ "voice/soft/fall-line": {
+  "status": "generated",
+  "fingerprint": "234534972281",
+  "credits": 19,
+  "tries": 1
+ },
+ "voice/soft/falling-gate": {
+  "status": "generated",
+  "fingerprint": "558d50377280",
+  "credits": 22,
+  "tries": 1
+ },
+ "voice/soft/false-step": {
+  "status": "generated",
+  "fingerprint": "2ec400776fa9",
+  "credits": 19,
+  "tries": 1
+ },
+ "voice/soft/final-toll": {
+  "status": "generated",
+  "fingerprint": "5d6b9dbade6c",
+  "credits": 37,
+  "tries": 1
+ },
+ "voice/soft/first-seal": {
+  "status": "generated",
+  "fingerprint": "929f6fa6a21e",
+  "credits": 26,
+  "tries": 1
+ },
+ "voice/soft/gather-0": {
+  "status": "generated",
+  "fingerprint": "f4a623c0c24b",
+  "credits": 44,
+  "tries": 1
+ },
+ "voice/soft/hop-0": {
+  "status": "generated",
+  "fingerprint": "85f20cc9ed9a",
+  "credits": 19,
+  "tries": 1
+ },
+ "voice/soft/hop-1": {
+  "status": "generated",
+  "fingerprint": "6a2d83aac4c5",
+  "credits": 22,
+  "tries": 1
+ },
+ "voice/soft/hurt-0": {
+  "status": "generated",
+  "fingerprint": "33d4961a9cc2",
+  "credits": 14,
+  "tries": 1
+ },
+ "voice/soft/hurt-1": {
+  "status": "generated",
+  "fingerprint": "4d37c7e02e00",
+  "credits": 14,
+  "tries": 1
+ },
+ "voice/soft/hurt-2": {
+  "status": "generated",
+  "fingerprint": "1c6975408103",
+  "credits": 14,
+  "tries": 1
+ },
+ "voice/soft/kiln-breath": {
+  "status": "generated",
+  "fingerprint": "98bf0673335c",
+  "credits": 24,
+  "tries": 1
+ },
+ "voice/soft/lacerate": {
+  "status": "generated",
+  "fingerprint": "3ed23db3cf47",
+  "credits": 27,
+  "tries": 1
+ },
+ "voice/soft/mighty-0": {
+  "status": "generated",
+  "fingerprint": "810ec174c93a",
+  "credits": 20,
+  "tries": 1
+ },
+ "voice/soft/mighty-1": {
+  "status": "generated",
+  "fingerprint": "230255f94dcf",
+  "credits": 18,
+  "tries": 1
+ },
+ "voice/soft/mighty-line": {
+  "status": "generated",
+  "fingerprint": "b71f05f2780e",
+  "credits": 24,
+  "tries": 1
+ },
+ "voice/soft/mirage-knot": {
+  "status": "generated",
+  "fingerprint": "bc9877ecf0ee",
+  "credits": 25,
+  "tries": 1
+ },
+ "voice/soft/mountain-fall": {
+  "status": "generated",
+  "fingerprint": "6e87e282fec2",
+  "credits": 26,
+  "tries": 1
+ },
+ "voice/soft/needle-fan": {
+  "status": "generated",
+  "fingerprint": "ba9f712b18ee",
+  "credits": 24,
+  "tries": 1
+ },
+ "voice/soft/paper-ward": {
+  "status": "generated",
+  "fingerprint": "2f7be95fa63d",
+  "credits": 25,
+  "tries": 1
+ },
+ "voice/soft/pebble-omen": {
+  "status": "generated",
+  "fingerprint": "268c08402b12",
+  "credits": 28,
+  "tries": 1
+ },
+ "voice/soft/quickdraw": {
+  "status": "generated",
+  "fingerprint": "309e47ac3d89",
+  "credits": 22,
+  "tries": 1
+ },
+ "voice/soft/read-the-blade": {
+  "status": "generated",
+  "fingerprint": "6c74d817dd81",
+  "credits": 22,
+  "tries": 1
+ },
+ "voice/soft/resonance-line": {
+  "status": "generated",
+  "fingerprint": "36d4d60903ee",
+  "credits": 23,
+  "tries": 1
+ },
+ "voice/soft/roar-0": {
+  "status": "generated",
+  "fingerprint": "8a39d4cda4d8",
+  "credits": 19,
+  "tries": 1
+ },
+ "voice/soft/roar-line": {
+  "status": "generated",
+  "fingerprint": "d0c46f894861",
+  "credits": 27,
+  "tries": 1
+ },
+ "voice/soft/scoff-0": {
+  "status": "generated",
+  "fingerprint": "ebb471f57262",
+  "credits": 14,
+  "tries": 1
+ },
+ "voice/soft/scoff-line": {
+  "status": "generated",
+  "fingerprint": "7c07688438a6",
+  "credits": 20,
+  "tries": 1
+ },
+ "voice/soft/second-seal": {
+  "status": "generated",
+  "fingerprint": "b7ab363e1507",
+  "credits": 29,
+  "tries": 1
+ },
+ "voice/soft/skybreak": {
+  "status": "generated",
+  "fingerprint": "16ca995da216",
+  "credits": 22,
+  "tries": 1
+ },
+ "voice/soft/splitting-root": {
+  "status": "generated",
+  "fingerprint": "e902cc1cf0e5",
+  "credits": 29,
+  "tries": 1
+ },
+ "voice/soft/static-thread": {
+  "status": "generated",
+  "fingerprint": "e4e8eb244642",
+  "credits": 27,
+  "tries": 1
+ },
+ "voice/soft/strike-0": {
+  "status": "generated",
+  "fingerprint": "bcc95c14b9c4",
+  "credits": 15,
+  "tries": 1
+ },
+ "voice/soft/strike-1": {
+  "status": "generated",
+  "fingerprint": "3976848b4c9f",
+  "credits": 15,
+  "tries": 1
+ },
+ "voice/soft/strike-2": {
+  "status": "generated",
+  "fingerprint": "a6dddffe913b",
+  "credits": 15,
+  "tries": 1
+ },
+ "voice/soft/strike-3": {
+  "status": "generated",
+  "fingerprint": "fcdbc4f14b15",
+  "credits": 15,
+  "tries": 1
+ },
+ "voice/soft/sunder": {
+  "status": "generated",
+  "fingerprint": "e885c05a692c",
+  "credits": 29,
+  "tries": 1
+ },
+ "voice/soft/thousand-petals": {
+  "status": "generated",
+  "fingerprint": "fbcd1ac5a30f",
+  "credits": 26,
+  "tries": 1
+ },
+ "voice/soft/undertow": {
+  "status": "generated",
+  "fingerprint": "249d453401c5",
+  "credits": 27,
+  "tries": 1
+ },
+ "voice/soft/won-0": {
+  "status": "generated",
+  "fingerprint": "f137dd5dc6e6",
+  "credits": 28,
+  "tries": 1
+ },
+ "voice/soft/won-line": {
+  "status": "generated",
+  "fingerprint": "a077ad4a327f",
+  "credits": 22,
+  "tries": 1
+ }
+}

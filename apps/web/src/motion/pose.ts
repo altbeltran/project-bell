@@ -41,8 +41,8 @@ export type Pose = Record<Channel, number>;
 export const CHANNELS = Object.keys(REST) as Channel[];
 
 export type Face = "hurt" | "shout" | "joy" | "blink" | "focus";
-/** What the rest of the game may want to know about: a sound, a hit, dust under a foot. */
-export type Mark = "step" | "swing" | "impact" | "release" | "leap" | "land";
+/** What the rest of the game may want to know about: a sound, a hit, dust under a foot. A `graze` is a blow before the one that counts. */
+export type Mark = "step" | "swing" | "graze" | "impact" | "release" | "leap" | "land";
 /** Channels that a key leaves out go on as if it were not there. `sharp` keys may be reached and left at full speed, like a blow. */
 export type Key = Partial<Pose> & { t: number; sharp?: true };
 export interface Clip {

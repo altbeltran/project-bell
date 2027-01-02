@@ -4,19 +4,21 @@ Everything that can be played today, read from the code on 2 January 2027. What 
 
 ## 1. The way through the game
 
-1. **Main menu:** the player's own ninja does tricks on a roof, in their own clothes, with their weapon and aura. One button starts or continues.
-2. **Create a ninja:** a look, a style, an element and a name.
+1. **Main menu:** the player's own ninja does tricks on a roof, in their own clothes, with their weapon and aura. A plank shows name, level, rank, gold and progress. One button goes on with the story or an open fight. Newcomers see what each of the five elements looks like, and the one they pick is already chosen on the next screen.
+2. **Create a ninja:** a look, a style, an element and a name. The ninja is alive, moves, and answers every choice.
 3. **Village of Kagaribi:** seen from above. The buildings are the menu.
 4. **Missions:** accept one, travel, win its fights, collect the reward.
 5. **Grow:** levels, points, new jutsu, better gear. Then a harder mission.
 
 Every screen is landscape, on phones and computers. The browser remembers the player for 180 days, without an account or password. An open fight is still there after the page is closed.
 
+The owner of a server can ask newcomers for a code, for example while the game is tested. It is asked for once, before the main menu.
+
 ## 2. Your ninja
 
 | Part | What there is |
 | --- | --- |
-| **Looks** | 27 choices: body, skin, face, eyes, hair (13 styles, 8 colours), clothes, shoes, headwear, mask, weapon, aura, voice and more. They can be changed later under *Looks*. Some pieces are earned by playing. See [Characters and looks](characters.md) |
+| **Looks** | 27 choices: body, skin, face, eyes, hair (13 styles, 8 colours), clothes, shoes, headwear, mask, weapon, aura, voice and more. They can be changed later under *Looks*. The ninja in the mirror breathes, moves and answers each choice, and all auras move. Some pieces are earned by playing. See [Characters and looks](characters.md) |
 | **Ready-made** | Eight ninjas to start from, such as the shadow assassin or the medical ninja. Every look can also be rolled at random |
 | **Style** | Weapon Arts, Ninjutsu, Genjutsu or Taijutsu. Each has its own weapon and four jutsu of its own |
 | **Element** | Fire, Wind, Earth, Lightning or Water, two jutsu each. A second element can be learned at level 5 |
@@ -47,10 +49,10 @@ The Jutsu Academy shows what is known, what is still ahead, and the exact effect
 | --- | --- |
 | Mission Hall | The mission board of Captain Sae |
 | Jutsu Academy | The jutsu library and the second element |
-| Arena | Practice, alone or in teams |
+| Arena | Three gates: PvP (coming soon), vs AI, and Practice |
 | Forge | Gear and strengthening |
 | Hunting Lodge | The hunting missions |
-| Your House | The ninja, points and looks |
+| Your House | The ninja, alive, with points and looks |
 | Village Gate | The map of the region, with 14 places besides the village |
 | Elder's Hall | Elder Homare, who tells the story |
 | Market, Clan House | Closed. They say so, and what is planned |
@@ -89,6 +91,7 @@ Turn by turn. The server calculates every result. All numbers are in the [combat
 
 | What | In short |
 | --- | --- |
+| **Face-off** | Before a fight both sides rush at each other, with level, elements, who hits harder, and a tip |
 | **Turn order** | Shown as a bar. Quick actions bring the next turn sooner |
 | **Attack, Dodge, Charge** | Always there. Dodge avoids half of all attacks and strikes back. Charge restores chakra |
 | **Elements** | Fire beats Wind, Wind beats Earth, Earth beats Lightning, Lightning beats Water, Water beats Fire |
@@ -98,29 +101,30 @@ Turn by turn. The server calculates every result. All numbers are in the [combat
 | **Second wind** | At half health every foe rallies, each in their own way |
 | **Announced attacks** | Three foes show their strongest blow one turn ahead, so it can be dodged or stopped |
 | **Conditions** | Guard, Might, Evade, Riposte, Bleed, Burn, Slow, Sunder, Blind |
-| **Final Toll** | Charges during the fight, then hits harder than anything else |
+| **Final Toll** | Charges during the fight, then hits harder than anything else. Each discipline has [a scene of its own](02-art-direction.md) for it |
 
 Before acting, the game shows the damage to expect. There is a fight log. On a computer, `Q` `W` `E` `R` and `1` to `8` choose actions, and the arrow keys choose a target.
 
-**To look at:** 14 places to fight in, 18 movements with a real skeleton, effects of their own for the jutsu of each element, close-ups before strong jutsu, and an entrance for the boss.
+**To look at:** 14 places to fight in, movements with a real skeleton, three blows for every kind of weapon, a scene of its own for each of the 26 jutsu, weapons that change with their quality, a camera that moves closer, close-ups before strong jutsu, and an entrance for the boss.
 
-## 6. Practice
+## 6. The arena
 
-| Kind | What |
+| Gate | What |
 | --- | --- |
-| **Alone** | Five fights with any style and two elements, at full strength: Ash Road, Broken Forge, Moth Lanterns, The Kiln Mother and the Mirror Dojo |
-| **Teams** | 1v1 Solo Duel, 2v2 Duo, 3v3 Squad, 4v4 Tactical, 5v5 Team Battle. The player picks allies, their styles and who stands in front |
+| **PvP** | The first one. **Not built yet, and it says so:** a poster with *Coming soon*, the five planned sizes, and buttons to the two other gates. It shows no ranks, no waiting players and no date |
+| **vs AI** | 1v1 Solo Duel, 2v2 Duo, 3v3 Squad, 4v4 Tactical, 5v5 Team Battle, against rivals found by the server. The player picks allies, their styles and who stands in front |
+| **Practice** | Five foes to choose from, each shown where they wait: Ash Road, Broken Forge, Moth Lanterns, The Kiln Mother and the Mirror Dojo |
 
-**Allies and rivals are played by the AI, and the game says so.** Practice gives no rewards.
+**Allies and rivals are played by the AI, and the game says so.** Everybody fights at full strength, with any style and two elements. *Change style* opens a window for it. Until the page is closed, the arena remembers the last choice. These fights give no rewards.
 
 ## 7. Comfort and safety
 
-- **Settings:** sound, voices in fights, and fast fight animations.
+- **Settings:** volume for everything, music, voices and effects, and switches for muting all, voices and combat sounds.
 - **Less motion:** whoever asks their device for it gets calmer menus and fights.
 - **Loading screen:** only when the game starts.
 - **If a screen fails,** the game starts again by itself. If that does not help, it says why and offers a way back.
 - **Fair play:** the browser sends only choices. The server checks every one, keeps the random numbers secret, and can repeat every fight to prove its result. Gold moves through a ledger that the game itself cannot rewrite. See [Architecture](05-architecture.md).
-- **On a phone:** `phone/` holds a small Expo app that opens the game full screen for testing.
+- **On a phone:** `phone/` holds a small Expo app that opens the game full screen for testing. On Android it can be installed (`npm run apk`) and finds the game in the same Wi-Fi by itself.
 
 ## 8. Not there yet
 
@@ -131,5 +135,5 @@ Before acting, the game shows the damage to expect. There is a fight log. On a c
 | Clans, ratings, cities, territory wars | Planned in seven phases in the [multiplayer plan](multiplayer-roadmap.md). The clan house is closed |
 | Market, materials, random finds | The market is closed. Gear comes from missions |
 | Payments | There are none. Power will never be for sale |
-| Music | There is none |
+| Recorded sound effects | The browser calculates them. See [How sound works](sound.md#still-missing) |
 | Chapter two | The story ends with the Kiln Mother |
