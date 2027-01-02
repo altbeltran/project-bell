@@ -54,6 +54,7 @@ A nightly job compares each wallet with the sum of its entries. Any difference p
 ## Battles
 
 - `setup` is a snapshot of both sides, including every action they can use. Changing gear mid-fight or patching a jutsu cannot affect a running fight.
+- Each row of `battle_participants` has a `seat`: which fighter of the `setup` this character plays. One seat belongs to one character. Fighters without a row are played by the AI.
 - `battle_actions` is keyed by fight and turn number, so two submissions for one turn cannot both succeed.
 - `seed` + `setup` + `battle_actions` recreate the whole fight. That gives replays, support answers and cheat checks from the same data.
 - `state_hash` on every action proves the replay matches what happened.

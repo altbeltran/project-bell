@@ -1,8 +1,8 @@
 import { Kysely, PostgresDialect } from "kysely";
 import type { ColumnType, Generated, Transaction } from "kysely";
 import pg from "pg";
-import type { Action, BattleSetup, BattleState } from "@bell/engine";
-import type { Appearance, Attributes, Character, Discipline } from "@bell/content";
+import type { Action, BattleSetup, BattleState, Side } from "@bell/engine";
+import type { Attributes, Character, Discipline } from "@bell/content";
 import type { BattleResult } from "@bell/contracts";
 
 // Only the tables and columns the code uses so far. The full schema is in migrations/.
@@ -14,10 +14,11 @@ export interface Database {
   characters: {
     id: Generated<string>; account_id: string; name: string; discipline: Discipline; element_1: string; element_2: string | null;
     village: string | null; level: Generated<number>; xp: Generated<number>; rested: Generated<number>; rested_on: Generated<Date>;
-    appearance: ColumnType<Appearance, string | undefined, string>; sworn_at: ColumnType<Date | null, Date | undefined, Date>; active_battle_id: string | null; version: Generated<number>;
+    appearance: ColumnType<unknown, string | undefined, string>; sworn_at: ColumnType<Date | null, Date | undefined, Date>; active_battle_id: string | null; version: Generated<number>;
   };
   loadouts: { character_id: string; slot: number; name: string; attributes: Json<Attributes>; gear: Json<Character["gear"]> };
   items: { id: Generated<string>; character_id: string; item_def: string; enhancement: Generated<number>; origin_key: string; created_at: Generated<Date>; destroyed_at: ColumnType<Date | null, undefined, Date> };
+  cosmetics_owned: { account_id: string; cosmetic_def: string; source: string; granted_at: Generated<Date> };
   story_progress: { character_id: string; mission_def: string; completions: number; first_clear: Date | null; last_clear: Date | null };
   mission_runs: {
     id: Generated<string>; character_id: string; mission_def: string; stage: Generated<number>;
@@ -28,7 +29,7 @@ export interface Database {
     setup: Json<BattleSetup>; state: Json<BattleState>; version: Generated<number>; status: Generated<"active" | "finished" | "expired" | "void">;
     result: Json<BattleResult> | null; mission_run_id: string | null; turn_deadline: Date | null; created_at: Generated<Date>; finished_at: Date | null;
   };
-  battle_participants: { battle_id: string; character_id: string; side: number; controlled: Generated<boolean> };
+  battle_participants: { battle_id: string; character_id: string; side: Side; seat: Generated<string>; controlled: Generated<boolean> };
   battle_actions: { battle_id: string; seq: number; actor: string; action: Json<Action>; state_hash: Buffer; created_at: Generated<Date> };
   wallets: { id: Generated<string>; owner_kind: string; owner_id: string | null; system_key: string | null; currency: string; balance: Generated<string> };
   ledger_transactions: { id: Generated<string>; idempotency_key: string; reason: string; ref: Json<object>; created_at: Generated<Date> };

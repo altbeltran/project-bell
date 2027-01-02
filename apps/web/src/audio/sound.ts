@@ -1,105 +1,124 @@
-import type { Element } from "@bell/engine";
+import type { Element as Realm, StatusId } from "@bell/engine";
+import { Instruments } from "./instruments.ts";
+import { perform } from "./sounds.ts";
+import type { Extra, SoundName } from "./sounds.ts";
+import type { FoleyId } from "./foley.ts";
+import { fetchVoice, hasActor, recorded } from "./actors.ts";
+import { TAKES, another, prepare, takesOf } from "./tapes.ts";
+import type { TapeId } from "./tapes.ts";
+import { CRIES } from "./voice.ts";
+import type { CryId, ThroatId } from "./voice.ts";
 
-/** One tone per element, on a five-note scale, so any two sound well together. */
-const TONE: Record<Element, number> = { ember: 293.66, thorn: 349.23, stone: 220, storm: 523.25, tide: 392 };
+const STORAGE_KEY = "sound", VOICES_KEY = "voices";
+const GOOD = new Set<StatusId>(["guard", "might", "evade", "riposte"]);
 
-/** Loudness and length of a temple bell's overtones, relative to its named pitch. */
-const PARTIALS: [ratio: number, gain: number, length: number][] = [
-  [0.5, 0.55, 1], [1, 1, 0.8], [1.19, 0.5, 0.65], [1.5, 0.28, 0.5], [2, 0.45, 0.45], [2.52, 0.2, 0.3], [3.01, 0.16, 0.22], [4.17, 0.1, 0.14],
-];
+/** What every fight needs, whoever fights in it. */
+const BLOWS: readonly FoleyId[] = ["swing", "punch", "cut", "clash", "vanish", "swingHard", "punchHard", "surge", "draw", "thud"];
+/** Voices beside the blows: clear, but never louder than what they belong to. */
+const LOUD = 0.42;
+/** A person has loud and quiet moments within one shout. What is calculated has none, and sounds louder for it. */
+const ACTOR = 1.45;
+/** What somebody says when a player listens to their voice: first who they are, then how they fight. */
+const INTRODUCTION: readonly CryId[] = ["scoff", "mighty", "roar", "cast"];
+/** Creaking wood and dry wings are quieter than a shout, although they are just as large in numbers. */
+const HARD_TO_HEAR: Partial<Record<ThroatId, number>> = { straw: 1.75, moth: 1.45, kiln: 1.4, hushed: 1.15 };
 
-const STORAGE_KEY = "sound";
-
-/** Every sound is made on the spot, so there is nothing to download. */
+/** Plays the sounds, once the player has touched the page and as long as they want to hear them. */
 class Sound {
   private context: AudioContext | null = null;
-  private out: GainNode | null = null;
-  private noise: AudioBuffer | null = null;
+  private instruments: Instruments | null = null;
+  private readonly last = new Map<SoundName, number>();
+  private latest = -1;
+  /** What each fighter is calling out right now. Everybody has only one mouth. */
+  private readonly mouths = new Map<string, () => void>();
+  private readonly watchers = new Set<() => void>();
   enabled = localStorage.getItem(STORAGE_KEY) !== "off";
+  voices = localStorage.getItem(VOICES_KEY) !== "off";
 
   /** Browsers only allow sound after the player has touched the page. */
   unlock() {
     if (!this.enabled) return;
-    if (!this.context) {
-      const c = (this.context = new AudioContext());
-      const limiter = c.createDynamicsCompressor();
-      this.out = c.createGain();
-      this.out.gain.value = 0.5;
-      this.out.connect(limiter).connect(c.destination);
-      this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate);
-      const data = this.noise.getChannelData(0);
-      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-    }
-    void this.context.resume();
+    if (!this.context) this.instruments = new Instruments((this.context = new AudioContext()));
+    if (this.context.state !== "running") void this.context.resume();
   }
 
+  /** There is more than one switch for the sound. All of them have to show the same. */
+  readonly watch = (changed: () => void): (() => void) => { this.watchers.add(changed); return () => void this.watchers.delete(changed); };
+
   toggle(): boolean {
-    this.enabled = !this.enabled;
+    this.enabled = !this.enabled; for (const changed of this.watchers) changed();
     localStorage.setItem(STORAGE_KEY, this.enabled ? "on" : "off");
-    if (this.enabled) this.unlock();
+    if (this.enabled) { this.unlock(); void this.context!.resume().then(() => this.play("press")); }
     else void this.context?.suspend();
     return this.enabled;
   }
 
-  private tone(type: OscillatorType, from: number, to: number, seconds: number, gain: number, delay = 0) {
-    const c = this.context;
-    if (!c || !this.out || !this.enabled) return;
-    const t = c.currentTime + delay, osc = c.createOscillator(), amp = c.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(from, t);
-    osc.frequency.exponentialRampToValueAtTime(to, t + seconds);
-    amp.gain.setValueAtTime(0, t);
-    amp.gain.linearRampToValueAtTime(gain, t + 0.004);
-    amp.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
-    osc.connect(amp).connect(this.out);
-    osc.start(t);
-    osc.stop(t + seconds + 0.02);
+  toggleVoices(): boolean {
+    this.voices = !this.voices;
+    localStorage.setItem(VOICES_KEY, this.voices ? "on" : "off");
+    if (this.voices) this.introduce("clear");
+    return this.voices;
   }
 
-  private hiss(from: number, to: number, seconds: number, gain: number, delay = 0, q = 0.8) {
-    const c = this.context;
-    if (!c || !this.out || !this.noise || !this.enabled) return;
-    const t = c.currentTime + delay, src = c.createBufferSource(), band = c.createBiquadFilter(), amp = c.createGain();
-    src.buffer = this.noise;
-    band.type = "bandpass";
-    band.Q.value = q;
-    band.frequency.setValueAtTime(from, t);
-    band.frequency.exponentialRampToValueAtTime(to, t + seconds);
-    amp.gain.setValueAtTime(gain, t);
-    amp.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
-    src.connect(band).connect(amp).connect(this.out);
-    src.start(t, Math.random() * 0.5, seconds + 0.02);
+  /** A context that sleeps would play everything it was given at once when it wakes up. */
+  private get awake() { return this.enabled && this.instruments !== null && this.context!.state === "running"; }
+
+  play<N extends SoundName>(name: N, ...extra: Extra<N>) { this.from(0, name, ...extra); }
+
+  /** The same, heard from one side of the stage: -1 is left, 1 is right. */
+  from<N extends SoundName>(side: number, name: N, ...extra: Extra<N>) {
+    if (!this.awake) return;
+    // Three enemies hit by one blow are one sound, not three on top of each other
+    const now = performance.now();
+    if (now - (this.last.get(name) ?? -1000) < 30) return;
+    this.last.set(name, now);
+    this.latest = now;
+    this.instruments!.side = side;
+    perform(this.instruments!, name, ...extra);
+    this.instruments!.side = 0;
   }
 
-  bell(pitch: number, seconds = 1.6, gain = 0.2, delay = 0) {
-    for (const [ratio, level, length] of PARTIALS) this.tone("sine", pitch * ratio, pitch * ratio * 0.998, seconds * length, gain * level, delay);
+  /** Somebody calls out. `mouth` says who, so that a new cry cuts off the last one, as it would in life. */
+  cry(who: ThroatId, what: CryId, { side = 0, delay = 0, gain = 1, mouth = "", take }: { side?: number; delay?: number; gain?: number; mouth?: string; take?: number } = {}) {
+    const actor = recorded(who, what), takes = actor || takesOf(who, what);
+    if (!this.voices || !this.awake || !takes) return;
+    this.mouths.get(mouth)?.();
+    const i = this.instruments!;
+    i.side = side; i.level = 1;
+    const n = Math.min(take ?? another(`${who}:${what}${actor && "@"}`, takes), takes - 1);
+    this.mouths.set(mouth, i.once(actor ? `${who}:${what}@${n}` : `${who}:${what}/${n}`, gain * LOUD * (actor ? ACTOR : (HARD_TO_HEAR[who] ?? 1)), { delay, hall: who === "kiln" || who === "hushed" ? 0.45 : 0.14 }));
+    i.side = 0;
   }
 
-  press() { this.tone("triangle", 660, 520, 0.06, 0.07); }
-  swing(heavy = false) { this.hiss(heavy ? 500 : 900, heavy ? 1800 : 3600, heavy ? 0.24 : 0.14, 0.35); }
-  seal(element: Element | null) {
-    const p = element ? TONE[element] : 330;
-    [1, 1.5, 2].forEach((r, i) => this.tone("triangle", p * r, p * r, 0.18, 0.09, i * 0.05));
+  /** The same, outside a fight, where it is worth waiting for the recording. */
+  call(who: ThroatId, what: CryId) { void fetchVoice(who).then(() => this.cry(who, what)); }
+  /** Somebody new says a few words, and something else each time. */
+  private asked = 0;
+  introduce(who: ThroatId) {
+    const mine = ++this.asked, n = this.introduced.get(who) ?? 0;
+    this.introduced.set(who, n + 1);
+    void fetchVoice(who).then(() => { if (mine === this.asked) this.cry(who, INTRODUCTION[n % INTRODUCTION.length]!, { take: 9, gain: 1.1 }); });
   }
-  hit(heavy: boolean, element: Element | null) {
-    this.tone("sine", heavy ? 170 : 210, 48, heavy ? 0.34 : 0.2, heavy ? 0.8 : 0.5);
-    this.hiss(2200, 380, heavy ? 0.2 : 0.11, heavy ? 0.6 : 0.4);
-    if (element) this.tone("triangle", TONE[element] * 2, TONE[element], 0.2, 0.08);
+  private readonly introduced = new Map<ThroatId, number>();
+
+  /** Fetches the voices a fight will need and calculates the rest: first one of each, then the others. */
+  ready(throats: readonly ThroatId[], elements: readonly Realm[]) {
+    if (!this.enabled) return;
+    const foley: FoleyId[] = [...BLOWS, ...elements.flatMap((e): FoleyId[] => [e, `${e}Hard`])], voices = this.voices ? [...new Set(throats)] : [];
+    const calls = (who: ThroatId, n: number) => CRIES.filter((cry) => n < takesOf(who, cry)).map((cry): TapeId => `${who}:${cry}/${n}`), round = [0, 1, 2, 3];
+    prepare(round.flatMap((n) => [...(n < TAKES ? foley.map((id): TapeId => `${id}/${n}`) : []), ...voices.filter((who) => !hasActor(who)).flatMap((who) => calls(who, n))]));
+    for (const who of voices) if (hasActor(who)) void fetchVoice(who).then((there) => { if (!there) prepare(round.flatMap((n) => calls(who, n))); });
   }
-  ring(element: Element) { this.bell(TONE[element], 1.4, 0.12); }
-  resonance(from: Element, into: Element) {
-    this.bell(TONE[from], 1.8, 0.2);
-    this.bell(TONE[into], 2, 0.2, 0.09);
-    this.bell(TONE[into] / 2, 2.4, 0.16, 0.09);
+
+  /** Whatever is pressed makes a sound. Things with a sound of their own have already played it. */
+  tap(e: MouseEvent) {
+    if (e.target instanceof Element && e.target.closest("button,a,label,input,select") && this.latest < e.timeStamp) this.play("press");
   }
-  finalToll() { this.bell(98, 4.5, 0.5); this.bell(147, 3.5, 0.2, 0.05); }
-  miss() { this.hiss(3000, 900, 0.16, 0.2); }
-  ward() { this.bell(587, 0.8, 0.09); }
-  shatter() { for (let i = 0; i < 5; i++) this.tone("triangle", 1800 + i * 430, 900 + i * 300, 0.12, 0.08, i * 0.025); this.hiss(5000, 1500, 0.22, 0.3); }
-  burn() { this.hiss(700, 1600, 0.2, 0.18, 0, 0.5); }
-  warn() { this.bell(82, 1.4, 0.3); this.tone("sawtooth", 62, 58, 0.5, 0.1); }
-  won() { [293.66, 392, 440, 587.33].forEach((p, i) => this.bell(p, 2.4, 0.16, i * 0.16)); }
-  lost() { this.bell(110, 3.6, 0.3); this.bell(103.8, 3.6, 0.2, 0.3); }
+
+  /** Whatever has a voice needs no click as well. */
+  press() { this.latest = performance.now(); }
+
+  status(id: StatusId) { this.play(id === "guard" ? "guard" : GOOD.has(id) ? "boon" : "curse"); }
 }
 
 export const sound = new Sound();

@@ -1,10 +1,10 @@
 import { sql } from "kysely";
 import type { Selectable } from "kysely";
 import {
-  MAX_ENHANCEMENT, NO_POINTS, SECOND_ELEMENT_LEVEL, canWear, enhanceCost, itemById, pointsAt, spent, weaponOf,
+  MAX_ENHANCEMENT, NO_POINTS, SECOND_ELEMENT_LEVEL, canWear, completeAppearance, enhanceCost, itemById, pointsAt, refusal, spent, weaponOf,
 } from "@bell/content";
-import type { Character, OwnedItem } from "@bell/content";
-import type { ChooseElement, CreateCharacter, Enhance, SetAttributes, WearItem } from "@bell/contracts";
+import type { Appearance, Character, OwnedItem, Progress } from "@bell/content";
+import type { ChangeLooks, ChooseElement, CreateCharacter, Enhance, SetAttributes, WearItem } from "@bell/contracts";
 import type { Element } from "@bell/engine";
 import type { Player } from "./accounts.ts";
 import { isDuplicate } from "./db.ts";
@@ -35,12 +35,23 @@ export async function sheetOf(db: Db | Tx, row: CharacterRow): Promise<Character
   const loadout = await db.selectFrom("loadouts").select(["attributes", "gear"]).where("character_id", "=", row.id).where("slot", "=", LOADOUT).executeTakeFirst();
   return {
     discipline: row.discipline, elements: [row.element_1, ...(row.element_2 ? [row.element_2] : [])] as Element[],
-    level: row.level, xp: row.xp, attributes: loadout?.attributes ?? NO_POINTS, gear: loadout?.gear ?? {}, appearance: row.appearance,
+    level: row.level, xp: row.xp, attributes: loadout?.attributes ?? NO_POINTS, gear: loadout?.gear ?? {}, appearance: completeAppearance(row.appearance),
   };
 }
 
 export const change = (db: Db, player: Player, work: (tx: Tx, row: CharacterRow) => Promise<void>): Promise<void> =>
   db.transaction().execute(async (tx) => work(tx, await lockSworn(tx, player)));
+
+/** Pieces of the wardrobe that were given to the account. The looks themselves never say who owns what. */
+export const cosmeticsOf = async (db: Db | Tx, accountId: string): Promise<string[]> =>
+  (await db.selectFrom("cosmetics_owned").select("cosmetic_def").where("account_id", "=", accountId).orderBy("cosmetic_def").execute()).map((r) => r.cosmetic_def);
+
+/** Judges looks by what is written down about this player, never by what the browser says. */
+async function checkLooks(tx: Tx, player: Player, look: Appearance, at: Pick<Progress, "level" | "elements">): Promise<void> {
+  const cleared = await tx.selectFrom("story_progress").select("mission_def").where("character_id", "=", player.characterId).where("completions", ">", 0).execute();
+  const why = refusal(look, { ...at, owned: await cosmeticsOf(tx, player.accountId), done: (mission) => cleared.some((c) => c.mission_def === mission) });
+  if (why) throw new ApiError(409, "not_allowed", why);
+}
 
 const saveLoadout = (tx: Tx, player: Player, set: { attributes: string } | { gear: string }) =>
   tx.updateTable("loadouts").set(set).where("character_id", "=", player.characterId).where("slot", "=", LOADOUT).execute();
@@ -53,6 +64,7 @@ export async function createCharacter(db: Db, player: Player, request: CreateCha
     await db.transaction().execute(async (tx) => {
       const row = await lockCharacter(tx, player);
       if (row.sworn_at) throw new ApiError(409, "not_allowed", "You already have a ninja.");
+      await checkLooks(tx, player, appearance, { level: row.level, elements: [element] });
       await tx.updateTable("characters")
         .set({ name, discipline, element_1: element, element_2: null, appearance: JSON.stringify(appearance), village: "kagaribi", sworn_at: sql<Date>`now()` as unknown as Date })
         .where("id", "=", row.id).execute();
@@ -66,6 +78,11 @@ export async function createCharacter(db: Db, player: Player, request: CreateCha
     throw error;
   }
 }
+
+export const changeLooks = (db: Db, player: Player, { appearance }: ChangeLooks): Promise<void> => change(db, player, async (tx, row) => {
+  await checkLooks(tx, player, appearance, { level: row.level, elements: [row.element_1, row.element_2].filter((e) => e !== null) as Element[] });
+  await tx.updateTable("characters").set({ appearance: JSON.stringify(appearance) }).where("id", "=", row.id).execute();
+});
 
 export const setAttributes = (db: Db, player: Player, request: SetAttributes): Promise<void> => change(db, player, async (tx, row) => {
   if (spent(request) > pointsAt(row.level)) throw new ApiError(409, "not_allowed", "You do not have that many points.");

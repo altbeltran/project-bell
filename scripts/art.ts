@@ -3,6 +3,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { BRAND, FRAMES } from "../art/brand.ts";
+import { LOADING } from "../art/loading.ts";
 import { SCENES } from "../art/scenes.ts";
 
 const out = resolve(import.meta.dirname, "../apps/web/public/art");
@@ -10,6 +11,7 @@ const files: Record<string, string> = {
   ...Object.fromEntries(Object.entries(SCENES).map(([name, paint]) => [`scenes/${name}.svg`, String(paint())])),
   ...Object.fromEntries(Object.entries(BRAND).map(([name, draw]) => [`brand/${name}.svg`, draw()])),
   ...Object.fromEntries(Object.entries(FRAMES).map(([name, draw]) => [`frames/${name}.svg`, draw()])),
+  ...Object.fromEntries(Object.entries(LOADING).map(([name, draw]) => [`loading/${name}.svg`, draw()])),
 };
 
 /** With --check nothing is written: it fails if a file is not what the source would build. */

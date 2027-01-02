@@ -2,13 +2,13 @@ import { ELEMENTS } from "./types.ts";
 import type { BattleSetup, Element, ResonanceId } from "./types.ts";
 
 /** Saved with every fight. Change it whenever the same inputs could give a different result. */
-export const ENGINE_VERSION = "1";
+export const ENGINE_VERSION = "4";
 
 export const RULES = {
   chakraMax: 100,
   chakraStart: 40,
   chakraPerTurn: 10,
-  /** Offsets the advantage of acting first. */
+  /** Offsets the advantage of acting first. Between two teams only one fighter gets it. */
   secondMoverChakra: 10,
   gaugeMax: 100,
   gaugePerAction: 15,
@@ -17,9 +17,9 @@ export const RULES = {
   varianceMin: 96,
   varianceSpan: 9,
   /** From this own turn onward, damage climbs so that every fight ends. */
-  suddenDeathTurn: 15,
+  suddenDeathTurn: 30,
   suddenDeathStep: 10,
-  /** Hard stop. The side with more health left, by percentage, wins. */
+  /** Hard stop. The side with more health left, by percentage, wins. If both have the same, a ranked fight is a draw. */
   actionLimit: 400,
   maxBuffs: 3,
   maxDebuffs: 3,
@@ -36,7 +36,25 @@ export const RULES = {
     rootbreak: { turns: 3, amount: 30 },
     steam: { turns: 2, amount: 25 },
   },
-  poise: { hit: 6, strongHit: 10, resonance: 34, brokenDelay: 60, brokenSunder: { turns: 2, amount: 25 } },
+  poise: {
+    /** What a blow that lands takes from the stance, and what comes on top of it. */
+    hit: 6, great: 6, strong: 8, resonance: 24, ultimate: 30, counter: 10,
+    /** So much power, in percent of attack, makes a blow great. */
+    greatPower: 180,
+    /** Percent of the damage that gets through to somebody who stands firm, and to somebody off balance. */
+    firm: 80, broken: 140,
+    brokenTurns: 3, brokenDelay: 40,
+    /** What whoever breaks a stance gets back, in percent of their health, and in chakra. */
+    recover: { hp: 8, chakra: 20 },
+  },
+  /** Each step makes the next new attack so much stronger, in percent. An attack is new if it was not among the last `memory`. */
+  combo: { most: 5, step: 6, memory: 2 },
+  /** Percent less damage in the back row. Whoever stands in front covers so many behind in full; with more behind, the cover gets thinner. */
+  cover: { percent: 22, each: 2 },
+  /** Percent of attack that answers a dodged blow. */
+  counterPower: 50,
+  /** Percent of health at which the second wind comes. */
+  rallyAt: 50,
 } as const;
 
 /** Percent multipliers for an attack with, and against, the elemental cycle. */

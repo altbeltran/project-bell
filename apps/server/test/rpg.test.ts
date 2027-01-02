@@ -68,6 +68,85 @@ describe("creating a ninja", () => {
   });
 });
 
+describe("looks", () => {
+  const wear = (v: Visitor, change: object) => v.request("POST", "/api/character/appearance", { appearance: { ...DEFAULT_APPEARANCE, ...change } });
+  const account = async (v: Visitor) => (await db.selectFrom("characters").select("account_id").where("name", "=", (await v.me()).name!).executeTakeFirstOrThrow()).account_id;
+
+  it("can be changed later, and stay changed", async () => {
+    const v = await visitor(app), before = await v.me(), r = await wear(v, { hair: "mane", hairColor: "wine", outfit: "sentinel", mask: "half-mask", weapon: "kunai" });
+    expect(r.statusCode).toBe(200);
+    expect((await v.me()).character!.appearance).toEqual({ ...DEFAULT_APPEARANCE, hair: "mane", hairColor: "wine", outfit: "sentinel", mask: "half-mask", weapon: "kunai" });
+    // Nothing else moved
+    expect(await v.me()).toEqual({ ...before, character: { ...before.character, appearance: (await v.me()).character!.appearance } });
+  });
+  it("never change what happens in a fight", async () => {
+    const plain = await visitor(app), dressed = await visitor(app);
+    expect((await wear(dressed, { weapon: "kunai", arms: "gloves", aura: "currents" })).statusCode).toBe(200);
+    const of = async (v: Visitor) => { await v.ok("/api/missions/accept", { mission: "first-toll" }); const { name: _, ...you } = (await v.ok<TurnResult>("/api/missions/fight")).battle.setup.fighters.find((f) => f.id === "you")!; return you; };
+    expect(await of(dressed)).toEqual(await of(plain));
+  });
+  it("refuses what has not been earned, on both ways in", async () => {
+    const v = await visitor(app);
+    for (const change of [{ outfit: "kilnfire" }, { weapon: "katana" }, { aura: "flames" }, { headwear: "straw-hat" }, { lower: "plated" }, { shoes: "iron" }]) {
+      const r = await wear(v, change);
+      expect([r.statusCode, r.json().error], JSON.stringify(change)).toEqual([409, "not_allowed"]);
+    }
+    expect((await v.me()).character!.appearance).toEqual(DEFAULT_APPEARANCE);
+    const fresh = new Visitor(app);
+    await fresh.signIn();
+    expect((await fresh.request("POST", "/api/character", { ...NINJA(), appearance: { ...DEFAULT_APPEARANCE, outfit: "nightwatch" } })).statusCode).toBe(409);
+    expect((await fresh.me()).character).toBeNull();
+  });
+  it("open with levels, missions and elements", async () => {
+    const v = await visitor(app);
+    await set(v, { level: 3 });
+    expect((await wear(v, { headwear: "straw-hat", arms: "guards", aura: "currents" })).statusCode).toBe(200);
+    expect((await wear(v, { headwear: "hood" })).statusCode).toBe(409);
+    await set(v, { done: ["toll-thieves"] });
+    expect((await wear(v, { headwear: "hood" })).statusCode).toBe(200);
+  });
+  it("open to the account that owns a piece, and to no other", async () => {
+    const owner = await visitor(app), other = await visitor(app);
+    await db.insertInto("cosmetics_owned").values({ account_id: await account(owner), cosmetic_def: "outfit.kilnfire", source: "test" }).execute();
+    expect((await owner.me()).cosmetics).toEqual(["outfit.kilnfire"]);
+    expect((await wear(owner, { outfit: "kilnfire" })).statusCode).toBe(200);
+    expect((await other.me()).cosmetics).toEqual([]);
+    expect((await wear(other, { outfit: "kilnfire" })).statusCode).toBe(409);
+    // Saying so does not make it true
+    expect((await other.request("POST", "/api/character/appearance", { appearance: { ...DEFAULT_APPEARANCE, outfit: "kilnfire" }, cosmetics: ["outfit.kilnfire"] })).statusCode).toBe(400);
+  });
+  it("refuses unknown pieces, missing places and pieces that do not go together", async () => {
+    const v = await visitor(app), { hair: _, ...bald } = DEFAULT_APPEARANCE;
+    expect((await wear(v, { outfit: "president" })).statusCode).toBe(400);
+    expect((await wear(v, { wings: "angel" })).statusCode).toBe(400);
+    expect((await v.request("POST", "/api/character/appearance", { appearance: bald })).statusCode).toBe(400);
+    await set(v, { level: 5 });
+    expect((await wear(v, { outfit: "sentinel", shoulders: "plates" })).statusCode).toBe(409);
+    // The armour for the shins comes with the lower half of this outfit
+    expect((await wear(v, { outfit: "sentinel", shoes: "boots" })).statusCode).toBe(409);
+    expect((await wear(v, { outfit: "sentinel", lower: "close", shoes: "boots" })).statusCode).toBe(200);
+  });
+  it("of characters from before the wardrobe still load, look the same and can be changed", async () => {
+    const v = await visitor(app), old = { frame: "broad", skin: "umber", face: "fierce", eyes: "jade", hair: "topknot", hairColor: "snow", outfit: "mystic", cloth: "plum", headband: "cloth", accessory: "half-mask" };
+    await db.updateTable("characters").set({ appearance: JSON.stringify(old) }).where("name", "=", (await v.me()).name!).execute();
+    const { appearance } = (await v.me()).character!;
+    expect(appearance).toMatchObject({ frame: "broad", skin: "umber", eyeShape: "fierce", brows: "sharp", mouth: "stern", eyes: "jade", hair: "topknot", hairColor: "snow", outfit: "mystic", cloth: "plum", headwear: "cloth", mask: "half-mask", neck: "none", aura: "none", weapon: "own" });
+    expect((await v.request("POST", "/api/character/appearance", { appearance: { ...appearance, neck: "scarf" } })).statusCode).toBe(200);
+  });
+});
+
+describe("clothes", () => {
+  it("of characters from before they came apart are the same, and can be saved again", async () => {
+    const v = await visitor(app), { lower: _, lowerCloth: __, shoes: ___, ...before } = DEFAULT_APPEARANCE;
+    await db.updateTable("characters").set({ appearance: JSON.stringify({ ...before, outfit: "duellist", legs: "boots" }) }).where("name", "=", (await v.me()).name!).execute();
+    const { appearance } = (await v.me()).character!;
+    expect(appearance).toEqual({ ...DEFAULT_APPEARANCE, outfit: "duellist", lower: "own", lowerCloth: "own", shoes: "boots", legs: "none" });
+    expect((await v.request("POST", "/api/character/appearance", { appearance: { ...appearance, shoes: "clogs" } })).statusCode).toBe(200);
+    // The old name of the boots is not a piece any more
+    expect((await v.request("POST", "/api/character/appearance", { appearance: { ...appearance, legs: "boots" } })).statusCode).toBe(400);
+  });
+});
+
 describe("the core loop", () => {
   it("create, accept, fight, win, earn, improve, unlock the next mission", async () => {
     const v = await visitor(app, { discipline: "edge", element: "ember" });
@@ -76,7 +155,7 @@ describe("the core loop", () => {
 
     const { battle } = await v.ok<TurnResult>("/api/missions/fight");
     expect(battle.encounter).toBe("first-toll/0");
-    expect(battle.setup.fighters[0]!.actions.map((a) => a.id)).toEqual(["strike", "guard", "quickdraw", "cinder-kiss"]);
+    expect(battle.setup.fighters[0]!.actions.map((a) => a.id)).toEqual(["strike", "dodge", "charge", "quickdraw", "cinder-kiss"]);
     const end = await v.playOut(battle);
     expect(end.result).toEqual({ winner: 0, reason: "fought", mission: { id: "first-toll", stage: 0, done: true, reward: { xp: 100, gold: 40, rested: false, item: null, from: { level: 1, xp: 0 }, to: { level: 2, xp: 5 } } } });
     expect(await verifyReplay(db, end.id)).toEqual({ ok: true, actions: end.turn });
@@ -244,7 +323,7 @@ describe("growing stronger", () => {
     expect((await v.request("POST", "/api/missions/accept", { mission: "first-toll", stats: { attack: 1e6 } })).statusCode).toBe(400);
     await v.ok("/api/missions/accept", { mission: "first-toll" });
     const { battle } = await v.ok<TurnResult>("/api/missions/fight", { stats: { attack: 1e6 } });
-    expect(battle.setup.fighters[0]!.stats).toEqual({ hp: 560, attack: 116, defence: 113, speed: 104, crit: 18 });
+    expect(battle.setup.fighters[0]!.stats).toEqual({ hp: 908, attack: 116, defence: 113, speed: 104, crit: 18 });
   });
   it("reaches the last level and stops there", async () => {
     const v = await visitor(app), id = await set(v, { level: 39, done: before("ash-road") });

@@ -1,15 +1,17 @@
 import { useState } from "react";
-import { ATTRIBUTES, ATTRIBUTE_INFO, DISCIPLINE_INFO, ELEMENT_NAMES, LEVEL_CAP, MISSIONS, NO_POINTS, POINTS_PER_LEVEL, POINT_LIMIT, RESONANCES, SECOND_ELEMENT_LEVEL, characterStats, describe, jutsuPath, nextRank, pointsAt, rankOf, spent } from "@bell/content";
+import { ATTRIBUTES, ATTRIBUTE_INFO, DISCIPLINE_INFO, ELEMENT_NAMES, HOME, LEVEL_CAP, MISSIONS, NO_POINTS, POINTS_PER_LEVEL, POINT_LIMIT, SLOTS, SLOT_NAMES, characterStats, itemById, nextRank, pointsAt, rankOf, spent } from "@bell/content";
 import type { Attribute, Attributes } from "@bell/content";
-import { ELEMENTS, resonanceOf } from "@bell/engine";
-import type { Element, Stats } from "@bell/engine";
+import type { Stats } from "@bell/engine";
+import { suggestPoints } from "../advice.ts";
 import { api } from "../api.ts";
+import { SLOT_SIGN } from "../art/icons.ts";
 import type { SignId } from "../art/icons.ts";
 import { sound } from "../audio/sound.ts";
-import { ElementMark, tint } from "./bits.tsx";
-import { Failure, Person, heroLook, useTask } from "./pieces.tsx";
+import { ElementMark, beatenBy, beats } from "./bits.tsx";
+import { say } from "./Notices.tsx";
+import { Failure, Hold, ItemPicture, ItemWords, Person, Scroll, Tipped, heroLook, pointsLeft, useTask } from "./pieces.tsx";
 import type { Game } from "./pieces.tsx";
-import { JutsuSign, Sign } from "./Sign.tsx";
+import { Sign } from "./Sign.tsx";
 
 const STATS: readonly [keyof Stats, string, SignId, string][] = [["hp", "Health", "vitality", ""], ["attack", "Attack", "weapon", ""], ["defence", "Defence", "resolve", ""], ["speed", "Speed", "swiftness", ""], ["crit", "Critical", "precision", "%"]];
 
@@ -24,87 +26,116 @@ export const StatTable = ({ now, then = now }: { now: Stats; then?: Stats }) => 
   </dl>
 );
 
+interface Feat {
+  sign: SignId;
+  name: string;
+  /** What it takes, and how far along you are. */
+  task: string;
+  have: number;
+  need: number;
+}
+/** Everything here can be read off the character the server sent. Feats pay nothing. */
+function featsOf({ me, hero }: Game): Feat[] {
+  const done = (id: string) => ((me.missions[id]?.times ?? 0) > 0 ? 1 : 0), best = Math.max(0, ...me.items.map((i) => i.enhancement));
+  return [
+    { sign: "bell", name: "First Toll", task: "Finish your first mission", have: done("first-toll"), need: 1 },
+    { sign: "training", name: "Steady Hands", task: "Win 10 fights", have: me.record.won, need: 10 },
+    { sign: "xp", name: "Two Voices", task: "Learn a second element", have: hero.elements.length - 1, need: 1 },
+    { sign: "ninja", name: "Somebody From Nowhere", task: "Win the duel with Rei", have: done("rivals-courtesy"), need: 1 },
+    { sign: "gear", name: "Tempered", task: "Strengthen an item to +5", have: best, need: 5 },
+    { sign: "weapon", name: "Fully Dressed", task: "Fill every gear slot", have: Object.values(hero.gear).filter(Boolean).length, need: SLOTS.length },
+    { sign: "boss", name: "Kiln Breaker", task: "Defeat the Kiln Mother", have: done("kiln-mother"), need: 1 },
+    { sign: "missions", name: "Name on the Board", task: "Finish every kind of mission", have: MISSIONS.filter((m) => done(m.id)).length, need: MISSIONS.length },
+  ];
+}
+
+/** The player's own page: who they are, what they wear and what they have done. */
 export function Ninja({ game, tab }: { game: Game; tab: string | undefined }) {
-  const { me, hero } = game, rank = nextRank(hero.level), done = MISSIONS.filter((m) => me.missions[m.id]).length;
+  const { me, hero } = game, free = pointsLeft(hero), points = tab === "attributes";
   return (
     <div className="ninja-room">
       <section className="hero" aria-label="Your ninja">
         <Person look={heroLook(me, hero)} />
-        <div className="plate"><b>{me.name}</b>
-          <small>{DISCIPLINE_INFO[hero.discipline].name} {hero.elements.map((e) => <ElementMark key={e} element={e} />)}</small>
-          <small>{rankOf(hero.level)}{rank && `. ${rank.name} at level ${rank.level}`}</small>
-          <small>{done} of {MISSIONS.length} missions done. {me.record.won} fights won, {me.record.lost} lost</small></div>
+        <div className="panel dark plate"><b>{me.name}</b><small><span>Level {hero.level} {rankOf(hero.level)}<span className="from"> of {HOME.name}</span></span></small></div>
       </section>
       <section className="panel folder">
         <nav className="tabs" aria-label="Your ninja">
-          <a href="#/ninja" aria-current={tab !== "jutsu" ? "page" : undefined}>Attributes</a>
-          <a href="#/ninja/jutsu" aria-current={tab === "jutsu" ? "page" : undefined}>Jutsu</a>
+          <a href="#/ninja" aria-current={points ? undefined : "page"}>Profile</a>
+          <a href="#/ninja/attributes" aria-current={points ? "page" : undefined}>Attributes{free > 0 && <span className="count">{free}<span className="sr-only"> points to spend</span></span>}</a>
+          <a className="button small" href="#/looks"><Sign id="scarf" />Looks</a>
         </nav>
-        {tab === "jutsu" ? <JutsuPath game={game} /> : <Points key={hero.level} game={game} />}
+        {points ? <Points key={hero.level} game={game} /> : <Profile game={game} />}
       </section>
     </div>
   );
 }
 
+function Profile({ game }: { game: Game }) {
+  const { me, hero } = game, rank = nextRank(hero.level), feats = featsOf(game);
+  return (
+    <Scroll className="profile">
+      <section className="path">
+        <div><h2>{DISCIPLINE_INFO[hero.discipline].name}</h2><p>{DISCIPLINE_INFO[hero.discipline].line}</p></div>
+        <ul>{hero.elements.map((e) => <li key={e} className={e}><ElementMark element={e} label /><small>Beats {ELEMENT_NAMES[beats(e)]}, fears {ELEMENT_NAMES[beatenBy(e)]}</small></li>)}</ul>
+      </section>
+      <StatTable now={characterStats(hero, me.items)} />
+      <section>
+        <h2>Equipment</h2>
+        <ul className="worn-row">
+          {SLOTS.map((slot) => { const o = me.items.find((i) => i.id === hero.gear[slot]); return (
+            <li key={slot}><a href="#/gear">
+              {o ? <Tipped tip={<ItemWords item={o} />}><ItemPicture id={o.def} enhancement={o.enhancement} /></Tipped> : <span className="item-picture none"><Sign id={SLOT_SIGN[slot]} /></span>}
+              <small>{o ? itemById(o.def)!.name : `No ${SLOT_NAMES[slot].toLowerCase()}`}</small></a></li>
+          ); })}
+        </ul>
+      </section>
+      <section>
+        <h2>Record</h2>
+        <p>{me.record.won} fights won and {me.record.lost} lost.{rank && ` You become ${rank.name} at level ${rank.level}.`}</p>
+      </section>
+      <section>
+        <h2>Feats <small>{feats.filter((f) => f.have >= f.need).length} of {feats.length}</small></h2>
+        <ul className="feats">
+          {feats.map((f) => { const got = f.have >= f.need; return (
+            <li key={f.name} className={got ? "got" : ""}><i className="medal"><Sign id={f.sign} /></i><span><b>{f.name}</b><small>{f.task}{!got && f.need > 1 && `: ${f.have} of ${f.need}`}</small></span><span className="sr-only">{got ? "Done" : "Not yet"}</span></li>
+          ); })}
+        </ul>
+      </section>
+    </Scroll>
+  );
+}
+
+/** What a point in each attribute changes. */
+const RAISES: Record<Attribute, keyof Stats> = { strength: "attack", vitality: "hp", resolve: "defence", swiftness: "speed", precision: "crit" };
+
 function Points({ game }: { game: Game }) {
   const { me, hero } = game, { busy, error, run } = useTask();
   const [draft, setDraft] = useState<Attributes>(hero.attributes);
   const left = pointsAt(hero.level) - spent(draft), changed = ATTRIBUTES.some((a) => draft[a] !== hero.attributes[a]);
-  const add = (a: Attribute, by: number) => { setDraft((d) => ({ ...d, [a]: d[a] + by })); sound.press(); };
+  const now = characterStats(hero, me.items), then = characterStats({ ...hero, attributes: draft }, me.items);
+  // A held button can be faster than the screen, so each step looks at the latest numbers
+  const add = (a: Attribute, by: number) => setDraft((d) => (d[a] + by < 0 || d[a] + by > POINT_LIMIT || spent(d) + by > pointsAt(hero.level) ? d : { ...d, [a]: d[a] + by }));
   return <>
-    <div className="scroll">
-      <p className="points"><b>{left}</b> {left === 1 ? "point" : "points"} to spend <small>{hero.level < LEVEL_CAP ? `${POINTS_PER_LEVEL} more at every level` : "You are at the highest level"}</small></p>
+    <Scroll>
       <ul className="attributes">
-        {ATTRIBUTES.map((a) => (
-          <li key={a}><Sign id={a} /><div><b>{ATTRIBUTE_INFO[a].name}</b><p>{ATTRIBUTE_INFO[a].line}</p></div>
+        {ATTRIBUTES.map((a) => { const { name, line } = ATTRIBUTE_INFO[a], [key, stat, , unit] = STATS.find(([k]) => k === RAISES[a])!, diff = then[key] - now[key]; return (
+          <li key={a}><Sign id={a} /><div><b>{name}</b><p>{line}</p></div>
+            <dl className={diff > 0 ? "up" : diff < 0 ? "down" : ""}><dt>{stat}</dt><dd>{now[key]}{unit}{diff !== 0 && <><span className="sr-only"> becomes </span><b>{then[key]}{unit}</b></>}</dd></dl>
             <span className="stepper">
-              <button className="button" aria-label={`Less ${ATTRIBUTE_INFO[a].name}`} disabled={draft[a] <= 0} onClick={() => add(a, -1)}>−</button>
-              <output aria-label={ATTRIBUTE_INFO[a].name}>{draft[a]}</output>
-              <button className="button" aria-label={`More ${ATTRIBUTE_INFO[a].name}`} disabled={left <= 0 || draft[a] >= POINT_LIMIT} onClick={() => add(a, 1)}>+</button>
+              <Hold className="button" aria-label={`Less ${name}`} disabled={draft[a] <= 0} onStep={() => add(a, -1)}>−</Hold>
+              <output aria-label={name}>{draft[a]}</output>
+              <Hold className="button" aria-label={`More ${name}`} disabled={left <= 0 || draft[a] >= POINT_LIMIT} onStep={() => add(a, 1)}>+</Hold>
             </span>
           </li>
-        ))}
+        ); })}
       </ul>
-      <StatTable now={characterStats(hero, me.items)} then={characterStats({ ...hero, attributes: draft }, me.items)} />
-    </div>
+    </Scroll>
     <footer>
+      <p className="points"><b>{left}</b> <span>{left === 1 ? "point" : "points"} to spend<small>{hero.level < LEVEL_CAP ? `${POINTS_PER_LEVEL} more at every level` : "You are at the highest level"}</small></span></p>
       <Failure>{error}</Failure>
-      <button className="button" disabled={busy || spent(draft) === 0} onClick={() => setDraft(NO_POINTS)}>Take all back</button>
-      <button className="button gold" disabled={busy || !changed} onClick={() => run(async () => { await game.act(() => api.attributes(draft)); sound.seal(hero.elements[0]!); })}>{busy ? "Saving…" : "Save"}</button>
+      {spent(draft) > 0 && <button className="button" title="Take all points back" disabled={busy} onClick={() => setDraft(NO_POINTS)}>Reset</button>}
+      {left > 0 && <button className="button" title={`Spend the rest the way ${DISCIPLINE_INFO[hero.discipline].name} often does. You can still change it`} disabled={busy} onClick={() => setDraft(suggestPoints(hero, draft))}>Suggest</button>}
+      <button className="button gold" disabled={busy || !changed} onClick={() => run(async () => { await game.act(() => api.attributes(draft)); sound.play("seal", hero.elements[0]!); say("Attributes saved"); })}>{busy ? "Saving…" : "Save"}</button>
     </footer>
-  </>;
-}
-
-function JutsuPath({ game: { hero, act } }: { game: Game }) {
-  const { busy, error, run } = useTask(), [first, second] = hero.elements, [choice, setChoice] = useState<Element | null>(null);
-  const choosing = !second && hero.level >= SECOND_ELEMENT_LEVEL, together = choice && resonanceOf(first!, choice);
-  // Until it is chosen, the path shows what the element under consideration would teach
-  const path = jutsuPath(hero.discipline, choice && !second ? [first!, choice] : hero.elements).toSorted((a, b) => a.level - b.level);
-  return <>
-    <div className="scroll">
-      {choosing && (
-        <fieldset className="options second">
-          <legend>Choose your second element</legend>
-          <div className="elements">
-            {ELEMENTS.filter((e) => e !== first).map((e) => <label key={e} className={`option ${e}`}><input type="radio" name="second" checked={choice === e} onChange={() => { setChoice(e); sound.ring(e); }} /><ElementMark element={e} label /></label>)}
-          </div>
-          <p className="hint">{!choice ? "It teaches you two more jutsu. This choice is final." : together ? <>With {ELEMENT_NAMES[first!]} it sets off <b>{RESONANCES[together].name}</b>. {RESONANCES[together].text}</> : `It does not resonate with ${ELEMENT_NAMES[first!]}. Using one element twice still sets off ${RESONANCES.overtone.name}.`}</p>
-        </fieldset>
-      )}
-      <ul className="jutsu-list">
-        {path.map(({ level, action }) => {
-          const known = level <= hero.level && !(action.element === choice && !second && level >= SECOND_ELEMENT_LEVEL);
-          return (
-            <li key={action.id} className={known ? "" : "unknown"} style={tint(action.element)}>
-              <JutsuSign id={action.id} />
-              <div><b>{action.name}</b>{action.element && <ElementMark element={action.element} />}{!known && <small>Level {level}</small>}
-                <p>{describe(action)}{action.chakra > 0 && ` Costs ${action.chakra} chakra.`}</p></div>
-            </li>
-          );
-        })}
-      </ul>
-      {!second && !choosing && <p className="hint">At level {SECOND_ELEMENT_LEVEL} you choose a second element, which teaches two more jutsu.</p>}
-    </div>
-    {choosing && <footer><Failure>{error}</Failure><button className="button gold" disabled={!choice || busy} onClick={() => run(async () => { await act(() => api.element({ element: choice! })); sound.resonance(first!, choice!); })}>{choice ? `Learn ${ELEMENT_NAMES[choice]}` : "Choose an element"}</button></footer>}
   </>;
 }

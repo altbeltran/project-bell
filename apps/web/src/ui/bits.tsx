@@ -20,22 +20,24 @@ export const ElementMark = ({ element, label = false }: { element: Element; labe
 );
 
 export function Bar({ kind, value, max, extra = 0, ghost = 0, label }: { kind: string; value: number; max: number; extra?: number; ghost?: number; label: string }) {
-  const pct = (n: number) => `${Math.max(0, Math.min(100, (n / max) * 100))}%`;
+  const part = (n: number) => Math.max(0, Math.min(1, n / max)), pct = (n: number) => `${part(n) * 100}%`;
   return (
     <div className={`bar ${kind}`} role="meter" aria-label={label} aria-valuenow={value} aria-valuemin={0} aria-valuemax={max}>
-      <i className="trail" style={{ width: pct(value) }} />
-      <i className="fill" style={{ width: pct(value) }} />
+      <i className="trail" style={{ scale: `${part(value)} 1` }} />
+      <i className="fill" style={{ scale: `${part(value)} 1` }} />
       {ghost > 0 && <i className="ghost" style={{ left: pct(value - ghost), width: pct(Math.min(ghost, value)) }} />}
       {extra > 0 && <i className="ward" style={{ width: pct(extra) }} />}
     </div>
   );
 }
 
-const GOOD = new Set(["guard", "might", "evade", "riposte"]);
+/** Conditions that help whoever has them. */
+export const GOOD = new Set<string>(["guard", "might", "evade", "riposte"]);
 
-export const Conditions = ({ fighter }: { fighter: FighterState }) => (
+export const Conditions = ({ fighter }: { fighter: Omit<FighterState, "trail"> }) => (
   <ul className="conditions">
     {fighter.ring && <li className={`ringing ${fighter.ring}`}><ElementMark element={fighter.ring} /> Ringing</li>}
+    {fighter.combo > 1 && <li className="good">Combo {fighter.combo}</li>}
     {fighter.shield > 0 && <li className="good">Shield {fighter.shield}</li>}
     {fighter.statuses.map((s) => <li key={s.id} className={GOOD.has(s.id) ? "good" : "bad"}>{STATUS_NAMES[s.id]} {s.turns}</li>)}
   </ul>

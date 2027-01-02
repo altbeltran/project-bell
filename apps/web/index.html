@@ -4,12 +4,41 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0e0c18" />
-    <meta name="description" content="Shinobi Realms, an online ninja RPG. Forge your legacy. Master your destiny." />
-    <title>Shinobi Realms</title>
+    <meta name="description" content="Shadowtoll: Ninja Clan Wars, an online ninja RPG. Forge your legacy. Master your destiny." />
+    <title>Shadowtoll</title>
+    <link rel="stylesheet" href="/src/theme.css" />
+    <link rel="stylesheet" href="/src/loading.css" />
     <link rel="icon" type="image/svg+xml" href="/art/brand/icon.svg" />
+    <link rel="apple-touch-icon" href="/art/brand/app-icon.png" />
   </head>
   <body>
     <div id="root"></div>
+    <!-- Here and not in the program, so that it is on screen before the program arrives. ui/Loading.tsx shows and hides it -->
+    <div id="loading">
+      <div class="l-town">
+        <img fetchpriority="low" src="/art/scenes/village-sky.svg" alt="" draggable="false" />
+        <img fetchpriority="low" class="l-clouds" src="/art/scenes/village-clouds.svg" alt="" draggable="false" />
+        <img fetchpriority="low" src="/art/scenes/village.svg" alt="" draggable="false" />
+      </div>
+      <picture class="logo"><source type="image/avif" srcset="/art/brand/logo.avif" /><img fetchpriority="high" src="/art/brand/logo.webp" alt="Shadowtoll: Ninja Clan Wars" draggable="false" /></picture>
+      <div class="l-roof"><img src="/art/loading/roof.svg" alt="" draggable="false" /><img src="/art/loading/roof.svg" alt="" draggable="false" /></div>
+      <!-- The same picture ten times: each of them shows one of its ten drawings -->
+      <div class="l-runner">
+        <i><img src="/art/loading/runner.svg" alt="" draggable="false" /></i>
+        <i><img src="/art/loading/runner.svg" alt="" draggable="false" /></i>
+        <i><img src="/art/loading/runner.svg" alt="" draggable="false" /></i>
+        <i><img src="/art/loading/runner.svg" alt="" draggable="false" /></i>
+        <i><img src="/art/loading/runner.svg" alt="" draggable="false" /></i>
+        <i><img src="/art/loading/runner.svg" alt="" draggable="false" /></i>
+        <i><img src="/art/loading/runner.svg" alt="" draggable="false" /></i>
+        <i><img src="/art/loading/runner.svg" alt="" draggable="false" /></i>
+        <i><img src="/art/loading/runner.svg" alt="" draggable="false" /></i>
+        <i><img src="/art/loading/runner.svg" alt="" draggable="false" /></i>
+      </div>
+      <div class="wait" role="status"><img class="star" src="/art/loading/star.svg" alt="" draggable="false" /><img src="/art/loading/word.svg" alt="Loading" draggable="false" /></div>
+      <div class="say"></div>
+    </div>
+    <script src="/loading.js" async fetchpriority="high"></script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

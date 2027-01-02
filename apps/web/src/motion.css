@@ -1,0 +1,15 @@
+/* The page for looking at movements. It borrows the wood and paper of the game. */
+html, body { height: 100%; overflow: hidden; }
+body { background: var(--ink); }
+#yard { position: fixed; inset: 0; background: #d9b484; }
+#yard canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
+#yard.still { background: url("/art/scenes/field-training-yard.svg") center 100% / cover no-repeat, #d9b484 url("/art/scenes/field-training-yard-far.svg") center 100% / cover no-repeat; }
+#moves { position: fixed; inset: auto 0 0; display: grid; gap: 0.4rem; padding: 0.5rem var(--right) var(--bottom) var(--left); background: linear-gradient(rgb(43 22 40 / 0), rgb(43 22 40 / 0.86) 34%); }
+#moves > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.35rem 0.5rem; }
+#moves label { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 700; font-size: 0.875rem; min-height: 2.25rem; }
+#moves select { font: 700 0.875rem var(--plain); min-height: 2.25rem; padding: 0 0.5rem; border: 2px solid var(--wood-light); border-radius: 0.4rem; background: var(--cream); color: var(--ink); }
+#moves input[type="checkbox"] { width: 1.2rem; height: 1.2rem; accent-color: var(--orange); }
+#moves input[type="range"] { flex: 1 1 14rem; max-width: 44rem; min-width: 8rem; accent-color: var(--orange); }
+#moves output { min-width: 7.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+#moves [aria-pressed="true"] { filter: brightness(1.16) saturate(1.2); outline: 3px solid var(--accent); outline-offset: -2px; border-radius: 0.6rem; }
+@media (max-height: 460px) { #moves { gap: 0.15rem; } #moves .button.small { min-height: 2rem; font-size: 0.75rem; } #moves label, #moves select { font-size: 0.75rem; min-height: 1.9rem; } }

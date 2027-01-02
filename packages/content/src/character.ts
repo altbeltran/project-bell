@@ -1,5 +1,5 @@
 import type { Element, Stats } from "@bell/engine";
-import type { Appearance } from "./appearance.ts";
+import type { Appearance } from "./wardrobe.ts";
 import { addBonuses, bonusOf, itemById } from "./items.ts";
 import type { Slot } from "./items.ts";
 import type { Discipline } from "./jutsu.ts";

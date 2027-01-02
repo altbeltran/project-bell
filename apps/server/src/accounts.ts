@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomInt } from "node:crypto";
 import { sql } from "kysely";
 import type { Me } from "@bell/contracts";
-import { itemsOf, sheetOf } from "./characters.ts";
+import { cosmeticsOf, itemsOf, sheetOf } from "./characters.ts";
 import { isDuplicate } from "./db.ts";
 import type { Db } from "./db.ts";
 import { ApiError } from "./errors.ts";
@@ -60,7 +60,7 @@ export const describePlayer = (db: Db, player: Player): Promise<Me> => db.transa
   if (!row) throw new ApiError(401, "signed_out", "Your session has ended.");
   const run = await activeRun(tx, id);
   const fights = await tx.selectFrom("battles as b").innerJoin("battle_participants as p", "p.battle_id", "b.id")
-    .select([sql<string>`count(*) filter (where b.result->>'winner' = '0')`.as("won"), sql<string>`count(*) filter (where b.result->>'winner' = '1')`.as("lost")])
+    .select([sql<string>`count(*) filter (where b.result->>'winner' = p.side::text)`.as("won"), sql<string>`count(*) filter (where b.result->>'winner' = (1 - p.side)::text)`.as("lost")])
     .where("p.character_id", "=", id).where("b.status", "=", "finished").where("b.mission_run_id", "is not", null).executeTakeFirstOrThrow();
   return {
     name: row.name,
@@ -71,5 +71,6 @@ export const describePlayer = (db: Db, player: Player): Promise<Me> => db.transa
     run: run ? { mission: run.mission_def, stage: run.stage } : null,
     rested: await restedOf(tx, id),
     record: { won: Number(fights.won), lost: Number(fights.lost) },
+    cosmetics: await cosmeticsOf(tx, player.accountId),
   };
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ELEMENTS, IllegalAction, RULES, applyAction, createBattle, legalActions, matchup, resonanceOf, timeline } from "../src/index.ts";
+import { ELEMENTS, IllegalAction, RULES, applyAction, createBattle, legalActions, matchup, poiseDamage, resonanceOf, timeline } from "../src/index.ts";
 import { autoBattle, seededRng } from "../src/testing.ts";
 import { Bout, HIT, WAIT, duel, fighter, move, plain, stats } from "./helpers.ts";
 
@@ -51,7 +51,7 @@ describe("damage", () => {
     b.do("a", "ward");
     expect(b.do("b", "hit")).toContainEqual(expect.objectContaining({ type: "hit", absorbed: 60, amount: 40, shield: 0, hp: 960 }));
   });
-  it("damage rises from the 15th own turn, so stalling cannot last", () => {
+  it("damage rises from the 30th own turn, so stalling cannot last", () => {
     const tank = { stats: stats({ hp: 100_000 }) };
     const b = new Bout(duel(tank, tank));
     for (let i = 1; i < RULES.suddenDeathTurn; i++) { b.do("a", "wait"); b.do("b", "wait"); }
@@ -187,10 +187,10 @@ describe("resonance", () => {
   });
 });
 
-describe("bosses", () => {
+describe("announced attacks and bosses", () => {
   const heavy = move({ id: "heavy", kind: "heavy", power: 200, element: "ember" });
   const windup = move({ id: "windup", kind: "windup", target: "self", effects: [{ type: "announce", action: "heavy" }] });
-  const boss = { elements: ["ember"] as const, stats: stats({ hp: 9000 }), actions: [HIT, windup, heavy], boss: { poise: 40, windup: "windup", heavy: "heavy", every: 2, heat: { step: 10, max: 5, cooledBy: "tide" as const, coolBy: 2 } } };
+  const boss = { elements: ["ember"] as const, stats: stats({ hp: 9000 }), actions: [HIT, windup, heavy], poise: 30, heavy: { windup: "windup", attack: "heavy", every: 2 }, boss: { heat: { step: 10, max: 5, cooledBy: "tide" as const, coolBy: 2 } } };
 
   it("must follow through on what it announced", () => {
     const b = new Bout(duel({}, boss));
@@ -218,7 +218,7 @@ describe("bosses", () => {
   it("heats up each turn, cools under tide, and resets when its heavy attack is guarded", () => {
     const wave = move({ id: "wave", element: "tide", power: 10 });
     const guard = move({ id: "guard", kind: "guard", target: "self", effects: [{ type: "status", status: "guard", turns: 1, amount: 40, on: "self" }] });
-    const b = new Bout(duel({ actions: [WAIT, wave, guard] }, { ...boss, boss: { ...boss.boss, poise: 999 } }));
+    const b = new Bout(duel({ actions: [WAIT, wave, guard] }, { ...boss, poise: 999 }));
     b.do("a", "wait"); b.do("b", "hit"); b.do("a", "wait");
     expect(b.of("b").heat).toBe(2);
     b.do("b", "windup");
@@ -226,6 +226,147 @@ describe("bosses", () => {
     expect(b.of("b").heat).toBe(1); // cooled by 2, then warmed by its own new turn
     b.do("b", "heavy"); b.do("a", "wait"); b.do("b", "windup"); b.do("a", "guard");
     expect(b.do("b", "heavy")).toContainEqual({ type: "heat", target: "b", heat: 0 });
+  });
+  it("loses its heat as well when the heavy attack is dodged", () => {
+    const dodge = move({ id: "dodge", kind: "guard", target: "self", effects: (["evade", "guard"] as const).map((status) => ({ type: "status", status, turns: 1, amount: 100, on: "self" })) });
+    const b = new Bout(duel({ actions: [WAIT, dodge] }, boss));
+    b.do("a", "wait"); b.do("b", "windup"); b.do("a", "dodge");
+    const events = b.do("b", "heavy");
+    expect(events).toContainEqual({ type: "miss", source: "b", target: "a", reason: "evade" });
+    expect(events).toContainEqual({ type: "heat", target: "b", heat: 0 });
+  });
+});
+
+describe("poise", () => {
+  const firm = { stats: stats({ hp: 9000 }), poise: 12 };
+  it("softens blows while it lasts, and lets more through when it is gone", () => {
+    const b = new Bout(duel({ stats: stats({ hp: 500 }) }, firm));
+    const amount = () => (b.do("a", "hit").find((e) => e.type === "hit") as { amount: number }).amount;
+    expect(amount()).toBe(RULES.poise.firm);
+    b.do("b", "wait");
+    expect(b.of("b").poise).toBe(12 - RULES.poise.hit);
+    expect(amount()).toBe(RULES.poise.firm); // This one breaks it
+    // Its own next turn has just begun, which uses up one of the turns
+    expect(b.of("b")).toMatchObject({ poise: 0, broken: RULES.poise.brokenTurns - 1 });
+    b.do("b", "wait");
+    expect(amount()).toBe(RULES.poise.broken);
+  });
+  it("comes back in full after a few turns of its owner", () => {
+    const b = new Bout(duel({}, firm));
+    b.do("a", "hit"); b.do("b", "wait"); b.do("a", "hit");
+    const events = [];
+    while (b.of("b").broken > 0) events.push(...b.do(b.state.active!, "wait"));
+    expect(events).toContainEqual({ type: "poiseBack", target: "b", poise: 12 });
+    expect(b.of("b").poise).toBe(12);
+  });
+  it("gives health and chakra to whoever breaks it, and never more than full health", () => {
+    const b = new Bout(duel({}, firm));
+    b.do("a", "hit"); b.do("b", "hit");
+    const hurt = b.of("a").hp, events = b.do("a", "hit");
+    expect(events).toContainEqual({ type: "recover", target: "a", amount: 80, hp: hurt + 80, chakra: expect.any(Number) as number });
+    const c = new Bout(duel({}, { ...firm, poise: 6 }));
+    expect(c.do("a", "hit")).toContainEqual(expect.objectContaining({ type: "recover", amount: 0, hp: 1000 }));
+  });
+  it("suffers more from a great blow, a strong element, a resonance and an ultimate", () => {
+    const { hit: h, great, strong, resonance, ultimate } = RULES.poise;
+    const loss = (def: ReturnType<typeof move>, ring: "ember" | null = null) => {
+      const b = new Bout(duel({ actions: [def] }, { ...firm, poise: 500, elements: ["thorn"] }));
+      Object.assign(b.of("a"), { gauge: 100 }); Object.assign(b.of("b"), { ring });
+      const told = poiseDamage(b.setup, b.state, def, "b");
+      b.do("a", def.id);
+      expect(500 - b.of("b").poise).toBe(told);
+      return told;
+    };
+    expect(loss(HIT)).toBe(h);
+    expect(loss(move({ id: "x", power: RULES.poise.greatPower }))).toBe(h + great);
+    expect(loss(move({ id: "x", power: 50, element: "ember" }))).toBe(h + strong);
+    expect(loss(move({ id: "x", power: 50, element: "ember", effects: [{ type: "detonate" }] }), "ember")).toBe(h + strong + resonance);
+    expect(loss(move({ id: "x", power: 200, kind: "ultimate" }))).toBe(h + great + ultimate);
+  });
+});
+
+describe("the second wind", () => {
+  const rally = { name: "Up again", effects: [{ type: "shield" as const, percent: 50 }] };
+  it("comes once, at half health, with the whole stance and its effects", () => {
+    const b = new Bout(duel({}, { poise: 100, rally, stats: stats({ hp: 200 }) }));
+    expect(b.do("a", "hit").some((e) => e.type === "rally")).toBe(false);
+    b.do("b", "wait");
+    const events = b.do("a", "hit");
+    expect(events).toContainEqual({ type: "rally", target: "b", name: "Up again", poise: 100 });
+    expect(events).toContainEqual({ type: "shield", target: "b", shield: 50 });
+    expect(b.of("b")).toMatchObject({ rallied: true, poise: 100, broken: 0, shield: 50 });
+    b.do("b", "wait");
+    expect(b.do("a", "hit").some((e) => e.type === "rally")).toBe(false);
+  });
+  it("does not close an opening that somebody has fought for", () => {
+    const b = new Bout(duel({}, { poise: 6, rally, stats: stats({ hp: 160 }) }));
+    const events = b.do("a", "hit");
+    expect(events.map((e) => e.type)).toEqual(expect.arrayContaining(["poiseBreak", "rally"]));
+    expect(b.of("b").poise).toBe(0);
+    expect(b.of("b").broken).toBeGreaterThan(0);
+  });
+  it("leaves the other side a turn when it announces an attack", () => {
+    const blow = move({ id: "blow", kind: "heavy", power: 200 }), slow = move({ id: "slow", power: 100, time: 300 });
+    const b = new Bout(duel({ actions: [slow, WAIT] }, { actions: [HIT, blow], stats: stats({ hp: 200 }), rally: { name: "Now", effects: [{ type: "announce", action: "blow" }] } }));
+    b.do("a", "slow");
+    expect(b.of("b").announced).toBe("blow");
+    expect(b.state.active).toBe("a");
+    b.do("a", "wait");
+    expect(b.state.active).toBe("b");
+  });
+  it("does not wake the dead", () => {
+    const b = new Bout(duel({}, { rally, stats: stats({ hp: 90 }) }));
+    expect(b.do("a", "hit").map((e) => e.type)).not.toContain("rally");
+    expect(b.state.winner).toBe(0);
+  });
+});
+
+describe("combos", () => {
+  const one = move({ id: "one", power: 100 }), two = move({ id: "two", power: 100 }), three = move({ id: "three", power: 100 });
+  const run = (...ids: string[]) => {
+    const b = new Bout(duel({ actions: [one, two, three, WAIT], combo: true }, { stats: stats({ hp: 9000 }) }));
+    return ids.map((id) => { const e = b.do("a", id), hit = e.find((x) => x.type === "hit"); b.do("b", "wait"); return [hit?.amount ?? 0, b.of("a").combo]; });
+  };
+  it("grow with every new attack, and stop growing at five", () => {
+    expect(run("one", "two", "three", "one", "two", "three", "one")).toEqual([[100, 1], [106, 2], [112, 3], [118, 4], [124, 5], [130, 5], [130, 5]]);
+  });
+  it("start again when one of the last two attacks comes back", () => {
+    expect(run("one", "two", "one", "three")).toEqual([[100, 1], [106, 2], [100, 1], [106, 2]]);
+  });
+  it("survive a turn without an attack, but not a miss", () => {
+    expect(run("one", "wait", "two")).toEqual([[100, 1], [0, 1], [106, 2]]);
+    const b = new Bout(duel({ actions: [one, two], combo: true }));
+    b.do("a", "one"); b.do("b", "wait");
+    b.of("a").statuses.push({ id: "blind", turns: 3, amount: 100 });
+    expect(b.do("a", "two")).toContainEqual({ type: "combo", actor: "a", count: 0 });
+  });
+  it("are only for those who have trained", () => {
+    const b = new Bout(duel({ actions: [one, two] }));
+    b.do("a", "one"); b.do("b", "wait");
+    expect(b.do("a", "two").map((e) => e.type)).not.toContain("combo");
+  });
+});
+
+describe("answering a dodged attack", () => {
+  const dodge = move({ id: "dodge", kind: "guard", target: "self", effects: [{ type: "status", status: "evade", turns: 1, amount: 100, on: "self" }] });
+  it("hits back with half an attack, through shields first, and shakes the stance", () => {
+    const b = new Bout(duel({ actions: [dodge] }, { poise: 50 }));
+    b.do("a", "dodge");
+    Object.assign(b.of("b"), { shield: 10 });
+    const amount = Math.floor((RULES.counterPower * RULES.poise.firm) / 100);
+    expect(b.do("b", "hit")).toContainEqual({ type: "counter", source: "a", target: "b", amount, hp: 1000 - amount + 10, shield: 0 });
+    expect(b.of("b").poise).toBe(50 - RULES.poise.counter);
+    expect(b.of("a").hp).toBe(1000);
+  });
+  it("can end the fight", () => {
+    const b = new Bout(duel({ actions: [dodge] }, { stats: stats({ hp: 5 }) }));
+    b.do("a", "dodge"); b.do("b", "hit");
+    expect(b.state.winner).toBe(0);
+  });
+  it("does not happen when the attacker was only blind", () => {
+    const b = new Bout(duel({}));
+    b.of("a").statuses.push({ id: "blind", turns: 2, amount: 100 });
+    expect(b.do("a", "hit").map((e) => e.type)).not.toContain("counter");
   });
 });
 
@@ -268,7 +409,7 @@ describe("timeline", () => {
     let checked = 0;
     for (let seed = 0; seed < 300; seed++) {
       const rng = seededRng(seed);
-      const s = { mode: "pve" as const, fighters: [fighter({ id: "a", side: 0, actions, stats: stats({ speed: 80 + (seed % 50) }) }), fighter({ id: "b", side: 1, actions }), fighter({ id: "c", side: 1, actions, stats: stats({ speed: 123 }) })] };
+      const s = { mode: "pve" as const, fighters: [fighter({ id: "a", side: 0, actions, stats: stats({ speed: 80 + (seed % 50) }) }), fighter({ id: "b", side: 1, actions, poise: 20 }), fighter({ id: "c", side: 1, actions, stats: stats({ speed: 123 }) })] };
       let { state } = createBattle(s, rng);
       while (state.winner === null) {
         const options = legalActions(s, state), choice = options[rng.ai(state.seq) % options.length]!;

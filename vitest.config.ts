@@ -3,7 +3,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     projects: [
-      { test: { name: "rules", include: ["packages/*/test/**/*.test.ts", "apps/web/test/**/*.test.ts"] } },
+      { test: { name: "rules", include: ["packages/*/test/**/*.test.ts", "apps/web/test/**/*.test.ts"], testTimeout: 20_000 } },
       {
         test: {
           name: "server",

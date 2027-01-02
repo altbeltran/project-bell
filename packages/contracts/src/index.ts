@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { APPEARANCE, ATTRIBUTES, DISCIPLINES, MAX_ENHANCEMENT, POINT_LIMIT, SLOTS } from "@bell/content";
-import type { Appearance, AppearanceKey, Attribute, Character, OwnedItem } from "@bell/content";
+import { APPEARANCE, ATTRIBUTES, DISCIPLINES, FORMATS, MAX_ENHANCEMENT, PARTNERS, POINT_LIMIT, SLOTS, formatById } from "@bell/content";
+import type { Appearance, AppearanceKey, Attribute, Character, FormatId, OwnedItem } from "@bell/content";
 import { ELEMENTS } from "@bell/engine";
-import type { BattleEvent, BattleSetup, BattleState } from "@bell/engine";
+import type { BattleEvent, BattleSetup, BattleState, Outcome } from "@bell/engine";
 
 const id = z.string().min(1).max(64);
 
@@ -17,6 +17,10 @@ const Looks = z.strictObject(Object.fromEntries(Object.entries(APPEARANCE).map((
 
 export const CreateCharacter = z.strictObject({ name: CharacterName, discipline: z.enum(DISCIPLINES), element: z.enum(ELEMENTS), appearance: Looks });
 export type CreateCharacter = z.infer<typeof CreateCharacter>;
+
+/** The whole look at once. Whether each piece has been earned is for the server to know, so nothing here claims it. */
+export const ChangeLooks = z.strictObject({ appearance: Looks });
+export type ChangeLooks = z.infer<typeof ChangeLooks>;
 
 const points = z.int().min(0).max(POINT_LIMIT);
 /** The whole spread at once, so that spending and resetting are the same request. */
@@ -36,13 +40,26 @@ export type Enhance = z.infer<typeof Enhance>;
 export const AcceptMission = z.strictObject({ mission: id });
 export type AcceptMission = z.infer<typeof AcceptMission>;
 
-/** A practice fight at the Training Ground. */
-export const StartBattle = z.strictObject({
-  encounter: id,
+const style = {
   discipline: z.enum(DISCIPLINES),
   elements: z.tuple([z.enum(ELEMENTS), z.enum(ELEMENTS)]).refine(([a, b]) => a !== b, "Choose two different elements"),
-});
+};
+/** A practice fight at the Training Ground. */
+export const StartBattle = z.strictObject({ encounter: id, ...style });
 export type StartBattle = z.infer<typeof StartBattle>;
+
+const row = z.enum(["front", "back"]);
+/**
+ * A practice fight between two teams. Everybody but the player is played by the AI. The player arranges their own
+ * side, and the server finds the rivals. In a duel nobody has a row, so it is ignored there.
+ */
+export const StartTeamBattle = z.strictObject({
+  format: z.enum(FORMATS.map((f) => f.id) as [FormatId, ...FormatId[]]), ...style, row,
+  allies: z.array(z.strictObject({ partner: z.enum(PARTNERS), ...style, row })).max(4),
+}).refine((t) => t.allies.length === formatById(t.format)!.size - 1, "This format needs a different number of allies")
+  .refine((t) => new Set(t.allies.map((a) => a.partner)).size === t.allies.length, "Nobody can stand in two places")
+  .refine((t) => t.format === "1v1" || [t, ...t.allies].some((m) => m.row === "front"), "Somebody has to stand in front");
+export type StartTeamBattle = z.infer<typeof StartTeamBattle>;
 
 /** `turn` is the turn the player was looking at. If the fight has moved on, nothing happens. */
 export const TakeTurn = z.strictObject({ turn: z.int().min(0).max(10_000), action: id, target: id });
@@ -62,6 +79,8 @@ export interface Me {
   /** Side missions that will still pay double. */
   rested: number;
   record: { won: number; lost: number };
+  /** Pieces of the wardrobe that belong to the account, whatever the character has done. */
+  cosmetics: string[];
 }
 
 export interface Standing {
@@ -70,7 +89,7 @@ export interface Standing {
 }
 
 export interface BattleResult {
-  winner: 0 | 1;
+  winner: Outcome;
   reason: "fought" | "forfeit";
   /** Only for fights that belong to a mission. */
   mission?: {
@@ -85,8 +104,10 @@ export interface BattleResult {
 
 export interface BattleView {
   id: string;
-  /** A practice fight, or "mission/stage". */
+  /** A practice fight, "mission/stage", or a format such as "3v3". */
   encounter: string;
+  /** The fighter who is yours. Your side is always shown on the left, whichever it is. */
+  seat: string;
   turn: number;
   status: "active" | "finished";
   setup: BattleSetup;

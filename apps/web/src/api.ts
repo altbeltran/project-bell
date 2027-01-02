@@ -1,4 +1,4 @@
-import type { ApiErrorBody, BattleView, ChooseElement, CreateCharacter, Me, SetAttributes, StartBattle, TakeTurn, TurnResult, WearItem } from "@bell/contracts";
+import type { ApiErrorBody, BattleView, ChangeLooks, ChooseElement, CreateCharacter, Me, SetAttributes, StartBattle, StartTeamBattle, TakeTurn, TurnResult, WearItem } from "@bell/contracts";
 
 export class RequestFailed extends Error {
   readonly body: ApiErrorBody | null;
@@ -24,6 +24,7 @@ export const api = {
   session: () => call<Me>("POST", "/api/session"),
   me: () => call<Me>("GET", "/api/me"),
   create: (body: CreateCharacter) => call<Me>("POST", "/api/character", body),
+  looks: (body: ChangeLooks) => call<Me>("POST", "/api/character/appearance", body),
   attributes: (body: SetAttributes) => call<Me>("POST", "/api/character/attributes", body),
   element: (body: ChooseElement) => call<Me>("POST", "/api/character/element", body),
   wear: (body: WearItem) => call<Me>("POST", "/api/character/gear", body),
@@ -35,6 +36,7 @@ export const api = {
   current: () => call<{ battle: BattleView | null }>("GET", "/api/battles/current"),
   /** A practice fight. */
   start: (body: StartBattle) => call<TurnResult>("POST", "/api/battles", body),
+  startTeam: (body: StartTeamBattle) => call<TurnResult>("POST", "/api/battles/team", body),
   turn: (battle: string, body: TakeTurn) => call<TurnResult>("POST", `/api/battles/${battle}/turns`, body),
   forfeit: (battle: string) => call<BattleView>("POST", `/api/battles/${battle}/forfeit`),
 };

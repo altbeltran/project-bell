@@ -1,177 +1,539 @@
 /* ───────────── Battle screen ─────────────
-   Written for a phone on its side: panels and the action text lie over the scene. Larger windows follow below. */
+   The field fills the whole screen, seen from far back. Who you are lies at the top left, names stand under the feet, and everybody
+   runs along a slim bar at the bottom. On your own turn a ring of jutsu opens between the fighters, with four medallions below it.
+   Written for a phone on its side; larger windows follow below. */
 
-.battle { height: 100%; display: grid; grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr); overflow: hidden; user-select: none; -webkit-user-select: none; }
-.battle > * { grid-column: 1; }
+.battle {
+  /* The size of a tile and of a medallion, and the heights of everything that is stacked up from the bottom */
+  --t: min(2.9rem, 11.8cqh); --o: min(3rem, 12.2cqh); --strip: 0rem; --bar: calc(min(2.4rem, 9.6cqh) + env(safe-area-inset-bottom)); --rows: calc(var(--o) * 2 + 0.1rem); --top: 1.8rem;
+  --free: calc(100cqh - var(--strip) - var(--bar) - var(--rows) - var(--top) - 1.1rem);
+  --r: min(10.5rem, var(--free) / 2, 24cqh);
+  /* The card has the corner beside the medallions to itself */
+  --edge: calc(0.5rem + env(safe-area-inset-left)); --card-wide: min(27rem, 50cqw - var(--o) - var(--t) * 2 - 1.75rem - var(--edge));
+  position: relative; isolation: isolate; height: 100%; overflow: hidden; user-select: none; -webkit-user-select: none;
+}
 
-.timeline { display: flex; align-items: center; gap: 0.5rem; padding: 0 var(--right) 0 var(--left); background: var(--night); border-bottom: 1px solid var(--gold); }
-/* Turns that do not fit wrap onto a second line, which stays out of sight, so none is cut in half */
-.timeline ol { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; gap: 1rem 0.3rem; overflow: hidden; height: 2.4rem; padding-top: 3px; }
-.token { position: relative; flex: none; width: 1.8rem; height: 1.8rem; border: 2px solid var(--red); background: var(--panel); }
-.token .face { width: 100%; height: 100%; border-radius: 0; }
-.token.ally { border-color: var(--thorn); }
-.token.foe .face { transform: scaleX(-1); }
-.token i { position: absolute; right: -2px; bottom: -2px; padding: 0 0.2rem; font: 700 0.6875rem/1.2 "Zen Kaku Gothic New", sans-serif; background: var(--red); color: #fff; }
-.token.now { width: 2rem; height: 2rem; margin: 0 0.35rem 0 3px; box-shadow: 0 0 0 2px var(--night), 0 0 0 3px var(--gold); }
-.token.unsure { opacity: 0.6; border-style: dashed; }
-.token.return { opacity: 1; border: 2px solid var(--gold); box-shadow: 0 0 8px var(--gold); }
-.tools { display: flex; gap: 0.25rem; }
-
-.stage { position: relative; isolation: isolate; min-height: 0; overflow: hidden; background: #14122a; }
-.stage .canvas { position: absolute; inset: 0; }
+.stage { position: absolute; inset: 0; isolation: isolate; overflow: hidden; background: #6a4a4c; }
+/* Three painted layers. The stage moves the first and the last, so both are shown a little larger than the window */
+.stage .scene { object-position: 50% 32%; }
+.stage .far { transform: scale(1.04); will-change: transform; }
+/* A hit shakes the ground. As a layer of its own it is only moved then, and not painted again */
+.stage :is(.ground, .fire) { will-change: transform; }
+.stage .front { z-index: auto; transform: scale(1.06); will-change: transform; transition: opacity 0.14s; }
+/* A team stands up to the edges, where poles and walls close to the viewer would hide the last of them */
+.teams .stage .front { scale: 1.2; }
+.stage .front[data-aside], .stage:has(.front[data-aside]) .plates { opacity: 0; }
+/* Fire is never quite still, and lightning is only there for a moment */
+.stage .fire { animation: flicker 2.9s ease-in-out infinite; }
+.stage .storm { opacity: 0; animation: storm 13s linear 2s infinite; }
+@keyframes flicker { 0%, 100% { opacity: 0.72; } 14% { opacity: 1; } 23% { opacity: 0.6; } 41% { opacity: 0.9; } 52% { opacity: 0.66; } 70% { opacity: 1; } 84% { opacity: 0.56; } }
+@keyframes storm { 0% { opacity: 0; } 0.8% { opacity: 1; } 2.4% { opacity: 0.35; } 3.2% { opacity: 0.8; } 7.5%, 100% { opacity: 0; } }
+.stage .canvas { position: absolute; inset: 0; transition: opacity 0.35s; }
+[data-returning] .canvas { opacity: 0; }
 .stage canvas { display: block; }
-.stage .scene { object-position: 50% 84%; }
-.battle .stage { grid-row: 2; }
-.you, .enemies { z-index: 1; margin-top: 0.35rem; font-size: 0.8125rem; line-height: 1.25; }
-.you { position: relative; grid-row: 2; place-self: start; width: clamp(11.5rem, 30cqw, 16rem); margin-left: var(--left); display: grid; gap: 0.2rem; padding-left: 3.3rem !important; min-height: 3.4rem; align-content: center; padding: 0.3rem 0.5rem 0.4rem; background: rgb(16 14 25 / 0.82); border: 1px solid var(--rule); border-radius: 4px; pointer-events: none; }
-.you .face { position: absolute; left: 0.3rem; top: 0.35rem; width: 2.7rem; height: 2.7rem; border: 1px solid var(--thorn); }
-.vital { display: grid; grid-template-columns: 1fr auto; align-items: baseline; row-gap: 0.1rem; font-variant-numeric: tabular-nums; }
-.vital span { color: var(--muted); }
-.vital small { font-weight: 400; color: var(--muted); font-size: 0.75rem; }
-.vital .bar { grid-column: 1 / -1; }
+.stage .leaves { z-index: -1; }
 
-.enemies { position: absolute; inset: 0 var(--right) auto auto; display: flex; gap: 0.3rem; align-items: flex-start; pointer-events: none; }
-.enemy { border: 1px solid var(--rule); border-radius: 4px; pointer-events: auto; width: 8.1rem; min-width: 0; display: grid; gap: 0.2rem; align-content: start; text-align: left; padding: 0.3rem 0.45rem 0.4rem; background: rgb(16 14 25 / 0.82); border-color: var(--rule); }
-.enemies[data-count="1"] .enemy { width: clamp(12rem, 34cqw, 15rem); cursor: default; }
-.enemies[data-count="2"] .enemy { width: 11rem; }
-.enemy.aimed { border-color: var(--paper); box-shadow: 0 0 0 1px var(--paper); }
-.who { display: flex; align-items: center; gap: 0.3rem; min-width: 0; }
-.who b { min-width: 0; line-height: 1.15; overflow-wrap: normal; }
-.enemy:disabled { opacity: 0.65; }
-.enemy:disabled .face { filter: grayscale(1); }
-.who small { margin-left: auto; font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
-.who .face { width: 1.7rem; height: 1.7rem; transform: scaleX(-1); border: 1px solid var(--red); }
-.enemies[data-count="3"] .who b { font-size: 0.75rem; }
-.enemies[data-count="3"] .who .element { display: none; }
-.enemies[data-count="3"] .who .face { width: 1.4rem; height: 1.4rem; }
-.boss { display: flex; align-items: center; gap: 0.4rem; color: var(--muted); }
-.boss .bar { flex: 1; }
-.heat { white-space: nowrap; color: #ffb08a; }
-.heat i { font-style: normal; margin-left: 0.3rem; letter-spacing: 0.05em; }
-.threat { background: #7c2415; margin: 0.1rem -0.45rem -0.4rem; padding: 0.3rem 0.45rem; }
+/* Who you are: a round portrait on a wooden board */
+.you { pointer-events: none; grid-template-columns: 3.6rem minmax(0, 1fr); width: 14.4rem; }
+.you .round { position: relative; grid-row: 1 / 5; align-self: center; }
+.you .round .face { width: 3.5rem; height: 3.5rem; border: 2.5px solid var(--ink); border-radius: 50%; box-shadow: inset 0 0 0 2px var(--ink), 0 0 0 2.5px var(--brass), 0 0 0 4.5px var(--ink); }
+.you .round .lv { position: absolute; left: 50%; bottom: -0.35rem; translate: -50% 0; margin: 0; padding: 0.1rem 0.4rem 0.14rem; color: #fff6e0; background: linear-gradient(#e2472c, #a82630); border: 1.5px solid var(--ink); border-radius: 0.7rem; box-shadow: 0 0 0 1px var(--brass); }
+.you .lv small { font-size: 0.75em; margin-right: 0.12em; }
+.you .bar .fill { transition: scale 0.12s; }
+/* What you suffer and gain, in a tray at the top */
+.battle > .own-state { position: absolute; left: calc(14.8rem + env(safe-area-inset-left)); right: calc(9.4rem + env(safe-area-inset-right)); top: 0.2rem; display: flex; justify-content: center; pointer-events: none; }
+.own-state .conditions { padding: 0.15rem 0.25rem; background: rgb(43 22 40 / 0.66); border: 1.5px solid var(--ink); border-radius: 0.5rem; box-shadow: 0 0 0 1px #a06a42; justify-content: center; }
+.corner { position: absolute; z-index: 2; right: env(safe-area-inset-right); top: 0.2rem; }
+.corner .mark, .battle > .purse { display: none; }
+.tools { display: flex; gap: 0.35rem; padding: 0.05rem 0.45rem; }
+.tools .tool { width: 2.35rem; height: 2.35rem; color: #fff6e0; background: radial-gradient(circle at 60% 25%, #c98a50, #7d4627 60%, #4a2620); border: 2px solid var(--ink); border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--brass), 0 2px 0 var(--ink); }
+.tools .tool[aria-pressed="true"] { color: #ffd166; }
+.tools .caption { display: none; }
+.tool .line { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
 
 .conditions { display: flex; flex-wrap: wrap; gap: 0.2rem; }
 .conditions:empty { display: none; }
-.conditions li { display: inline-flex; align-items: center; gap: 0.2rem; font-size: 0.75rem; line-height: 1.2; padding: 0.1rem 0.35rem; border-radius: 2px; background: var(--raised); border-left: 3px solid var(--muted); }
-.conditions .bad { border-color: var(--red); }
-.conditions .good { border-color: var(--thorn); }
-.conditions .ringing { border-color: var(--gold); }
+.conditions li { display: inline-flex; align-items: center; gap: 0.2rem; font-size: 0.75rem; font-weight: 700; line-height: 1.2; padding: 0.1rem 0.45rem; border-radius: 1rem; background: #6d4a58; border: 1.5px solid var(--ink); }
+.conditions .bad { background: #a8323a; }
+.conditions .good { background: #3c7f3e; }
+.conditions .ringing { background: #7a5418; box-shadow: 0 0 6px #ffc13a; }
 
-.toast { position: absolute; z-index: 2; left: 50%; bottom: 2.2rem; transform: translateX(-50%); width: max-content; max-width: calc(100% - 1.5rem); padding: 0.4rem 0.8rem; background: rgb(16 14 25 / 0.92); border: 1px solid var(--gold); font-size: 0.875rem; }
+/* How many new attacks in a row have landed */
+.combo { position: absolute; left: calc(0.7rem + env(safe-area-inset-left)); top: 5rem; display: flex; align-items: center; gap: 0.3rem; margin: 0; pointer-events: none; font: 400 0.8125rem/1 var(--title); color: #fff3b0; text-shadow: 0 2px 0 var(--ink), 1.5px 0 0 var(--ink), -1.5px 0 0 var(--ink), 0 -1.5px 0 var(--ink), 1.5px 1.5px 0 var(--ink), -1.5px 1.5px 0 var(--ink); transform-origin: 0 50%; animation: combo 0.32s ease-out; }
+.combo b { font-size: 2.1rem; font-weight: 400; color: #ffb52e; }
+.combo small { display: block; margin-top: 0.15rem; font-size: 0.75rem; color: #fff; }
+@keyframes combo { 0% { transform: scale(1.9) rotate(-6deg); opacity: 0; } 60% { transform: scale(0.92); opacity: 1; } }
 
-.detail { grid-row: 2; align-self: end; z-index: 1; pointer-events: none; display: grid; grid-template-columns: auto 1fr; column-gap: 1rem; padding: 0.25rem var(--right) 0.3rem var(--left); background: rgb(16 14 25 / 0.86); font-size: 0.8125rem; line-height: 1.35; border-left: 3px solid var(--tint); }
-.detail.quiet { visibility: hidden; }
-.detail h2 { font-size: 1rem; line-height: 1.3; display: flex; align-items: baseline; gap: 0.35rem; }
-.detail h2 .element { align-self: center; }
-.detail h2 small { font: 400 0.8125rem "Zen Kaku Gothic New", sans-serif; color: var(--muted); margin-left: 0.4rem; }
-.detail .rule { grid-column: 1 / -1; }
-.forecast { grid-area: 1 / 2; align-self: center; text-align: right; color: var(--gold); }
-.detail .idle { grid-column: 1 / -1; text-align: center; color: var(--paper); }
+/* A jutsu is called out on a band of paper across the top */
+.call { position: absolute; inset: 0 0 auto; height: 2.7rem; display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding-left: 5rem; overflow: hidden; pointer-events: none; font-size: 1.05rem; font-weight: 700; color: #3b1c1e; background: linear-gradient(#fffdf4, #fbeccb); border-bottom: 2.5px solid var(--ink); box-shadow: inset 0 -4px 0 color-mix(in oklab, var(--tint, #b03a17) 55%, #fbeccb); animation: call 1.9s ease-out forwards; }
+.call > span { position: relative; white-space: nowrap; }
+.call b { font: 400 1.25em/1 var(--title); color: #7a1f16; }
+.call svg:first-child { position: absolute; left: 50%; top: 0; width: 100%; height: 100%; translate: -50% 0; fill: none; stroke: #d99a4a; stroke-width: 2.6; opacity: 0.4; }
+.call .element { position: relative; }
+.call.foe { background: linear-gradient(#fff4ee, #f7d2bd); }
+@keyframes call { 0% { transform: translateX(-30%); opacity: 0; } 9%, 80% { transform: none; opacity: 1; } 100% { transform: translateY(-40%); opacity: 0; } }
 
-/* Jutsu fill --half columns in two rows, then come strike and guard, then the ultimate */
-.actions { grid-row: 4; display: grid; grid-template-columns: repeat(var(--half), minmax(0, 11rem)) minmax(0, 11rem); grid-auto-columns: minmax(4.4rem, 0.8fr); justify-content: center; gap: 0.25rem; padding: 0.3rem var(--right) var(--bottom) var(--left); background: var(--ink); }
-.action { position: relative; min-height: 2.75rem; padding: 0.15rem 0.3rem; display: grid; grid-template-columns: 1.6rem minmax(0, 1fr); align-items: center; align-content: center; column-gap: 0.3rem; text-align: left; border-radius: 3px; background: linear-gradient(color-mix(in srgb, var(--tint) 16%, #221b38), #17122a); border: 1px solid var(--rule); border-bottom: 3px solid var(--tint); overflow: hidden; }
-.action.strike { grid-area: 1 / calc(var(--half) + 1); }
-.action.guard { grid-area: 2 / calc(var(--half) + 1); }
-.action.ultimate { grid-area: 1 / calc(var(--half) + 2) / 3; grid-template-columns: 1fr; justify-items: center; text-align: center; row-gap: 0.15rem; }
-.action.ultimate .jutsu-sign { width: 2rem; height: 2rem; }
-.action .jutsu-sign { position: relative; width: 1.55rem; height: 1.55rem; padding: 0; background: none; }
-.action[aria-disabled="true"] .jutsu-sign { opacity: 0.45; }
-.action .name { position: relative; grid-area: 1 / 2 / 3; min-width: 0; font-size: 0.75rem; font-weight: 700; line-height: 1.15; }
-.action.ultimate .name { grid-area: auto; }
-.action .cost { position: relative; justify-self: center; display: inline-flex; align-items: center; gap: 0.2rem; font-size: 0.75rem; line-height: 1; color: var(--muted); }
-.action[aria-disabled="true"] { cursor: default; background: var(--night); }
-.action[aria-disabled="true"] .name { color: #9e95b3; }
-.action.on { border-color: var(--paper); background: var(--raised); box-shadow: 0 0 0 1px var(--paper); }
-.action.resonant { box-shadow: inset 0 0 0 2px var(--gold), 0 0 12px rgb(217 164 65 / 0.55); }
-.action .bell { position: absolute; right: 0.35rem; bottom: 0.1rem; width: 1.05rem; height: 1.05rem; fill: var(--gold); }
-.action:has(.wait) .cost { visibility: hidden; }
-.action .wait { position: absolute; left: 0.95rem; bottom: 0.05rem; font: 700 1.25rem/1 var(--title); color: var(--paper); }
-.action .charge { position: absolute; inset: 0 auto 0 0; background: rgb(217 164 65 / 0.28); transition: width 0.3s; }
+/* Signs under the feet */
+.plates { position: absolute; inset: 0; pointer-events: none; }
+.name-sign { position: absolute; margin-top: 0.3rem; width: min(var(--room), 9rem); transform: translateX(-50%); display: grid; justify-items: center; gap: 0.1rem; color: #fff6e0; text-align: center; }
+button.name-sign { pointer-events: auto; }
+.name-sign::before { content: ""; position: absolute; inset: -0.3rem -0.2rem -0.2rem; border-radius: 0.6rem; }
+.name-sign.crowd { width: min(var(--room), 7rem); }
+.name-sign.great { width: min(var(--room) * 1.2, 13rem); }
+.who { display: flex; align-items: center; justify-content: center; gap: 0.25rem; }
+.who b { font: 400 0.75rem/1.1 var(--title); white-space: nowrap; text-shadow: 0 1.5px 0 var(--ink), 1.5px 0 0 var(--ink), -1.5px 0 0 var(--ink), 0 -1.5px 0 var(--ink), 1px 1px 0 var(--ink), -1px 1px 0 var(--ink); }
+.crowd .who b { font-size: 0.6875rem; }
+/* Whoever stands behind the others: the sign ends above the arrow over their head */
+.name-sign.over { margin-top: -1.05rem; transform: translate(-50%, -100%); }
+.over .threat { bottom: calc(100% + 0.5rem); }
+.name-sign .bar { width: 82%; }
+.great .bar { width: 100%; }
+/* A rim of brass around the bar, and the foe's element set into it like a stone */
+.name-sign .bar.hp { height: 0.5rem; box-shadow: 0 0 0 1px #c98a3c, 0 0 0 2px var(--ink), 0 2px 2px 1px rgb(43 22 40 / 0.45); }
+.gem { grid-area: 2 / 1; justify-self: start; align-self: center; position: relative; display: grid; place-items: center; width: 1rem; height: 1rem; margin-left: 5%; border-radius: 50%; background: radial-gradient(circle at 62% 28%, #6a4460, #2b1628 70%); border: 1.5px solid #e2a740; box-shadow: 0 0 0 1px var(--ink); font-size: 0.6rem; line-height: 1; }
+.gem .element { gap: 0; vertical-align: 0; color: color-mix(in oklab, var(--tint) 66%, #fff); }
+.great .gem { margin-left: -0.5rem; }
+.name-sign .left { display: none; grid-area: 2 / 1; align-self: center; position: relative; }
+.name-sign > .who { grid-area: 1 / 1; }
+.name-sign > .bar { grid-area: 2 / 1; align-self: center; }
+.name-sign > .stance { grid-area: 3 / 1; }
+.aimed .who b { color: #ffd166; }
+.aimed .bar.hp { box-shadow: 0 0 0 2px #ffd166, 0 0 0 3px var(--ink), 0 0 0.6rem 2px rgb(255 209 102 / 0.55); }
+.aimed .gem { border-color: #ffd166; }
+.fallen { opacity: 0.6; }
+/* Poise is the thin golden bar below. When it is gone, words take its place */
+.name-sign .stance { display: flex; align-items: center; justify-content: center; gap: 0.35rem; width: 74%; min-height: 0.7rem; font-size: 0.6875rem; font-weight: 700; line-height: 1; text-shadow: 0 0 3px var(--ink), 0 1px 1px var(--ink); }
+.name-sign.great .stance { width: 100%; }
+.stance .bar { flex: 1; width: auto; height: 0.4rem; }
+.great .stance .bar { height: 0.5rem; }
+.stance .ghost { background: repeating-linear-gradient(115deg, #7a2a1a 0 3px, transparent 3px 6px); }
+.giving .bar { animation: alarm 0.4s ease-in-out infinite alternate; box-shadow: 0 0 0 1.5px #fff3b0, 0 0 0.5rem 1px #ffc13a; }
+.reeling { padding: 0.08rem 0.5rem 0.12rem; white-space: nowrap; color: #3b1c1e; text-shadow: none; background: linear-gradient(#fff3b0, #ffc13a); border: 1.5px solid var(--ink); border-radius: 0.6rem; animation: alarm 0.5s ease-in-out infinite alternate; }
+.heat { display: inline-flex; align-items: center; gap: 0.15rem; }
+.heat i { width: 0.55rem; height: 0.7rem; border: 1.5px solid var(--ink); border-radius: 60% 40% 50% 50%; background: #5c3a3a; }
+.heat .on { background: linear-gradient(#ffe08a, #ff6a2a); }
+.name-sign .conditions { grid-area: 4 / 1; justify-content: center; width: max-content; max-width: 9.5rem; gap: 0.12rem; }
+.name-sign .conditions li { font-size: 0.6875rem; padding: 0 0.35rem; white-space: nowrap; }
+.threat { position: absolute; z-index: 1; bottom: calc(100% + min(var(--head) + 0.5rem, var(--feet) - 5.7rem)); left: 50%; translate: -50% 0; width: max-content; max-width: 15rem; padding: 0.2rem 0.7rem 0.25rem; font-size: 0.75rem; line-height: 1.2; background: linear-gradient(#e2472c, #a82630); border: 2px solid var(--ink); border-radius: 0.6rem; box-shadow: 0 0 0 1.5px #ffb03a; animation: alarm 0.7s ease-in-out infinite alternate; }
+.threat span { display: block; }
+.threat::after { content: ""; position: absolute; left: 50%; top: 100%; translate: -50% 0; border: 0.4rem solid transparent; border-top-color: #a82630; border-bottom: 0; }
+@keyframes alarm { to { filter: brightness(1.2); } }
+
+/* One of many. Small signs, close together: who it is, who plays them, and how they are */
+.name-sign.squad { width: min(var(--room), 5rem); margin-top: 0.35rem; gap: 0.06rem; }
+.squad .who { position: relative; z-index: 1; gap: 0.12rem; }
+.squad .who b { font-size: 0.6875rem; }
+.squad .who .sign { width: 0.7rem; height: 0.7rem; color: #cfe8ff; --tint: #cfe8ff; filter: drop-shadow(0 0 1px var(--ink)) drop-shadow(0 0 1px var(--ink)); }
+.squad.you { z-index: 1; }
+.squad.you .who b { color: #b9ffd8; }
+.name-sign.squad .bar { width: 88%; }
+.name-sign.squad .bar.hp { height: 0.42rem; }
+.squad .gem { width: 0.85rem; height: 0.85rem; margin-left: 0; font-size: 0.5rem; border-width: 1px; }
+.squad .conditions { position: absolute; top: 100%; margin-top: 0.1rem; }
+.squad .conditions li { font-size: 0.5625rem; padding: 0 0.25rem; }
+.pips { grid-area: 3 / 1; display: flex; gap: 0.15rem; height: 0.4rem; }
+.pips i { width: 0.4rem; height: 0.4rem; border-radius: 50%; border: 1px solid var(--ink); background: #e2553f; }
+.pips .good { background: #7ed957; }
+.pips .ringing { background: var(--tint); border-radius: 0; rotate: 45deg; }
+/* Without graphics: two lists, one on each side */
+.squad.listed { left: calc(4% + 2.7rem); top: calc(30cqh + var(--nth) * 10cqh); --room: 5rem; }
+.squad.listed.foe { left: calc(96% - 2.7rem); }
+.squad.fallen .bar, .squad.fallen .gem { display: none; }
+
+/* You lie on the ground, and your team fights on */
+.fallen-you { position: absolute; z-index: 2; left: 50%; bottom: calc(var(--strip) + var(--bar) + 1rem); translate: -50% 0; display: grid; justify-items: center; gap: 0.4rem; text-align: center; }
+.fallen-you p { padding: 0.2rem 0.9rem; font-size: 0.8125rem; font-weight: 700; color: #fff6e0; background: rgb(43 22 40 / 0.78); border-radius: 0.8rem; white-space: nowrap; }
+.fallen-you .button { min-height: 2.75rem; }
+
+.toast { position: absolute; z-index: 2; left: 50%; top: 0.2rem; transform: translateX(-50%); width: max-content; max-width: 48cqw; padding: 0.15rem 0.9rem 0.2rem; font-size: 0.8125rem; font-weight: 700; color: #3b1c1e; background: linear-gradient(#fff6dc, #f3daa6); border: 2px solid var(--ink); border-radius: 0.6rem; }
+
+/* ───────────── Your turn: the ring, and the medallions below it ───────────── */
+
+.choices { position: absolute; z-index: 1; inset: 0; pointer-events: none; transition: opacity 0.2s, visibility 0.2s; }
+.choices.away { opacity: 0; visibility: hidden; }
+.ring { position: absolute; left: 50%; top: calc(var(--top) + var(--free) / 2); transition: transform 0.3s cubic-bezier(0.3, 1.5, 0.6, 1); }
+.away .ring { transform: scale(0.5) rotate(-30deg); }
+.controls { position: absolute; inset: auto 0 calc(var(--strip) + var(--bar) + 0.3rem); height: var(--rows); display: flex; justify-content: center; align-items: center; gap: 0.6rem; transition: transform 0.25s ease-out; }
+.away .controls { transform: translateY(2rem); }
+.choices button { pointer-events: auto; }
+.choices.away button { pointer-events: none; }
+.ring .tile, .ring .socket { position: absolute; --x: 0.72; --y: 0.72; left: calc(var(--x) * var(--r) - var(--t) / 2); top: calc(var(--y) * var(--r) - var(--t) / 2); }
+.ring :is(.tile, .socket):is([style*="--i: 0"], [style*="--i:0"]) { --x: -0.72; --y: -0.72; }
+.ring :is(.tile, .socket):is([style*="--i: 1"], [style*="--i:1"]) { --y: -0.72; }
+.ring :is(.tile, .socket):is([style*="--i: 2"], [style*="--i:2"]) { --x: -0.72; }
+.great-seal { position: absolute; width: calc(var(--r) * 2); height: calc(var(--r) * 2); translate: -50% -50%; fill: color-mix(in oklab, var(--tint) 26%, rgb(24 10 40 / 0.4)); stroke: color-mix(in oklab, var(--tint) 45%, #fff); filter: drop-shadow(0 0 0.5rem var(--tint)); animation: turn-seal 40s linear infinite; }
+.great-seal circle:first-child { stroke-width: 2.6; }
+.great-seal .line { fill: none; stroke-width: 1.2; opacity: 0.8; }
+.great-seal g { stroke-width: 1.8; fill: color-mix(in oklab, var(--tint) 45%, #fff); }
+@keyframes turn-seal { to { transform: rotate(1turn); } }
+
+.tiles { display: flex; gap: 0.35rem; }
+/* Attack and Dodge, and Charge and Run below them */
+.orbs { display: grid; grid-template-columns: auto auto; gap: 0.1rem 0.3rem; }
+.action { position: relative; display: grid; justify-items: center; width: var(--t); color: #fff6e0; }
+.pane { position: relative; display: grid; place-items: center; width: var(--t); height: var(--t); overflow: hidden; transition: transform 0.12s; }
+.tile, .ring { --ember: #f2571f; --thorn: #1fa562; --stone: #b07b3c; --storm: #7a55ee; --tide: #1b8fd0; }
+.tile .pane, .socket { border: 1px solid transparent; border-image: url("/art/frames/plate.svg") 24 / calc(var(--t) * 0.2) stretch; }
+.tile .pane { background: radial-gradient(circle at 60% 25%, color-mix(in oklab, var(--tint) 72%, #ffe9b0), color-mix(in oklab, var(--tint) 88%, #3a1530) 55%, color-mix(in oklab, var(--tint) 45%, #2b1024)); }
+.socket { width: var(--t); height: var(--t); background: rgb(43 22 40 / 0.55); opacity: 0.6; }
+.orb { --t: var(--o); }
+.orb .pane, .core .pane { border-radius: 50%; background: radial-gradient(circle at 60% 25%, #e58a4a, #a8472c 55%, #6a2430); border: 2px solid var(--ink); box-shadow: 0 2px 0 var(--ink); --hole: #7a2a2c; }
+.orb .pane::after, .core .pane::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 2.5px var(--brass), inset 0 0 0 4px rgb(43 22 40 / 0.6); }
+.orb { --glow: #ffcf5a; }
+.orb .sign { --tint: var(--glow); }
+.orb.strike .pane { background: radial-gradient(circle at 50% 38%, #ef6a45, #a32a28 60%, #5c1626); }
+.orb.guard .pane { --glow: #7fd0a4; --hole: #16423c; background: radial-gradient(circle at 50% 38%, #3f9d82, #1f5f5c 60%, #123a40); }
+.orb.charge .pane { --glow: #45b9ff; --hole: #123a72; background: radial-gradient(circle at 50% 38%, #3f7fd8, #23409c 60%, #17235e); }
+.orb.run .pane { background: radial-gradient(circle at 50% 38%, #c99a55, #7d5230 60%, #48291f); }
+.action .sign { position: relative; width: 68%; height: 68%; padding: 0; border: 0; box-shadow: none; background: none; }
+.orb .sign { width: 66%; height: 66%; translate: 0 -5%; }
+.orb .sign path { filter: drop-shadow(0 1.2px 0 rgb(43 22 40 / 0.7)); }
+
+/* The great jutsu is the seal itself. It fills with light as the fight goes on */
+.core { --s: calc(min(var(--r) * 2 - var(--t) * 1.4 - 0.7rem, var(--r) * 1.12)); position: absolute; width: var(--s); height: var(--s); left: calc(var(--s) / -2); top: calc(var(--s) / -2); }
+.core .pane { width: 100%; height: 100%; background: radial-gradient(circle, #6a3a5c, #35182f 75%); }
+.core .sign { width: 56%; height: 56%; }
+.core.shut { display: grid; place-items: center; border-radius: 50%; background: rgb(24 10 40 / 0.5); border: 2px solid var(--ink); opacity: 0.7; }
+.core.shut .sign { width: 50%; height: 50%; opacity: 0.5; }
+.action .charge { position: absolute; inset: auto 0 0 0; background: linear-gradient(color-mix(in oklab, var(--tint) 40%, #fff2b8), var(--tint)); transition: height 0.3s; }
+.ultimate:not([aria-disabled="true"]) .pane { animation: shine 0.9s ease-in-out infinite alternate; }
+@keyframes shine { from { box-shadow: 0 0 0.6rem 0.1rem var(--tint); } to { box-shadow: 0 0 1.4rem 0.5rem color-mix(in oklab, var(--tint) 55%, #fff2b8); } }
+.action .name { display: none; }
+.orb .name { display: block; position: absolute; left: 50%; bottom: -0.12rem; translate: -50% 0; font: 400 0.8125rem/1 var(--title); white-space: nowrap; text-shadow: 0 1.5px 0 var(--ink), 1.5px 0 0 var(--ink), -1.5px 0 0 var(--ink), 0 -1.5px 0 var(--ink), 1px 1px 0 var(--ink), -1px 1px 0 var(--ink), 1px -1px 0 var(--ink), -1px -1px 0 var(--ink); }
+.action.orb .cost { top: 0.22rem; right: -0.5rem; }
+.action .cost { position: absolute; right: -0.05rem; top: calc(var(--t) - 0.95rem); display: inline-flex; align-items: center; gap: 0.1rem; padding: 0.1rem 0.25rem; font: 900 0.6875rem/1 var(--plain); color: #fff3d2; background: #3d2026; border: 1.5px solid var(--ink); border-radius: 0.5rem; }
+.core .cost { top: auto; bottom: -0.3rem; right: 50%; translate: 50% 0; }
+.cost .element { color: color-mix(in oklab, var(--tint) 45%, #fff); }
+.cost .element svg { width: 0.65rem; height: 0.65rem; }
+.action[aria-disabled="true"] { cursor: default; }
+.action[aria-disabled="true"] .pane { filter: saturate(0.25) brightness(0.62); }
+.action.ultimate[aria-disabled="true"] .pane { filter: saturate(0.85) brightness(0.85); }
+.run:disabled { opacity: 0.5; }
+.tile.on .pane { border-image-source: url("/art/frames/plate-on.svg"); }
+.orb.on .pane, .core.on .pane { box-shadow: 0 0 0 3px #ffd166; }
+.on:not([aria-disabled="true"]) .pane { transform: translateY(-3px) scale(1.05); }
+.resonant .pane { box-shadow: 0 0 0.7rem 0.2rem rgb(255 193 58 / 0.9); }
+/* Used lately: once more, and the combo is over */
+.action .again { position: absolute; left: -0.3rem; top: calc(var(--t) - 0.95rem); width: 1.15rem; height: 1.15rem; padding: 0.12rem; fill: none; stroke: #fff6e0; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; background: #a8323a; border: 1.5px solid var(--ink); border-radius: 50%; }
+.orb .again { top: calc(var(--o) - 1.1rem); }
+.action .bell { position: absolute; left: -0.15rem; top: -0.3rem; width: 1.2rem; height: 1.2rem; fill: #ffd166; stroke: var(--ink); stroke-width: 2.5; paint-order: stroke; animation: toll 0.5s ease-in-out infinite alternate; transform-origin: 50% 0; }
+.action .wait { position: absolute; top: 0; left: 0; width: var(--t); height: var(--t); display: grid; place-items: center; font: 400 calc(var(--t) * 0.55)/1 var(--title); color: #fff3d2; text-shadow: 0 0 3px var(--ink), 0 2px 0 var(--ink), 2px 0 0 var(--ink), -2px 0 0 var(--ink), 0 -2px 0 var(--ink); }
+/* After the first tap the button itself says what the second one does */
+.use { position: absolute; z-index: 1; left: calc(var(--t) / 2); top: -0.75rem; translate: -50% 0; padding: 0.12rem 0.5rem 0.16rem; font: 400 0.75rem/1 var(--title); color: #3b1c1e; background: linear-gradient(#fff3b0, #ffc13a); border: 1.5px solid var(--ink); border-radius: 0.6rem; animation: call-you 0.5s ease-in-out infinite alternate; }
+.core .use { left: 50%; top: -0.4rem; }
 .action kbd { display: none; }
 
-@container game (max-width: 699px) {
-  .action:not(.ultimate) .cost .element { display: none; }
-  .enemies[data-count="3"] .enemy { width: 7rem; }
-  .enemies[data-count="3"] .enemy:disabled .face { display: none; }
-}
+/* What an action does, on a card of paper beside the medallions */
+.deck { position: absolute; z-index: 1; inset: auto 0 var(--strip); pointer-events: none; }
+.detail { position: absolute; left: var(--edge); bottom: calc(var(--bar) + 0.2rem); width: var(--card-wide); }
+.detail.quiet { visibility: hidden; }
+.idle { width: fit-content; padding: 0.3rem 0.9rem 0.35rem; font-size: 0.8125rem; font-weight: 700; line-height: 1.35; background: rgb(43 22 40 / 0.78); border-radius: 0.8rem; }
+.about { display: grid; grid-template-columns: auto 1fr; column-gap: 0.6rem; align-items: baseline; --soft: #76513f; --accent: #b03a17; --ember: #cf4416; --thorn: #25814c; --stone: #86663a; --storm: #6b4bc4; --tide: #17779a; padding: 0.2rem 0.65rem 0.25rem; font-size: 0.75rem; line-height: 1.25; color: #3b1c1e; background: linear-gradient(#fffdf6, #fbeccb); border: 2px solid var(--ink); border-radius: 0.5rem; box-shadow: inset 0 0 0 1.5px #d9a860, 0 3px 0 rgb(43 22 40 / 0.35); }
+/* The card carries the colour of its element down its left side, like a painted spine */
+.about { position: absolute; padding-left: 0.95rem; }
+.about::before { content: ""; position: absolute; inset: 0.2rem auto 0.2rem 0.22rem; width: 0.3rem; border-radius: 0.2rem; background: linear-gradient(var(--tint), color-mix(in srgb, var(--tint), #2b1628 34%)); }
+.about h2 { font-size: 0.875rem; line-height: 1.2; display: flex; align-items: baseline; gap: 0.35rem; }
+.about h2 .element { align-self: center; }
+.about h2 small { display: none; }
+.about .rule { grid-area: 2 / 1 / 3 / 3; }
+.about .pace { display: none; }
+/* On a phone only the number, beside the name. The bell on the tile, the ring on the ground and your face on the bar say the rest */
+.forecast { text-align: right; font-weight: 700; color: var(--accent); white-space: nowrap; }
+.forecast span { display: none; }
+.forecast b { font-weight: 900; }
+.forecast :is(i, em) { font-style: normal; }
 
-@container game (max-width: 599px) {
-  .action:not(.ultimate) { grid-template-columns: 1.4rem minmax(0, 1fr); column-gap: 0.2rem; padding-inline: 0.2rem; }
-  .action .jutsu-sign { width: 1.4rem; height: 1.4rem; }
-  .action .name { font-size: 0.6875rem; letter-spacing: -0.02em; }
-}
+/* ───────────── Turns: everybody runs along one bar, and whoever reaches the end acts ───────────── */
 
-@container game (min-width: 900px) and (min-height: 561px) {
-  .timeline { padding: 0.4rem 1rem; }
-  .timeline ol { height: 2.9rem; }
-  .timeline .token { width: 2.4rem; height: 2.4rem; }
-  .timeline .token.now { width: 2.7rem; height: 2.7rem; }
-  .you, .enemies { margin-top: 0.75rem; font-size: 0.875rem; }
-  .you { width: 23rem; margin-left: 1rem; gap: 0.4rem; padding: 0.6rem 0.75rem 0.75rem; padding-left: 6.2rem !important; min-height: 6.2rem; }
-  .you .face { left: 0.6rem; top: 0.6rem; width: 5rem; height: 5rem; }
-  .who .face, .enemies[data-count] .who .face { width: 2.4rem; height: 2.4rem; }
-  .bar.hp, .bar.chakra { height: 0.6rem; }
-  .enemies { right: 1rem; gap: 0.6rem; }
-  .enemy { width: 12rem; padding: 0.5rem 0.6rem 0.6rem; }
-  .enemies[data-count="1"] .enemy { width: 20rem; }
-  .enemies[data-count="2"] .enemy { width: 16rem; }
-  .enemies[data-count] .who b { font-size: 0.875rem; }
-  .threat { margin: 0.1rem -0.6rem -0.6rem; padding: 0.4rem 0.6rem; }
-  .toast { bottom: 0.75rem; }
-  .detail, .detail.quiet { grid-row: 3; visibility: visible; height: 4.2rem; align-content: center; padding: 0.4rem 1rem; background: var(--night); border-top: 1px solid var(--gold); font-size: 0.9375rem; }
-  .actions { grid-template: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 8.5rem); justify-content: center; gap: 0.4rem; padding: 0.5rem 1rem 1rem; }
-  .actions .action { grid-area: auto; min-height: 6rem; padding: 0.45rem 0.5rem; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; text-align: left; }
-  .actions .action .name { font-size: 0.875rem; }
-  .action .jutsu-sign, .action.ultimate .jutsu-sign { width: 2.3rem; height: 2.3rem; }
-  .action:has(.wait) .cost { visibility: visible; }
-  .action .wait { left: auto; right: 0.35rem; bottom: 0.3rem; }
-  .action .bell { right: 0.3rem; bottom: 0.25rem; width: 1.15rem; height: 1.15rem; }
-  @media (hover: hover) {
-    .action kbd { display: block; position: absolute; right: 0.4rem; bottom: 0.3rem; font: 400 0.75rem "Zen Kaku Gothic New", sans-serif; color: var(--muted); }
-    .action .wait, .action .bell { right: 1.4rem; bottom: 0.25rem; }
-  }
-}
-
+.action-bar { position: absolute; left: 50%; bottom: 0; width: min(66cqw, 64rem); height: var(--bar); translate: -50% 0; display: flex; align-items: flex-end; padding-bottom: calc(0.5rem + env(safe-area-inset-bottom)); --rail: 0.55rem; --tall: calc(var(--bar) * 0.92 - env(safe-area-inset-bottom)); }
+.start { position: relative; z-index: 1; flex: none; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; margin-bottom: calc(var(--rail) / 2 - 0.75rem); color: #7a3514; background: radial-gradient(circle at 40% 28%, #fff0b0, #f2b63c 55%, #b9701c); border: 2px solid var(--ink); border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgb(255 246 214 / 0.7), 0 1.5px 0 var(--ink); --tint: #7a3514; }
+.start .sign { width: 66%; height: 66%; }
+.track { position: relative; flex: 1; height: 100%; }
+.track::before { content: ""; position: absolute; inset: auto -0.7rem 0 -0.5rem; height: var(--rail); background: linear-gradient(rgb(255 255 255 / 0.5), transparent 45%), linear-gradient(90deg, #2c2a9e, #4a3ee6 50%, #9a45dc 82%, #ff8a3a); border: 2px solid var(--ink); border-radius: 1rem; box-shadow: 0 0 0 1.5px var(--brass), 0 0 0 3px var(--ink); }
+/* Moved and not placed anew: otherwise the browser would paint every face again in every frame */
+.token { position: absolute; z-index: 1; right: 0; bottom: 0.1rem; width: calc(var(--tall) * 0.72); height: var(--tall); will-change: translate; transition: translate 0.34s cubic-bezier(0.35, 0, 0.6, 1); animation: appear-small 0.25s ease-out; }
+@keyframes appear-small { from { opacity: 0; transform: scale(0.4); } }
+.token > .person, .token > .beast { position: absolute; left: 50%; bottom: 0; translate: -50% 0; height: 100%; max-width: none; filter: drop-shadow(0 0 1px #fff6e0) drop-shadow(0 0 1px #fff6e0); }
+.token > .beast { transform-origin: 50% 100%; }
+.runs .nearLeg, .runs .farLeg { animation: run 0.2s ease-in-out infinite alternate paused; transform-origin: 50% 49%; }
+.runs .farLeg { animation-direction: alternate-reverse; }
+.runs .torso, .runs .head, .runs .arm, .runs .farArm { rotate: 5deg; }
+@keyframes run { from { transform: rotate(-24deg); } to { transform: rotate(24deg); } }
+.beast { animation: bound 0.18s ease-in-out infinite alternate paused; }
+@keyframes bound { to { transform: translateY(-3px) rotate(2deg); } }
+.racing :is(.nearLeg, .farLeg, .beast) { animation-play-state: running; }
+.token i { position: absolute; right: -2px; bottom: 0; min-width: 0.9rem; text-align: center; padding: 0 0.12rem; border-radius: 0.5rem; font: 900 0.625rem/1.25 var(--plain); background: #e2331f; border: 1.5px solid var(--ink); color: #fff; }
+.token.now { z-index: 2; }
+.token.now::before { content: ""; position: absolute; left: 50%; bottom: -0.15rem; translate: -50% 0; width: 120%; height: 0.6rem; border-radius: 50%; background: rgb(255 209 102 / 0.9); box-shadow: 0 0 8px 3px #ffd166; }
+/* In a team fight, faces on coins. Green are yours, and red are theirs */
+.token.coin { width: calc(var(--tall) * 0.78); }
+.coin .face { position: absolute; left: 50%; bottom: 0.12rem; translate: -50% 0; width: calc(var(--tall) * 0.74); height: calc(var(--tall) * 0.74); border-radius: 50%; border: 1.5px solid #e2472c; background: #5a2a2c; box-shadow: 0 0 0 1.5px var(--ink); }
+.coin.ally .face { border-color: #7ed957; background: #2c4a34; }
+.coin.mine .face { border-color: #ffd166; background: #5a4424; }
+.coin.mine { z-index: 1; }
+/* Where you would stand after the action you are looking at */
+.token.again { z-index: 4; }
+.again .face { position: absolute; left: 50%; bottom: 0.15rem; translate: -50% 0; width: calc(var(--tall) * 0.74); height: calc(var(--tall) * 0.74); border-radius: 50%; border: 1.5px solid #ffd166; box-shadow: 0 0 0 1.5px var(--ink), 0 0 8px 2px #ffd166; }
+/* A splash of ink, which burns once the turn is yours */
+.finish { position: relative; z-index: 2; flex: none; display: grid; place-items: center; width: 6.4rem; height: calc(var(--tall) * 0.98); margin: 0 0 -0.12rem -0.2rem; }
+.finish svg { position: absolute; inset: -0.1rem -0.2rem; width: calc(100% + 0.4rem); height: calc(100% + 0.2rem); fill: #1d1020; stroke: rgb(255 246 224 / 0.35); stroke-width: 1.5; overflow: visible; }
+.finish b { position: relative; rotate: -4deg; font: 400 1.15rem/1 var(--title); color: #f6ead0; text-shadow: 0 2px 0 #000; }
+.finish.yours svg { fill: #b3221c; stroke: #ffd166; }
+.finish.yours b { color: #ffe08a; text-shadow: 0 2px 0 var(--ink), 1.5px 0 0 var(--ink), -1.5px 0 0 var(--ink), 0 -1.5px 0 var(--ink); animation: call-you 0.5s ease-in-out infinite alternate; }
+@keyframes call-you { to { transform: scale(1.12); } }
 
 /* ───────────── Fight log ───────────── */
 
-.log { position: absolute; z-index: 3; inset: 0.3rem var(--right) 2rem auto; width: min(22rem, 60cqw); display: grid; grid-template-rows: auto minmax(0, 1fr); font-size: 0.8125rem; line-height: 1.4; user-select: text; }
-.log header { display: flex; justify-content: space-between; align-items: center; }
-.log .tool { font-size: 1.4rem; margin: -0.5rem -0.5rem -0.4rem 0; }
-.log li { padding: 0.2rem 0 0.2rem 0.5rem; margin-bottom: 0.2rem; border-left: 3px solid var(--rule); }
-.log .ally { border-color: var(--thorn); }
-.log .foe { border-color: var(--red); }
-.log .end { padding: 0; margin: 0; border: 0; }
+.log { position: absolute; z-index: 2; top: 2.9rem; right: calc(0.3rem + env(safe-area-inset-right)); width: min(20rem, 44cqw); height: min(9rem, 38cqh); padding: 0.45rem 0.3rem 0.45rem 0.6rem; font-size: 0.75rem; line-height: 1.4; color: #fff6e0; background: rgb(43 22 40 / 0.84); border: 1.5px solid var(--ink); border-radius: 0.5rem; box-shadow: 0 0 0 1px #a06a42; user-select: text; }
+.log ol { height: 100%; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #a06a42 transparent; }
+.log li { padding: 0.08rem 0; }
+.log .ally b { color: #b9ec8c; }
+.log .foe b { color: #ffa48f; }
+.log .end { padding: 0; }
+
+/* ───────────── Before the fight: both sides on white paper ───────────── */
+
+.versus { position: absolute; z-index: 5; inset: 0; display: grid; grid-template-columns: 1fr auto 1fr; align-items: stretch; padding-block: 12cqh; overflow: hidden; background: linear-gradient(#160b18 12%, #fffdf6 12% 88%, #160b18 88%); cursor: pointer; animation: appear 0.2s; }
+.versus::before, .versus::after { content: ""; position: absolute; inset-inline: 0; height: 4px; background: var(--brass); }
+.versus::before { top: calc(12cqh - 7px); }
+.versus::after { bottom: calc(12cqh - 7px); }
+.versus strong { position: relative; z-index: 2; align-self: center; font: 400 min(9rem, 27cqh)/1 var(--title); color: #e2472c; -webkit-text-stroke: 0.09em var(--ink); paint-order: stroke; text-shadow: 0 0.06em 0 var(--ink); animation: land 0.45s 0.35s ease-out backwards; }
+.team { position: relative; min-width: 0; clip-path: inset(0 -100cqw); }
+.team .toll { position: absolute; left: 50%; top: 50%; height: 118%; translate: -50% -50%; fill: none; stroke: #e0a040; stroke-linecap: round; opacity: 0.9; }
+.team.foe .toll { stroke: #c9693a; scale: -1 1; }
+.toll circle { transform-box: view-box; }
+.team .fighter { position: absolute; bottom: -1.5%; height: 98%; left: calc(50% + (var(--i) - (var(--of) - 1) / 2) * min(24cqh, 11cqw)); translate: -50% 0; display: flex; align-items: flex-end; }
+.team.ally .fighter { animation: from-left 0.45s ease-out; }
+.team.foe .fighter { animation: from-right 0.45s ease-out; animation-delay: calc(var(--i) * 0.08s); animation-fill-mode: backwards; }
+.team .fighter > .person { height: 100%; }
+.team.foe .fighter > .person { transform: scaleX(-1); }
+.team .fighter > img { height: calc(92% * min(var(--size, 1), 1.12)); transform: scaleX(-1); }
+.team p { position: absolute; z-index: 1; inset: auto 0 0.4rem; text-align: center; font: 400 min(2.1rem, 7cqh)/1.15 var(--title); color: #fff6e0; text-shadow: 0 2px 0 var(--ink), 2px 0 0 var(--ink), -2px 0 0 var(--ink), 0 -2px 0 var(--ink), 1.5px 1.5px 0 var(--ink), -1.5px 1.5px 0 var(--ink); }
+/* A whole team: every second one stands a step back, and you are in front of them all */
+.many .fighter { height: 82%; left: calc(50% + (var(--i) - (var(--of) - 1) / 2) * min(26cqh, 38cqw / var(--of))); }
+.many .fighter:nth-child(odd) { height: 74%; bottom: 13%; z-index: -1; }
+.many .fighter.mine { z-index: 1; height: 90%; bottom: -1.5%; }
+.many { isolation: isolate; }
+.many .toll { z-index: -2; }
+.team p small { display: block; margin-top: 0.1em; font: 700 min(0.95rem, 3.6cqh)/1.25 var(--plain); text-shadow: 0 0 3px var(--ink), 0 1px 1px var(--ink), 0 0 2px var(--ink), 0 0 2px var(--ink); }
+.versus .where { position: absolute; inset: auto 0 0; height: 12cqh; display: grid; place-items: center; font: 400 min(1.3rem, 6cqh)/1 var(--title); color: #ffd166; }
+@keyframes appear { from { opacity: 0; } }
+@keyframes from-left { from { transform: translateX(-60cqw); } }
+@keyframes from-right { from { transform: translateX(60cqw); } }
+
+/* While a great jutsu is called, nothing else can be seen */
+.battle > :not(.stage), .plates { transition: opacity 0.2s; }
+.battle[data-night] > :not(.stage, .call, dialog), .battle[data-night] .plates { opacity: 0; }
+
+/* On a phone your team stands where the advice would lie, so it moves to the top, between the board and the buttons */
+@container game (max-width: 700px) or (max-height: 500px) {
+  .teams .detail:not(.about) { left: 53%; top: 0.2rem; bottom: auto; width: 38cqw; translate: -50% 0; }
+  .teams .idle { margin-inline: auto; text-align: center; padding: 0.15rem 0.6rem 0.2rem; line-height: 1.2; }
+  .teams:has(.toast) .idle { visibility: hidden; }
+}
+
+/* The smallest phones */
+@container game (max-width: 700px) {
+  .you { width: 12rem; }
+  .battle > .own-state { left: 12.3rem; right: 8.6rem; }
+  .tools { gap: 0.2rem; padding-inline: 0.25rem; }
+  .about { font-size: 0.6875rem; line-height: 1.25; padding-inline: 0.5rem; }
+  /* Too narrow for both. The number already counts whether the element is strong or weak */
+  .forecast :is(i, em) { display: none; }
+  .idle { font-size: 0.6875rem; padding-inline: 0.7rem; }
+  .orbs { column-gap: 0.55rem; }
+  /* The board at the top says the same, and the card needs the room */
+  div.name-sign:not(.squad) { display: none; }
+  .orb .name { font-size: 0.6875rem; }
+  .action-bar { --tall: calc(var(--bar) * 0.9); }
+  .about h2 { font-size: 0.8125rem; }
+  .crowd .who b { font-size: 0.5625rem; }
+  .name-sign.great { width: min(var(--room), 8.5rem); }
+  .name-sign .stance { font-size: 0.5625rem; }
+  .toast { left: 53%; max-width: 38cqw; padding-inline: 0.6rem; font-size: 0.6875rem; }
+}
+@container game (min-width: 900px) and (min-height: 561px) {
+  .battle { --t: min(4.5rem, 9.2cqh); --o: min(4.6rem, 9.4cqh); --strip: 2.9rem; --bar: min(3.9rem, 8cqh); --rows: calc(var(--o) * 2 + 0.3rem); --top: 3rem; --edge: 1rem; --card-wide: min(27rem, 50cqw - var(--o) - var(--t) * 2 - 4.6rem); }
+  .you { width: 24rem; grid-template-columns: 6.2rem minmax(0, 1fr); }
+  .you .round .face { width: 6rem; height: 6rem; border-width: 3px; box-shadow: 0 0 0 4px var(--brass), 0 0 0 7px var(--ink); }
+  .you .round .lv { font-size: 1.05rem; padding: 0.15rem 0.6rem 0.2rem; border-width: 2px; }
+  .battle > .own-state { left: 24.6rem; right: 12rem; top: 0.5rem; }
+  .own-state .conditions { gap: 0.35rem; padding: 0.3rem 0.5rem; }
+  .own-state .conditions li { font-size: 0.875rem; padding: 0.15rem 0.7rem; }
+  .battle > .purse { display: flex; font-size: 1.15rem; padding: 0.55rem 1.1rem 0.6rem; }
+  .corner { inset: auto 0 0; height: var(--strip); display: flex; align-items: center; justify-content: space-between; padding: 0 1rem; background: linear-gradient(#a8693a, #7d4627 30%, #55301f); border-top: 2px solid var(--ink); box-shadow: inset 0 2px 0 #d99a5a; }
+  .corner .mark { display: block; align-self: end; height: 3.6rem; margin-bottom: 0.2rem; }
+  .tools { gap: 1.1rem; padding: 0; }
+  .tools .tool { display: flex; align-items: center; justify-content: flex-start; gap: 0.45rem; width: auto; height: 2.3rem; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; font-size: 0.9375rem; }
+  .tools .tool > :first-child { display: grid; place-items: center; box-sizing: border-box; width: 2.2rem; height: 2.2rem; padding: 0.35rem; font-size: 0.875rem; background: radial-gradient(circle at 60% 25%, #e58a4a, #a8472c 60%, #6a2430); border: 2px solid var(--ink); border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--brass); }
+  .tools .caption { display: inline; margin: 0; font-size: 1rem; text-shadow: 0 1.5px 0 var(--ink); }
+  .call { height: 3.9rem; font-size: 1.55rem; border-bottom-width: 3px; }
+  .log { top: 3.8rem; right: 0.6rem; width: 21rem; height: min(12rem, 26cqh); padding: 0.6rem 0.5rem 0.6rem 0.8rem; font-size: 0.875rem; }
+  .name-sign { margin-top: 0.5rem; width: min(var(--room) * 0.84, 13rem); gap: 0.2rem; }
+  .name-sign.crowd { width: min(var(--room) * 0.92, 10.5rem); }
+  .name-sign.great { width: min(var(--room), 15rem); }
+  .who { gap: 0.4rem; }
+  .battle .ai { font-size: 0.6875rem; padding-inline: 0.25rem; border-radius: 0.25rem; }
+  .name-sign.squad { width: min(var(--room), 8rem); margin-top: 0.8rem; gap: 0.1rem; }
+  .squad .who b { font-size: 1rem; }
+  .squad .who .sign { width: 1rem; height: 1rem; }
+  .name-sign.squad .bar.hp { height: 0.7rem; }
+  .squad .gem { width: 1.25rem; height: 1.25rem; font-size: 0.75rem; }
+  .squad .conditions li { font-size: 0.75rem; padding: 0 0.4rem; }
+  .pips { gap: 0.2rem; height: 0.6rem; }
+  .pips i { width: 0.6rem; height: 0.6rem; }
+  .fallen-you p { font-size: 1rem; }
+  .who b, .crowd .who b { font-size: 1.05rem; }
+  .great .who b { font-size: 1.25rem; }
+  .name-sign .bar.hp { height: 0.9rem; border-width: 2px; border-radius: 0.5rem; box-shadow: 0 0 0 1.5px #c98a3c, 0 0 0 3px var(--ink), 0 3px 3px 2px rgb(43 22 40 / 0.45); }
+  .aimed .bar.hp { box-shadow: 0 0 0 2.5px #ffd166, 0 0 0 4px var(--ink), 0 0 0.8rem 3px rgb(255 209 102 / 0.55); }
+  .name-sign.over { margin-top: -1.9rem; }
+  .gem { width: 1.55rem; height: 1.55rem; border-width: 2px; font-size: 0.95rem; }
+  .great .gem { width: 1.9rem; height: 1.9rem; font-size: 1.15rem; margin-left: -0.9rem; }
+  .name-sign.great .bar.hp { height: 1.1rem; }
+  .great .left { font-size: 0.9375rem; }
+  .name-sign .left { display: block; font: 900 0.8125rem/1 var(--plain); text-shadow: 0 0 3px var(--ink), 0 1px 1px var(--ink), 0 0 2px var(--ink); }
+  .name-sign .stance { font-size: 0.875rem; min-height: 1.15rem; }
+  .stance .bar { height: 0.6rem; }
+  .great .stance .bar { height: 0.7rem; }
+  .combo { top: 7.6rem; left: 1.4rem; font-size: 1.2rem; gap: 0.5rem; }
+  .combo b { font-size: 3.4rem; }
+  .combo small { font-size: 1.05rem; }
+  .heat i { width: 0.8rem; height: 1rem; }
+  .name-sign .conditions { max-width: 15rem; gap: 0.2rem; }
+  .name-sign .conditions li { font-size: 0.8125rem; padding: 0.05rem 0.5rem; }
+  .threat { font-size: 0.9375rem; padding: 0.35rem 1rem 0.4rem; max-width: 22rem; }
+  .toast { top: 0.45rem; font-size: 1rem; padding: 0.35rem 1.2rem; }
+  .about { font-size: 0.875rem; padding: 0.4rem 0.9rem 0.45rem 1.35rem; border-radius: 0.7rem; }
+  .about::before { inset: 0.35rem auto 0.35rem 0.4rem; width: 0.4rem; }
+  .about h2 { font-size: 1.1rem; }
+  .about { grid-template-columns: 1fr; }
+  .about h2 small { display: inline; font: 700 0.8125rem var(--plain); color: var(--soft); margin-left: auto; }
+  .about .rule, .forecast { grid-area: auto; text-align: left; white-space: normal; }
+  .forecast span, .about .pace { display: inline; }
+  .idle { font-size: 0.9375rem; padding: 0.4rem 1.4rem; }
+  .controls { gap: 1.2rem; }
+  .tiles { gap: 0.6rem; }
+  .orbs { gap: 0.3rem 0.7rem; }
+  .action .name { display: block; margin-top: 0.15rem; font: 400 0.75rem/1.05 var(--title); text-align: center; text-shadow: 0 1.5px 0 var(--ink), 1.5px 0 0 var(--ink), -1.5px 0 0 var(--ink), 0 -1.5px 0 var(--ink), 1px 1px 0 var(--ink), -1px 1px 0 var(--ink); }
+  .orb .name { margin: 0; font-size: 1.2rem; line-height: 1; }
+  .ring .tile .name { position: absolute; top: calc(var(--t) - 0.1rem); width: 7rem; font-size: 0.8125rem; }
+  .core .name { position: absolute; bottom: 1.35rem; margin: 0; white-space: nowrap; font-size: 0.9375rem; }
+  .action .cost { font-size: 0.8125rem; top: calc(var(--t) - 1.25rem); right: -0.15rem; padding: 0.15rem 0.35rem; }
+  .action.orb .cost { top: -0.1rem; right: -0.7rem; }
+  .core .cost { top: auto; right: 50%; bottom: -0.4rem; font-size: 0.9375rem; padding: 0.2rem 0.5rem; }
+  .cost .element svg { width: 0.8rem; height: 0.8rem; }
+  .action .bell { width: 1.8rem; height: 1.8rem; left: -0.35rem; top: -0.5rem; }
+  .action .again { width: 1.6rem; height: 1.6rem; padding: 0.18rem; top: calc(var(--t) - 1.35rem); border-width: 2px; }
+  .orb .again { top: calc(var(--o) - 1.6rem); }
+  .action-bar { padding-bottom: 0.75rem; --rail: 0.8rem; --tall: calc(var(--bar) * 0.95); }
+  .start { width: 2.5rem; height: 2.5rem; margin-bottom: calc(var(--rail) / 2 - 1.25rem); }
+  .finish { width: 9.5rem; }
+  .finish b { font-size: 1.75rem; }
+  .token i { font-size: 0.75rem; min-width: 1.1rem; }
+  @media (hover: hover) {
+    .action:not([aria-disabled="true"], :disabled):hover .pane { transform: translateY(-3px) scale(1.05); }
+    .action kbd { display: block; position: absolute; left: -0.1rem; top: -0.2rem; min-width: 1.2rem; padding: 0 0.2rem; text-align: center; font: 700 0.75rem/1.25 var(--plain); color: #fff3d2; background: #3d2026; border: 1.5px solid var(--ink); border-radius: 0.35rem; }
+    .orb kbd { left: -0.5rem; }
+    /* On its left is the chakra of Attack */
+    .orb.dodge kbd { left: auto; right: -0.5rem; }
+    .core kbd { left: 50%; top: 0.5rem; translate: -50% 0; }
+    .action .bell { left: 0.9rem; }
+  }
+}
+
+/* Smaller laptops and tablets */
+@container game (min-width: 900px) and (max-width: 1150px) and (min-height: 561px) {
+  .battle { --t: min(3.7rem, 9cqh); --o: min(4.2rem, 9.2cqh); --card-wide: min(27rem, 50cqw - var(--o) - var(--t) * 2 - 3.6rem); }
+  .you { width: 19.5rem; grid-template-columns: 5rem minmax(0, 1fr); }
+  .you .round .face { width: 4.8rem; height: 4.8rem; }
+  .battle > .own-state { left: 20rem; }
+  .controls { gap: 0.7rem; }
+  .about { font-size: 0.8125rem; line-height: 1.25; }
+  .orbs { column-gap: 1.1rem; }
+  .orb .name { font-size: 1.05rem; }
+  .name-sign { width: min(var(--room), 10rem); }
+  .name-sign.great { width: min(var(--room), 12rem); }
+  .action-bar { --tall: calc(var(--bar) * 0.84); }
+}
+/* Too low for names below the tiles */
+@container game (min-width: 900px) and (min-height: 561px) and (max-height: 690px) {
+  .controls .tile .name { display: none; }
+  .orb .name { font-size: 1rem; }
+  /* The number moves up beside the name of the jutsu, as on a phone */
+  .about { grid-template-columns: auto 1fr; }
+  .about .rule { grid-area: 2 / 1 / 3 / 3; }
+  .about .forecast { grid-area: 1 / 2; text-align: right; white-space: nowrap; }
+  .about h2 small, .forecast span, .forecast i { display: none; }
+  .about h2 { white-space: nowrap; }
+}
+@container game (min-width: 900px) and (max-width: 1150px) and (min-height: 561px) and (max-height: 690px) {
+  /* The board at the top says the same, and the card needs the room */
+  div.name-sign:not(.squad) { display: none; }
+}
 
 /* ───────────── After the fight ───────────── */
 
-.result { width: min(34rem, calc(100vw - 1.5rem)); max-width: none; padding: 0.6rem 1.2rem 0.8rem; text-align: center; overflow: visible; }
+.result { width: min(40rem, calc(100vw - 1.5rem)); max-width: none; padding: 0.7rem 1.2rem 0.9rem 10.5rem; text-align: center; overflow: visible; min-height: min(15rem, 80vh);
+  border: solid transparent; border-width: 0.5rem 0.8rem; border-image: none; background: linear-gradient(#fff6dc, #f6e2b6) padding-box, repeating-linear-gradient(90deg, #a82630 0 0.5rem, #c4392f 0.5rem 1rem) border-box; box-shadow: 0 0 0 2.5px var(--ink), inset 0 0 0 2px #d9a860; }
+/* The rods that the scroll hangs between */
+.result::before, .result::after { content: ""; position: absolute; left: -1.35rem; right: -1.35rem; height: 1.15rem; border: 2.5px solid var(--ink); border-radius: 0.6rem; background: linear-gradient(90deg, var(--brass) 0.9rem, transparent 0.9rem calc(100% - 0.9rem), var(--brass) calc(100% - 0.9rem)), linear-gradient(#c98a50, #8a5230 45%, #55301f); }
+.result::before { top: -1rem; }
+.result::after { bottom: -1rem; }
+.result[open] { display: flex; flex-direction: column; }
+.champion { position: absolute; left: -0.5rem; bottom: 0; width: 12rem; height: min(20rem, 80vh); clip-path: inset(-10rem -10rem 0); pointer-events: none; animation: approach 0.4s ease-out; }
+.champion .person { position: absolute; height: 23rem; left: 50%; top: 0; transform: translateX(-52%); }
+.lost .champion { filter: saturate(0.6) brightness(0.85); }
 .result h2:focus { outline: none; }
-.result h2 { font-size: 2.3rem; line-height: 1; margin: -1.3rem 0 0.1rem; text-shadow: 0 0 0.6rem #000, 0 3px 0 #0e0c18, 0 0 1.4rem currentColor; }
-.result.won h2 { color: #ffdf98; animation: land 0.5s ease-out; }
-.result.lost h2 { color: #e8707c; }
-.result.won::backdrop { background: radial-gradient(rgb(120 70 20 / 0.55), rgb(8 6 14 / 0.86) 70%); }
-.result.lost::backdrop { background: radial-gradient(rgb(90 20 40 / 0.5), rgb(8 6 14 / 0.9) 70%); }
-@keyframes land { from { transform: scale(1.7); opacity: 0; } to { transform: none; opacity: 1; } }
-.spoils { max-height: calc(100dvh - 8.6rem); overflow-y: auto; padding: 2px 0.5rem 2px 2px; display: grid; grid-auto-rows: max-content; gap: 0.45rem; margin-top: 0.3rem; font-size: 0.875rem; scrollbar-width: thin; }
+.result h2 { position: relative; z-index: 1; align-self: center; font-size: 2.2rem; line-height: 1.1; margin: -2.1rem 0 0.2rem; padding: 0.15rem 2.4rem 0.3rem; color: #fff6e0; text-shadow: 0 3px 0 var(--ink), 2px 0 0 var(--ink), -2px 0 0 var(--ink), 0 -2px 0 var(--ink); background: linear-gradient(#8fd44e, #2f8a3e); border: 3px solid var(--ink); border-radius: 0.6rem; box-shadow: inset 0 2px 0 rgb(255 240 190 / 0.7), 0 4px 0 rgb(43 22 40 / 0.5); }
+.result.won h2 { animation: land 0.5s ease-out; }
+.result.lost h2 { background: linear-gradient(#ee5a3c, #a11f2c); }
+/* Light turns slowly behind a victory */
+.result.won::backdrop { background: repeating-conic-gradient(from 0deg at 50% 46%, rgb(255 214 110 / 0.62) 0 9deg, rgb(240 115 42 / 0.6) 9deg 18deg); }
+.result.lost::backdrop { background: radial-gradient(rgb(70 40 80 / 0.6), rgb(30 14 32 / 0.92) 75%); }
+.result .leaves { position: fixed; }
+@keyframes land { 0% { transform: scale(2.2) rotate(-6deg); opacity: 0; } 60% { transform: scale(0.94) rotate(1deg); opacity: 1; } 100% { transform: none; } }
+.spoils { max-height: calc(100dvh - 9rem); overflow-y: auto; padding: 2px 0.5rem 2px 2px; display: grid; grid-auto-rows: max-content; gap: 0.45rem; font-size: 0.875rem; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.result > .scroller { margin-block: auto; }
 .spoils blockquote { text-align: left; }
-.spoils .rewards { justify-content: center; font-size: 1.05rem; }
+.spoils .rewards { justify-content: center; text-align: left; }
+.spoils .rewards li { animation: prize 0.45s ease-out backwards; }
+.spoils .rewards li:nth-child(1) { animation-delay: 0.35s; } .spoils .rewards li:nth-child(2) { animation-delay: 0.5s; } .spoils .rewards li:nth-child(3) { animation-delay: 0.65s; }
+@keyframes prize { 0% { transform: scale(0) rotate(-20deg); } 70% { transform: scale(1.16); } 100% { transform: none; } }
+.line-up { display: grid; gap: 0.3rem; }
+.line-up ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem 0.5rem; }
+.line-up li { display: grid; justify-items: center; gap: 0.1rem; min-width: 3rem; font-size: 0.75rem; font-weight: 700; }
+.line-up .face { width: 2.2rem; height: 2.2rem; border-radius: 50%; background: #cfe3b0; border: 2px solid #4f9a3c; }
+.line-up ul:last-child .face { background: #f2c9b0; border-color: #c9472f; }
+.line-up .ai { margin-left: 0.15rem; }
+.line-up .down { opacity: 0.55; }
+.line-up .down .face { filter: grayscale(1); }
+@container game (max-height: 340px) {
+  .spoils:has(.line-up) { gap: 0.25rem; }
+  .spoils:has(.line-up) > p { line-height: 1.35; }
+  .line-up { gap: 0.15rem; }
+  .line-up .face { width: 1.7rem; height: 1.7rem; }
+}
 .result .hint { margin-top: 0; }
+/* A fan or a blade reaches a little into the scroll */
+.result .spoils > p { padding-left: 1.8rem; }
 .result .row { margin-top: 0.6rem; }
 .growth { display: grid; grid-template-columns: auto 1fr auto; gap: 0.6rem; align-items: center; }
-.growth b { color: var(--gold); }
-.growth small { font-variant-numeric: tabular-nums; color: var(--muted); }
-.news { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0.25rem 0.8rem; text-align: left; font-size: 0.8125rem; }
+.growth b { font: 400 1rem/1.2 var(--title); color: var(--accent); }
+.growth .bar { height: 1.05rem; border-width: 2px; border-radius: 0.55rem; }
+.growth.grown b { font-size: 1.25rem; animation: prize 0.5s ease-out; }
+.growth small { font-variant-numeric: tabular-nums; color: var(--soft); }
+.news { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0.25rem 0.8rem; text-align: left; font-size: 0.8125rem; }
 .news li { display: flex; align-items: center; gap: 0.45rem; line-height: 1.3; }
-.news .sign { width: 1.5rem; height: 1.5rem; padding: 0; background: none; color: var(--gold); }
-.news .jutsu-sign { color: var(--paper); }
-@container game (min-width: 900px) and (min-height: 561px) {
-  .log { inset-block: 0.75rem; right: 1rem; width: 26rem; font-size: 0.9375rem; }
-}
+.news .sign { width: 1.8rem; height: 1.8rem; color: var(--accent); }
+.news .jutsu-sign { padding: 0.15rem; color: #fffaf0; }
 @media (min-width: 900px) and (min-height: 561px) {
-  .result { padding: 1.2rem 1.8rem 1.5rem; }
-  .result h2:focus { outline: none; }
-.result h2 { font-size: 4rem; margin-top: -2.4rem; }
-  .spoils { font-size: 1rem; gap: 0.9rem; margin-top: 0.8rem; }
+  .result { width: min(54rem, 92vw); min-height: 24rem; padding: 1.4rem 2rem 1.7rem 19rem; }
+  .champion { width: 20rem; height: min(36rem, 70vh); }
+  .champion .person { height: 41rem; }
+  .result h2 { font-size: 3.6rem; margin-top: -3.9rem; }
+  .result::before, .result::after { height: 1.7rem; left: -2.8rem; right: -2.8rem; border-width: 3px; border-radius: 0.9rem; }
+  .result::before { top: -1.5rem; }
+  .result::after { bottom: -1.5rem; }
+  .spoils { font-size: 1rem; gap: 0.9rem; }
 }
