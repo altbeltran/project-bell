@@ -1,3 +1,4 @@
+import { inspect } from "node:util";
 import pg from "pg";
 import { describe, expect, inject, it } from "vitest";
 import { migrate } from "../src/migrate.ts";
@@ -11,6 +12,13 @@ describe("on a host", () => {
     for (const url of [owner, app]) { expect(new URL(url).hostname).toBe("ep-one-two.eu.example.test"); expect(new URL(url).searchParams.get("sslmode")).toBe("verify-full"); }
     expect(new URL(app).username).toBe("game_app"); expect(app).not.toContain("cret"); expect(new URL(app).password.length).toBeGreaterThan(40);
     expect(addressesFrom("postgresql://someone:other@db.example.test/neondb").app).not.toBe(addressesFrom("postgresql://someone:s%40cret@db.example.test/neondb").app);
+  });
+  it("finds the address in a copied command, and never repeats a wrong one", () => {
+    expect(addressesFrom("psql 'postgresql://someone:secret@db.example.test/neondb?sslmode=require'").owner).toBe("postgresql://someone:secret@db.example.test/neondb?sslmode=verify-full");
+    for (const wrong of ["secret", "someone:secret@db.example.test/neondb", "postgresql://secret:x@:bad"]) {
+      let said = ""; try { addressesFrom(wrong); } catch (e) { said = inspect(e); }
+      expect(said).toMatch(/is not the address/); expect(said).not.toContain("secret");
+    }
   });
   it("an owner who is not the administrator can set everything up, and the game cannot change balances", async () => {
     // Hosted databases never hand out the administrator. Roles belong to the whole server, so this one works on a copy of the game's own

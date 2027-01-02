@@ -597,3 +597,18 @@ button.name-sign { pointer-events: auto; }
   .result::after { bottom: -1.5rem; }
   .spoils { font-size: 1rem; gap: 0.9rem; }
 }
+
+/* ───────────── Time for a turn against a person ───────────── */
+
+.turn-clock { position: absolute; z-index: 2; left: 50%; top: 0.25rem; translate: -50% 0; display: flex; align-items: center; gap: 0.35rem; padding: 0.1rem 0.8rem 0.18rem 0.6rem; font: 400 0.9375rem/1.2 var(--title); color: #ffe9c4; background: rgb(43 22 40 / 0.82); border: 2px solid var(--brass); border-radius: 1.1rem; pointer-events: none; --accent: #ffe9c4; }
+.turn-clock .sign { width: 1.15rem; height: 1.15rem; }
+.turn-clock small { max-width: 7.5rem; overflow: hidden; font: inherit; white-space: nowrap; text-overflow: ellipsis; }
+.turn-clock b { min-width: 1.4em; font-weight: 400; font-size: 1.3em; text-align: right; font-variant-numeric: tabular-nums; }
+.turn-clock.yours { color: #2b1628; background: linear-gradient(#ffe08a, #ffb84a); border-color: var(--ink); box-shadow: inset 0 1.5px 0 rgb(255 255 255 / 0.6); --accent: #a8331f; --hole: #ffd166; }
+.turn-clock.late b { color: #ff9a80; } .turn-clock.yours.late b { color: #b3261e; }
+@container game (max-height: 560px) {
+  /* Beside the tools, because the middle belongs to what you suffer and gain */
+  .turn-clock { left: auto; right: calc(6rem + env(safe-area-inset-right)); translate: none; }
+  .battle.rivals > .own-state { right: calc(17rem + env(safe-area-inset-right)); }
+}
+@container game (min-height: 561px) { .battle.rivals > .own-state { top: 3rem; } .turn-clock { font-size: 1.15rem; } }

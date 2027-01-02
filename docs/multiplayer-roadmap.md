@@ -19,7 +19,7 @@
 ## 1. In short
 
 - **The foundation fits.** The rules engine already plays any number of fighters on two sides, the server already decides every result, and the currency ledger already refuses duplicates and overdrafts. None of this is replaced.
-- **But every fight has exactly one human.** Seats, turn order between people, a turn clock, live messages and results seen from the other side are all missing. That is most of Phase 1.
+- **When this was written, every fight had exactly one human.** Since 2027-01-02 two people can fight each other, with a clock and live news ([result](#result-of-steps-13-and-14-so-far)). Teams of people are still missing.
 - **Team fights work today, but not fairly.** In 20,000 simulated fights, the side that acts first wins only 39% in 5v5, and a tank makes a team worse. Both have a small, tested fix, which step 1.1 has built.
 - **Ranked play needs a login first.** A guest who loses can clear the browser and start again at 1500. Ratings and clans mean nothing until that is closed.
 - **"Online" needs a host.** The game has a real server and database, but both run on one computer.
@@ -36,7 +36,7 @@
 | Accounts ([`accounts.ts`](../apps/server/src/accounts.ts)) | Guests only, one character each | Login needed before ranked play |
 | Ledger ([`ledger.ts`](../apps/server/src/ledger.ts)) | Double entry, append only, one key per payment. The game's own database user cannot edit balances | Reuse for clan resources |
 | Database | 35 tables. Clans, members, ratings, seasons, friends and an audit log exist **but no code uses them** | Extend with new migrations |
-| Live messages, background jobs | None | New |
+| Live messages, background jobs | One open connection for each page, and one timer for each fight between people | Extend to parties, clans and wars |
 | Battle screen ([`Battle.tsx`](../apps/web/src/ui/Battle.tsx), [`stage.ts`](../apps/web/src/stage/stage.ts)) | One player on the left, up to three foes on the right | Extend to five a side |
 | Village | The Arena opens the training yard. The Clan House is a closed door that says clans come later | Both get their real screens |
 | Tests | 350 rules and 102 server tests on a real PostgreSQL, 100,000 random fights, balance limits | Extend to teams (rules: done in step 1.1) |
@@ -166,6 +166,8 @@ Each module owns its tables. Others call its functions and never touch its table
 **Live channel.** The browser keeps one connection open, on which the server reports turns, invitations, found matches and alarms. Everything a player *does* still goes through today's tested requests. The proposal is **server-sent events**, a standard part of every browser, instead of the WebSocket in the [earlier plan](05-architecture.md): traffic only needs to flow one way, connections repair themselves, and no library is added. After any gap the browser asks for the current state, so a lost message never matters.
 
 **Clock.** Turn limits, the queue, war phases and season ends must happen even if nobody sends a request. Once a second the server looks for rows whose time has come and handles each in its own transaction. Everything due is a date in the database, so a restart loses nothing, and two servers never handle the same row twice. This replaces the planned job queue (pg-boss) for as long as it is enough.
+
+**Built so far:** the live channel as proposed. The clock is simpler for now: one timer for each open fight, set again after a restart, because a question every second would never let the free database sleep. Who is here and who is waiting is kept in memory. Wars and seasons, and a second server, need the version above.
 
 ### How a ranked match becomes a result
 
@@ -395,7 +397,7 @@ Everything stays in landscape and is designed for a phone first, with buttons of
 
 | Screen | Opens from | Shows |
 | --- | --- | --- |
-| **Competitive Arena** | The Arena in the village | Five formats with rating, division and people waiting. Party, search, history. It opens behind the tab *PvP*, which says *Coming soon* today. The tabs *vs AI* and *Practice* exist |
+| **Competitive Arena** | The Arena in the village | Five formats with rating, division and people waiting. Party, search, history. The tab *PvP* has one against one, with a search, a word for friends and a record. The tabs *vs AI* and *Practice* exist |
 | **Team battle** | A match | Two rows a side, whose turn is next, planning ahead, clock |
 | **Clan Headquarters** | The Clan House | Profile, total and average MMR, division, members, roles, resources, achievements |
 | **Dominion Map** | The Village Gate | Every city with owner, level, war and protection. Each can be opened |
@@ -456,8 +458,8 @@ Large enough to split. Every step can be played when it is done.
 | --- | --- | --- |
 | **1.1 Rules** (done) | Rows, a fair start for teams, a real draw, the AI choosing between rows | The same seeds give identical duels and missions before and after. In all five formats each discipline wins 45–55%, the first side 47–53%, and a tank is worth having but not needed |
 | **1.2 Team battle screen** (done) | Seats, two rows a side, practice with AI allies against AI rivals in every format, marked as AI | 5v5 can be played on a small phone, names stay readable, at least 50 frames a second |
-| **1.3 Real people** | Parties with a code, live channel, clock, planning ahead, lost connections, friendly fights | Two to ten people finish a fight on separate devices, also when one of them disappears |
-| **1.4 Arena** | Arena screen, a queue for each format without rating, wins and losses, match history | Two parties find each other, and both see the same result in their history |
+| **1.3 Real people** (done for 1v1) | Parties with a code, live channel, clock, planning ahead, lost connections, friendly fights | Two to ten people finish a fight on separate devices, also when one of them disappears |
+| **1.4 Arena** (done for 1v1) | Arena screen, a queue for each format without rating, wins and losses, match history | Two parties find each other, and both see the same result in their history |
 
 **Tests:** 100,000 random fights in all formats. Everybody acting at the same moment. Every request sent by the wrong person, out of turn, twice, or from the other team. Returning in the middle of a fight. The seed and planned actions never leave the server.
 **Documents:** combat rules, a page on how a match works.
@@ -523,6 +525,25 @@ What changed on the way:
 
 **What to watch:** from one of your turns to the next, 5v5 takes 10 to 12 seconds at normal speed. The button for double speed shortens it. Planning ahead in step 1.3 has to fill that time.
 
+#### Result of steps 1.3 and 1.4 so far
+
+One against one between real people is playable, with a search, a word for friends, and a record. So is a chat for everybody, which the plan had placed in phase 3.
+
+| Goal | Result |
+| --- | --- |
+| People finish a fight on separate devices | Two players, each with a browser profile of their own, played whole fights. Whenever both screens were compared, their numbers were the same |
+| Also when one of them disappears | The connection was cut during a search, during the other one's turn and during an own action. Each time the page caught up by itself within a few seconds. A fight also goes on after loading the page again |
+| Somebody never acts | After 30 seconds they dodge. After three such turns in a row they have lost |
+| Two people find each other | 30 people who searched at once made 15 fights, and nobody was in two |
+| Both see the same result in their history | Yes |
+| Acting for somebody else, out of turn or twice | Refused, each by a test. In 20 fights both pressed at the same moment, and every stored fight could be repeated with the same result |
+
+**What was not tried:** real phones, more than 30 people at once, and the live connection through the host's own network.
+
+What is different from the plan, and why, is in the [decision log](decisions.md): 30 seconds instead of 20, no confirming (whoever waits is connected), and no AI that takes over in a duel.
+
+**Still missing in these steps:** teams of people, parties, planning ahead, and a queue for each format.
+
 ### Phase 2. MMR and individual leaderboards
 
 **Contents:** login, five ratings, ranked queues, placement, divisions, rating history, leaderboards 1 to 6, profiles, limits against manipulation, private online test.
@@ -572,7 +593,7 @@ What changed on the way:
 | 2 | **Login:** password, Discord, Google, or several | Phase 2 | Start with one. A password needs no outside service, but a way to reset it, and so an email sender |
 | 3 | **Host** | The private test in Phase 2 | One small server and a managed database are enough for a long time |
 | 4 | **Which rating counts for the clan** | Phase 3 | The best eligible format |
-| 5 | **Chat** | Phase 3 | None at first: ready-made signals in fights and clans. Free chat needs somebody who moderates it |
+| 5 | **Chat:** decided on 2027-01-02, one chat for everybody | Strangers can join | It has limits, block and report, but no list of forbidden words and no page for staff. Name somebody who looks at the reports, or close it before then |
 
 None of them blocks Phase 1.
 

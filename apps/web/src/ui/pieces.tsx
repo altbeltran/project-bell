@@ -2,7 +2,7 @@ import { sound } from "../audio/sound.ts";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ComponentProps, CSSProperties, ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { DISCIPLINE_INFO, RARITY_NAMES, SLOT_NAMES, bonusOf, itemById, pointsAt, spent } from "@bell/content";
+import { DISCIPLINE_INFO, RARITY_NAMES, SLOT_NAMES, bonusOf, itemById, pointsAt, spent, weaponTier } from "@bell/content";
 import type { Character, Discipline, OwnedItem, Progress } from "@bell/content";
 import type { Me, TurnResult } from "@bell/contracts";
 import type { Element, Stats } from "@bell/engine";
@@ -77,14 +77,9 @@ export function Hold({ onStep, disabled, ...rest }: { onStep: () => void } & Omi
 
 // ───────────── The player ─────────────
 
-/** From the academy, from the forge, or from the Kiln Mother. */
-export function weaponTier(me: Me, hero: Character): number {
-  const worn = me.items.find((i) => i.id === hero.gear.weapon), item = worn && itemById(worn.def);
-  return item ? { common: 1, fine: 2, rare: 3 }[item.rarity] : 1;
-}
 /** The player, on every screen. At the Training Yard they borrow other disciplines, along with plain weapons. */
 export const heroLook = (me: Me, hero: Character, as: { discipline: Discipline; elements: readonly Element[] } = hero): PersonLook =>
-  as.discipline === hero.discipline ? playerLook(hero.appearance, as.discipline, as.elements, weaponTier(me, hero)) : playerLook({ ...hero.appearance, weapon: "own" }, as.discipline, as.elements);
+  as.discipline === hero.discipline ? playerLook(hero.appearance, as.discipline, as.elements, weaponTier(hero.gear, me.items)) : playerLook({ ...hero.appearance, weapon: "own" }, as.discipline, as.elements);
 /** What the server will judge looks by, so that locks can be shown before anybody asks. */
 export const progressOf = (me: Me, hero: Character): Progress => ({ level: hero.level, elements: hero.elements, done: (m) => (me.missions[m]?.times ?? 0) > 0, owned: me.cosmetics });
 export const pointsLeft = (hero: Character) => pointsAt(hero.level) - spent(hero.attributes);

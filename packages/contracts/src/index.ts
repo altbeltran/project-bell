@@ -65,6 +65,20 @@ export const StartTeamBattle = z.strictObject({
   .refine((t) => t.format === "1v1" || [t, ...t.allies].some((m) => m.row === "front"), "Somebody has to stand in front");
 export type StartTeamBattle = z.infer<typeof StartTeamBattle>;
 
+/** A search for a rival: a real person, never the AI. Two people who type the same word only meet each other. */
+export const FindRival = z.strictObject({ ...style, word: z.string().trim().toLowerCase().regex(/^[\p{L}\p{N}]{3,16}$/u, "Use 3 to 16 letters or numbers").optional() });
+export type FindRival = z.infer<typeof FindRival>;
+
+export const MAX_MESSAGE = 200;
+/** Links and addresses are how strangers lead others out of the game, so nobody can send them. */
+const LINK = /https?:|www\.|\S@\S+\.\S|[\p{L}\p{N}-]\.(?:com|net|org|gg|io|me|ly|co|app|xyz|ru|ph|uk|info|link|site|shop|tv|to)(?![\p{L}\p{N}])/iu;
+/** One line of plain text. Signs that nobody can see, or that turn the writing around, are taken out. */
+export const Say = z.strictObject({
+  words: z.string().max(1000).transform((t) => t.normalize("NFC").replace(/[\p{Cf}\p{Co}\p{Cn}]/gu, "").replace(/[\p{Cc}\s]+/gu, " ").trim())
+    .pipe(z.string().min(1, "Write something first").max(MAX_MESSAGE, `Use at most ${MAX_MESSAGE} letters`).refine((t) => !LINK.test(t), "Links and addresses are not allowed here")),
+});
+export type Say = z.input<typeof Say>;
+
 /** `turn` is the turn the player was looking at. If the fight has moved on, nothing happens. */
 export const TakeTurn = z.strictObject({ turn: z.int().min(0).max(10_000), action: id, target: id });
 export type TakeTurn = z.infer<typeof TakeTurn>;
@@ -94,7 +108,8 @@ export interface Standing {
 
 export interface BattleResult {
   winner: Outcome;
-  reason: "fought" | "forfeit";
+  /** "left": somebody let too many of their turns pass. */
+  reason: "fought" | "forfeit" | "left";
   /** Only for fights that belong to a mission. */
   mission?: {
     id: string;
@@ -106,8 +121,18 @@ export interface BattleResult {
   };
 }
 
+/** Somebody in a fight between people, as everybody in it sees them. */
+export interface Contender {
+  level: number;
+  appearance: Appearance;
+  /** How fine their weapon is, from 1 to 3. */
+  tier: number;
+}
+
 export interface BattleView {
   id: string;
+  /** Only in a fight between people: who they are, by seat, and how many milliseconds are left for this turn. */
+  rivals?: { people: Record<string, Contender>; left: number | null };
   /** A practice fight, "mission/stage", or a format such as "3v3". */
   encounter: string;
   /** The fighter who is yours. Your side is always shown on the left, whichever it is. */
@@ -124,9 +149,53 @@ export interface TurnResult {
   events: BattleEvent[];
 }
 
+/** News about a fight between people: what the other one did, or that it has begun. */
+export interface FightNews extends TurnResult {
+  /** The turn that the events follow on. Whoever has missed something in between shows the result directly. */
+  from: number;
+  /** The seat of somebody whose time was up. They dodged, or gathered chakra. */
+  missed?: string;
+}
+
+/** Real numbers: everybody who has the game open, and everybody who is looking for a rival. */
+export interface Crowd {
+  online: number;
+  waiting: number;
+}
+
+export interface ArenaNews extends Crowd {
+  /** Fights against people only. */
+  record: { won: number; lost: number; drawn: number };
+  last: { rival: string; outcome: "won" | "lost" | "drawn"; reason: BattleResult["reason"]; at: string }[];
+}
+
+export interface ChatMessage {
+  id: string;
+  name: string;
+  level: number;
+  words: string;
+  at: string;
+}
+export interface ChatNews {
+  messages: ChatMessage[];
+  /** Names of those whose messages this player does not want to see. */
+  blocked: string[];
+}
+
+/** What the server tells a browser without being asked, by the name of the event. */
+export interface LiveEvents {
+  /** The first word on every connection. After a gap it says what the browser has to ask for. */
+  hello: Crowd & { searching: boolean; fight: string | null };
+  crowd: Crowd;
+  fight: FightNews;
+  chat: ChatMessage;
+  /** A message was taken away. */
+  unsaid: { id: string };
+}
+
 export type ErrorCode =
   | "bad_request" | "signed_out" | "not_found" | "illegal_action" | "turn_passed" | "already_fighting"
-  | "name_taken" | "needs_code" | "not_allowed" | "not_enough_gold" | "too_many_requests" | "server_error";
+  | "name_taken" | "needs_code" | "slow_down" | "not_allowed" | "not_enough_gold" | "too_many_requests" | "server_error";
 
 export interface ApiErrorBody {
   error: ErrorCode;

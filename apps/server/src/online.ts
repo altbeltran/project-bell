@@ -6,7 +6,10 @@ import { migrate } from "./migrate.ts";
  * It brings the database up to date, and then runs the game as the restricted user, whose password follows from the owner's.
  */
 export function addressesFrom(given: string): { owner: string; app: string } {
-  const owner = new URL(given.trim());
+  // Neon can also copy a whole command around the address. What is wrong is said without repeating it, because logs are read by others
+  const address = given.match(/postgres(?:ql)?:\/\/[^\s'"]+/)?.[0];
+  if (!address || !URL.canParse(address)) throw new Error("MIGRATION_DATABASE_URL is not the address of a database. It begins with postgresql://");
+  const owner = new URL(address);
   // Neon offers a shared entrance too ("-pooler"). Changes to the database need the direct one
   owner.hostname = owner.hostname.replace("-pooler.", ".");
   // The strictest check of who answers there. The driver does the same for "require", and warns that it will not for ever
@@ -18,7 +21,7 @@ export function addressesFrom(given: string): { owner: string; app: string } {
 
 if (import.meta.main) {
   const given = process.env.MIGRATION_DATABASE_URL;
-  if (!given) throw new Error("Set MIGRATION_DATABASE_URL. See .env.example");
+  if (!given?.trim()) throw new Error("MIGRATION_DATABASE_URL is empty. Paste the address of the database there, see README.md");
   const { owner, app } = addressesFrom(given), applied = await migrate(owner, decodeURIComponent(new URL(app).password));
   console.log(applied.length ? `Applied ${applied.join(", ")}` : "Database is up to date");
   // The running game never needs the owner

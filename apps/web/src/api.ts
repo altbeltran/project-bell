@@ -1,4 +1,4 @@
-import type { ApiErrorBody, BattleView, ChangeLooks, ChooseElement, CreateCharacter, Me, SetAttributes, StartBattle, StartTeamBattle, TakeTurn, TurnResult, WearItem } from "@bell/contracts";
+import type { ApiErrorBody, ArenaNews, BattleView, ChangeLooks, ChatMessage, ChatNews, ChooseElement, CreateCharacter, FindRival, Me, SetAttributes, StartBattle, StartTeamBattle, TakeTurn, TurnResult, WearItem } from "@bell/contracts";
 
 export class RequestFailed extends Error {
   readonly body: ApiErrorBody | null;
@@ -34,6 +34,16 @@ export const api = {
   /** Starts the next fight of the mission that was accepted. */
   setOut: () => call<TurnResult>("POST", "/api/missions/fight"),
   current: () => call<{ battle: BattleView | null }>("GET", "/api/battles/current"),
+  /** One fight of the player's own, also when it is over. */
+  battle: (id: string) => call<BattleView>("GET", `/api/battles/${id}`),
+  arena: () => call<ArenaNews>("GET", "/api/arena"),
+  search: (body: FindRival) => call<{ fight: TurnResult | null }>("POST", "/api/arena/search", body),
+  stopSearch: () => call<object>("POST", "/api/arena/cancel"),
+  chat: () => call<ChatNews>("GET", "/api/chat"),
+  say: (words: string) => call<ChatMessage>("POST", "/api/chat", { words }),
+  report: (message: string) => call<object>("POST", `/api/chat/${message}/report`),
+  block: (message: string) => call<ChatNews>("POST", `/api/chat/${message}/block`),
+  unblock: (name: string) => call<ChatNews>("POST", "/api/chat/unblock", { name }),
   /** A practice fight. */
   start: (body: StartBattle) => call<TurnResult>("POST", "/api/battles", body),
   startTeam: (body: StartTeamBattle) => call<TurnResult>("POST", "/api/battles/team", body),

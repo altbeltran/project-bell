@@ -5,6 +5,7 @@ import { setupOf, stateOf } from "@bell/engine";
 import { api } from "../api.ts";
 import { VILLAGERS, bodyOf } from "../art/cast.ts";
 import { sound } from "../audio/sound.ts";
+import { line } from "../live.ts";
 import { disciplineOf, sameAgain, sameTeam } from "../playback.ts";
 import { roomAfter } from "../team.ts";
 import { Bar } from "./bits.tsx";
@@ -22,7 +23,10 @@ export function Result({ battle, game, onLeave }: { battle: BattleView; game: Ga
   // The heading takes the focus, so that a key pressed for the fight cannot close this window unread
   useEffect(() => { panel.current?.showModal(); panel.current?.querySelector("h2")?.focus(); }, []);
 
-  const format = formatById(battle.encounter), team = sameTeam(battle.encounter, battle.setup, seat), together = (format?.size ?? 1) > 1;
+  // Against a person there is no "again": they have to want it too. So it looks for somebody, perhaps the same one
+  const rival = battle.rivals && battle.setup.fighters.find((f) => f.side !== you.side)!.name;
+  const seek = () => run(async () => { await onLeave("training"); await line.search({ discipline: disciplineOf(you)!, elements: [you.elements[0]!, you.elements[1]!] }); });
+  const format = formatById(battle.encounter), team = !rival && sameTeam(battle.encounter, battle.setup, seat), together = (format?.size ?? 1) > 1;
   const again = () => run(() => game.fight(mission ? api.setOut : () => (team ? api.startTeam(team) : api.start(sameAgain(battle.encounter, battle.setup)))));
   const n = stateOf(battle.state, seat).turns, turns = n === 1 ? "1 turn" : `${n} turns`;
   const story = mission && won && part!.done, forward = !!next || !won || !mission;
@@ -41,7 +45,7 @@ export function Result({ battle, game, onLeave }: { battle: BattleView; game: Ga
       {won && <Leaves />}
       <div className="champion"><Person look={{ ...heroLook(game.me, hero, { discipline: disciplineOf(you) ?? hero.discipline, elements: you.elements }), mood: won ? "joy" : draw ? "focus" : "hurt" }} /></div>
       <h2 id="outcome" tabIndex={-1}>{won ? "Victory" : draw ? "Draw" : "Defeat"}</h2>
-      <p className="eyebrow">{mission ? mission.name + (mission.stages.length > 1 ? `, stage ${part!.stage + 1} of ${mission.stages.length}` : "") : format ? `Against the AI: ${format.name} ${format.id}` : `Practice: ${encounterById(battle.encounter)?.name ?? "sparring"}`}</p>
+      <p className="eyebrow">{mission ? mission.name + (mission.stages.length > 1 ? `, stage ${part!.stage + 1} of ${mission.stages.length}` : "") : rival ? `Player against player: ${rival}` : format ? `Against the AI: ${format.name} ${format.id}` : `Practice: ${encounterById(battle.encounter)?.name ?? "sparring"}`}</p>
       <Scroll className="spoils">
         {story ? <>
           <blockquote><Face of={{ person: VILLAGERS[mission.from] }} /><p>{mission.after}<cite>{PEOPLE[mission.from].name}</cite></p></blockquote>
@@ -51,7 +55,8 @@ export function Result({ battle, game, onLeave }: { battle: BattleView; game: Ga
             <Growth from={reward.from} to={reward.to} />
             <News game={game} mission={mission.id} from={reward.from.level} to={reward.to.level} />
           </>}
-        </> : won ? <p>{next ? `One stage done in ${turns}. The mission goes on.` : together ? `Your team won, and you took ${turns}. Practice pays nothing, but your hands remember.` : `Won in ${turns}. Practice pays nothing, but your hands remember.`}</p>
+        </> : rival ? <p>{reason === "left" ? won ? `${rival} has left the fight, so it is yours.` : "You missed 3 turns in a row, so the fight is lost." : reason === "forfeit" ? won ? `${rival} ran from the fight.` : "You stepped back from the fight." : won ? `You beat ${rival} in ${turns}.` : draw ? `${turns} each, and neither of you gave way.` : `${rival} was better today.`} It counts for your record in the arena.</p>
+          : won ? <p>{next ? `One stage done in ${turns}. The mission goes on.` : together ? `Your team won, and you took ${turns}. Practice pays nothing, but your hands remember.` : `Won in ${turns}. Practice pays nothing, but your hands remember.`}</p>
           : <>
             <p>{draw ? together ? "Neither team gave way." : `${turns} each, and neither of you gave way.` : reason === "forfeit" ? "You stepped back from the fight." : mission ? "You carry yourself home. The mission is still yours, and this stage waits for you." : format ? together ? "Your team has fallen. Whoever stands in front covers the others, and whoever is aimed at together falls first." : "Your rival was better today." : encounterById(battle.encounter)?.brief}</p>
             {mission && <p className="hint">{pointsLeft(hero) > 0 ? <>You have points to spend. They would help. <button className="link" disabled={busy} onClick={() => run(() => onLeave("ninja/attributes"))}>Spend them now</button></> : hero.level < mission.level ? `This mission is meant for level ${mission.level}. Side missions will get you there.` : "Stronger gear, or a guard at the right moment, can turn it around."}</p>}
@@ -60,9 +65,9 @@ export function Result({ battle, game, onLeave }: { battle: BattleView; game: Ga
       </Scroll>
       <Failure>{error}</Failure>
       <div className={`row${forward || then ? "" : " one"}`}>
-        <button className={`button${forward || then ? "" : " gold"}`} disabled={busy} onClick={() => run(() => onLeave(mission ? "village" : roomAfter(battle.encounter)))}>{mission ? "Return to the village" : "Choose another fight"}</button>
+        <button className={`button${forward || then ? "" : " gold"}`} disabled={busy} onClick={() => run(() => onLeave(mission ? "village" : rival ? "training" : roomAfter(battle.encounter)))}>{mission ? "Return to the village" : rival ? "Back to the arena" : "Choose another fight"}</button>
         {!forward && then && <button className="button gold" disabled={busy} onClick={() => run(() => onLeave(then.to))}>{then.words}</button>}
-        {forward && <button className="button gold" disabled={busy} onClick={again}>{busy ? "One moment…" : next ? `Next: ${next.name}` : team ? "New rivals" : won ? "Fight again" : "Try again"}</button>}
+        {forward && <button className="button gold" disabled={busy} onClick={rival ? seek : again}>{busy ? "One moment…" : rival ? "Find another rival" : next ? `Next: ${next.name}` : team ? "New rivals" : won ? "Fight again" : "Try again"}</button>}
       </div>
     </dialog>
   );

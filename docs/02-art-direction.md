@@ -301,7 +301,7 @@ Sound effects are original and calculated in the browser. The music was composed
 | Bandit, smith, acolyte, rival, hound, moth, sentinel | enemies | Fights, posters, map | 480 × 720 | SVG at run time | `cast.ts`, `creatures.ts` | Same. In fights, each beast is one sheet of 5 to 17 pieces |
 | The Kiln Mother | bosses | Fights, posters | 480 × 720 | SVG at run time | `creatures.ts` | Same |
 | 29 jutsu signs | jutsu | Actions, library | 48 × 48, 1:1 | SVG at run time | `icons.ts` | In the program |
-| 46 signs, and a shape for each element | icons, elements | Everywhere | 48 × 48 | SVG at run time | `icons.ts` | In the program |
+| 47 signs, and a shape for each element | icons, elements | Everywhere | 48 × 48 | SVG at run time | `icons.ts` | In the program |
 | 18 items: weapons, armour, charms | weapons, equipment, items | Gear, rewards | 48 × 48 | SVG at run time | `icons.ts` | In the program |
 | Drawn effects: 69 drawings with 478 frames, coloured by element | effects | Fights | Up to 510 × 485 units per frame, a person is 240 tall. Sheets up to 2048 × 2048 | Drawn in the browser, then WebGL | `fx/`, `stage/looks.ts` | Before and during the first turn, in the background |
 | Wards, speed lines, debris | effects | Fights | Live | WebGL | `stage/effects.ts` | With the first fight |

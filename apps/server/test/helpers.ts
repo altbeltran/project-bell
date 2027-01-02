@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { inject } from "vitest";
 import { DEFAULT_APPEARANCE } from "@bell/content";
-import type { BattleView, CreateCharacter, Me, StartBattle, TurnResult } from "@bell/contracts";
+import type { BattleView, CreateCharacter, LiveEvents, Me, StartBattle, TurnResult } from "@bell/contracts";
 import { chooseAction } from "@bell/engine";
 import { seededRng } from "@bell/engine/testing";
 import { buildApp } from "../src/app.ts";
@@ -71,4 +71,45 @@ export async function visitor(app: FastifyInstance, ninja: Partial<CreateCharact
   await v.signIn();
   await v.ok("/api/character", { ...NINJA(), ...ninja });
   return v;
+}
+
+/** What the server says by itself to one open page. Needs a server that listens, because the connection stays open. */
+export class Listener {
+  readonly heard: { event: keyof LiveEvents; data: unknown }[] = [];
+  readonly #stop = new AbortController();
+  #wake = (): void => {};
+  status = 0;
+  headers = new Headers();
+
+  static async open(v: Visitor): Promise<Listener> {
+    const l = new Listener(), { port } = v.app.server.address() as { port: number };
+    const r = await fetch(`http://127.0.0.1:${port}/api/live`, { headers: { cookie: v.cookie }, signal: l.#stop.signal });
+    l.status = r.status; l.headers = r.headers;
+    if (r.status === 200) { void l.#read(r); await l.next("hello"); } else await r.arrayBuffer();
+    return l;
+  }
+  async #read(r: Response): Promise<void> {
+    let text = "";
+    try {
+      for await (const part of r.body!.pipeThrough(new TextDecoderStream())) {
+        text += part;
+        for (let end; (end = text.indexOf("\n\n")) >= 0; text = text.slice(end + 2)) {
+          const [, event, data] = /^event: (\w+)\ndata: (.*)$/.exec(text.slice(0, end)) ?? [];
+          if (event) this.heard.push({ event: event as keyof LiveEvents, data: JSON.parse(data!) });
+        }
+        this.#wake();
+      }
+    } catch { /* Closed by this test or by the server */ }
+  }
+  all<E extends keyof LiveEvents>(event: E): LiveEvents[E][] { return this.heard.filter((h) => h.event === event).map((h) => h.data as LiveEvents[E]); }
+  /** The first one that fits and was not taken before. Waits for it if it has not been said yet. */
+  async next<E extends keyof LiveEvents>(event: E, fits: (data: LiveEvents[E]) => boolean = () => true): Promise<LiveEvents[E]> {
+    for (const end = Date.now() + 5000; ;) {
+      const i = this.heard.findIndex((h) => h.event === event && fits(h.data as LiveEvents[E]));
+      if (i >= 0) return this.heard.splice(i, 1)[0]!.data as LiveEvents[E];
+      if (Date.now() > end) throw new Error(`The server never said "${event}". It said: ${this.heard.map((h) => h.event).join(", ")}`);
+      await new Promise<void>((done) => { this.#wake = done; setTimeout(done, 200); });
+    }
+  }
+  close(): void { this.#stop.abort(); }
 }

@@ -17,8 +17,9 @@ services:
         value: production
       - key: HOST
         value: 0.0.0.0
+      # Counted in January 2027: three stations stand between a visitor and the game, and each adds the address it saw
       - key: BEHIND_PROXY
-        value: "true"
+        value: "3"
       # Where the database is, as its owner. Copied from Neon
       - key: MIGRATION_DATABASE_URL
         sync: false

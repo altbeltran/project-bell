@@ -1,24 +1,28 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { DISCIPLINE_INFO, ENCOUNTERS, FORMATS, PARTNERS, formatById } from "@bell/content";
 import type { Character } from "@bell/content";
+import type { ArenaNews } from "@bell/contracts";
 import { ELEMENTS, RULES } from "@bell/engine";
 import { api } from "../api.ts";
 import { foeBody, partnerLook } from "../art/cast.ts";
 import type { SignId } from "../art/icons.ts";
 import type { PersonLook } from "../art/person.ts";
+import { line, useLine } from "../live.ts";
 import { disciplineOf } from "../playback.ts";
 import { change, gateOf, mayStepBack, resize, shuffled } from "../team.ts";
 import type { Gate, Plan } from "../team.ts";
 import { ElementMark, tint } from "./bits.tsx";
+import { others } from "./Chat.tsx";
 import { Face, Failure, Foe, Person, Scroll, heroLook, useTask } from "./pieces.tsx";
 import type { Game } from "./pieces.tsx";
+import { spoken, useSeconds } from "./Seeking.tsx";
 import { Sign } from "./Sign.tsx";
 import { StyleWindow } from "./Style.tsx";
 import type { FightStyle } from "./Style.tsx";
 
-// The arena has three gates. Behind the first one, people will fight each other. Until that is built it says so, and shows
-// nothing that is not there: no ranks, no waiting players, no date.
+// The arena has three gates. Behind the first one, people fight each other: nobody there is played by the AI, and every
+// number is the real one, also when nobody else is there.
 
 const GATES = [
   { id: "pvp", href: "#/training", sign: "duel", name: "PvP", line: "Player against player" },
@@ -33,7 +37,7 @@ export function Arena({ game, tab }: { game: Game; tab: string | undefined }) {
       <nav className="gates" aria-label="Arena">
         {GATES.map((g) => (
           <a key={g.id} className={g.id} href={g.href} aria-current={at === g.id ? "page" : undefined}>
-            <Sign id={g.sign} /><span><b>{g.name}</b><small>{g.line}</small></span>{g.id === "pvp" && <em>Soon</em>}
+            <Sign id={g.sign} /><span><b>{g.name}</b><small>{g.line}</small></span>
           </a>
         ))}
       </nav>
@@ -50,21 +54,43 @@ const Crowd = ({ n }: { n: number }) => <i className="heads">{Array.from({ lengt
 
 // ───────────── Player against player ─────────────
 
-/** Only the outline of somebody. Who it is will be known once there are people to fight. */
+/** Only the outline of somebody, until it is known who it is. */
 const SHADOW = foeBody("rival", "edge", ["storm", "ember"]);
+const ENDINGS = { won: "Won against", lost: "Lost to", drawn: "Level with" } as const;
+/** After this many seconds it is time to suggest something else. */
+const PATIENCE = 45;
 
 function PlayerFights({ game: { me, hero } }: { game: Game }) {
+  const { connected, crowd, wish, since } = useLine(), { error, run } = useTask(), kept = remembered(me.name), time = useSeconds(since);
+  const [style, setStyle] = useState<FightStyle>(() => kept.style ?? styleOf(hero)), [styling, setStyling] = useState(false), [friend, setFriend] = useState(false), [word, setWord] = useState(""), [news, setNews] = useState<ArenaNews | null>(null);
+  useEffect(() => { api.arena().then(setNews, () => {}); }, []);
+  const seek = (w?: string) => run(() => line.search({ ...style, ...(w && { word: w }) })), waiting = crowd.waiting - (wish ? 1 : 0), { won, lost, drawn } = news?.record ?? { won: 0, lost: 0, drawn: 0 };
   return (
-    <section className="panel dark pvp-poster" aria-labelledby="pvp">
-      <div className="pvp-side yours"><Toll /><Person look={heroLook(me, hero)} /><p>{me.name}</p></div>
-      <div className="pvp-news">
-        <div className="hung-sign"><small>Player against player</small><h2 id="pvp">Coming soon</h2></div>
-        <p className="lead">Here you will fight real people, alone or as a team. We are still building it.</p>
-        <ul className="sizes" aria-label="Planned sizes">{FORMATS.map((f) => <li key={f.id}><Crowd n={f.size} /><b>{f.id}</b><span>{f.name}</span></li>)}</ul>
-        <Facts of={[["strength", "Fair.", "Everybody has full strength. Level and gear do not count."], ["face", "Real.", "You are matched with people, never secretly with the AI."], ["xp", "Ranked.", "A rank of your own in every size."]]} />
-        <p className="ways"><a className="button" href="#/training/practice"><Sign id="training" />Practice</a><a className="button gold" href="#/training/ai"><Sign id="puppet" />Fight the AI now</a></p>
+    <section className={`panel dark pvp-poster${wish ? " seeking-now" : ""}`} aria-labelledby="pvp">
+      <div className="pvp-side yours"><Toll /><Person look={heroLook(me, hero, style)} />
+        <button type="button" className="pvp-style" disabled={!!wish} onClick={() => setStyling(true)} aria-haspopup="dialog"><b>{DISCIPLINE_INFO[style.discipline].name}<i>{style.elements.map((e) => <ElementMark key={e} element={e} />)}</i></b><span><Sign id="brush" />Change style</span></button>
       </div>
-      <div className="pvp-side theirs" aria-hidden="true"><Toll /><Foe of={SHADOW} /><b>?</b><p>Your rival</p></div>
+      <div className="pvp-news">
+        <div className="hung-sign"><small>{wish?.word ? `With the word “${wish.word}”` : "Player against player"}</small><h2 id="pvp">{wish ? <>Looking… {spoken(time)}</> : "1 against 1"}</h2></div>
+        <p className="crowd" role="status"><i className={connected ? "on" : ""} />{!connected ? "Connecting…" : <>{others(crowd.online)}{crowd.online > 1 && (waiting > 0 ? <>, and <b>{waiting} {waiting === 1 ? "looks" : "look"} for a rival</b></> : `. Nobody${wish ? " else" : ""} is looking yet`)}</>}</p>
+        {wish ? <>
+          <p className="lead">{wish.word ? "Your friend has to type the same word. Then you meet at once." : time < PATIENCE ? "As soon as somebody else looks for a rival, your fight begins. Until then you can look around the village." : "Nobody has come yet. Ask in the chat who wants to fight, or stop and fight the AI."}</p>
+          <p className="ways"><button className="button" onClick={() => line.stop()}>Stop</button>{time >= PATIENCE && !wish.word && <button className="button gold" onClick={() => line.talk(true)}><Sign id="talk" />Ask in the chat</button>}</p>
+        </> : friend ? (
+          <form className="friend" onSubmit={(e) => { e.preventDefault(); void seek(word); }}>
+            <label htmlFor="word">Agree on a word with your friend, and both type it here.</label>
+            <p><input id="word" value={word} onChange={(e) => setWord(e.target.value.replace(/[^\p{L}\p{N}]/gu, ""))} minLength={3} maxLength={16} required autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="Your word" /><button className="button gold" disabled={word.length < 3}>Meet</button><button type="button" className="button" onClick={() => setFriend(false)}>Back</button></p>
+          </form>
+        ) : <>
+          <Facts of={[["strength", "Fair.", "Full strength for everybody, whatever their gear."], ["turn", "Quick.", "30 seconds a turn. Miss 3 in a row and you lose."], ["face", "Real.", "You always meet a person, never the AI."]]} />
+          <p className="ways"><button className="button gold" onClick={() => void seek()}><Sign id="duel" />Find a rival</button><button className="button" onClick={() => setFriend(true)}><Sign id="figure" />Fight a friend</button></p>
+        </>}
+        <Failure>{error}</Failure>
+        {!wish && !friend && news && (news.last.length > 0 ? <div className="past"><p><b>{won}</b> won, <b>{lost}</b> lost{drawn > 0 && <>, <b>{drawn}</b> drawn</>}</p><ul aria-label="Your last fights">{news.last.slice(0, 3).map((f) => <li key={f.at} className={f.outcome}>{ENDINGS[f.outcome]} <b>{f.rival}</b></li>)}</ul></div>
+          : <p className="past">Your fights are counted. They do not pay yet.</p>)}
+      </div>
+      <div className="pvp-side theirs" aria-hidden="true"><Toll /><Foe of={SHADOW} /><b>?</b></div>
+      {styling && <StyleWindow title="Your style" look={heroLook(me, hero, style)} style={style} onChange={(s) => { kept.style = s; setStyle(s); }} onClose={() => setStyling(false)} />}
     </section>
   );
 }

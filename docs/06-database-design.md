@@ -1,6 +1,6 @@
 # Database design
 
-The schema starts in [0001_core.sql](../apps/server/migrations/0001_core.sql), and [0003](../apps/server/migrations/0003_characters_and_missions.sql) adds missions: 35 tables for PostgreSQL 16 or later. This page explains the parts that matter most.
+The schema starts in [0001_core.sql](../apps/server/migrations/0001_core.sql), and [0003](../apps/server/migrations/0003_characters_and_missions.sql) adds missions: 35 tables for PostgreSQL 16 or later. [0005](../apps/server/migrations/0005_rivals_and_chat.sql) adds what fights between people need, and uses the tables for messages, blocks and reports for the first time. This page explains the parts that matter most.
 
 **Status:** in use, and tested on a real PostgreSQL 19 server. The [checks](../apps/server/test/schema.test.ts) try to break it: double rewards, overspending, unbalanced entries, editing history, exchanging premium currency, selling gear, replayed payment messages, double billing and duplicate turns. They also send 50 identical reward claims at the same moment, of which exactly one is paid.
 
@@ -55,6 +55,7 @@ A nightly job compares each wallet with the sum of its entries. Any difference p
 
 - `setup` is a snapshot of both sides, including every action they can use. Changing gear mid-fight or patching a jutsu cannot affect a running fight.
 - Each row of `battle_participants` has a `seat`: which fighter of the `setup` this character plays. One seat belongs to one character. Fighters without a row are played by the AI.
+- In a fight between people (`mode` is `casual`), two characters point to the same fight. `people` keeps how they looked and their levels when it began, `turn_deadline` when the turn ends, and `missed` how many turns in a row somebody let pass.
 - `battle_actions` is keyed by fight and turn number, so two submissions for one turn cannot both succeed.
 - `seed` + `setup` + `battle_actions` recreate the whole fight. That gives replays, support answers and cheat checks from the same data.
 - `state_hash` on every action proves the replay matches what happened.
@@ -88,7 +89,7 @@ Item, jutsu and mission *definitions* are not in the database. They are versione
 | Email | Guests have none. Needed later for login and receipts; removed on deletion |
 | Birth year | Age checks only; full date of birth is never asked |
 | Card details | Never reach our servers |
-| Messages | Deleted after 90 days unless part of a report |
+| Messages | Deleted after 7 days unless part of an open report |
 | IP addresses | In security logs only, 30 days |
 
 Deleting an account removes personal details and characters but keeps payment records without a name, because tax law generally requires them. The schema enforces the second half: an account with orders cannot be hard-deleted, only anonymised.

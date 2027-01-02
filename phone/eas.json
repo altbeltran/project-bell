@@ -1,6 +1,6 @@
 {
   "cli": { "version": ">=28.0.0", "appVersionSource": "local" },
   "build": {
-    "apk": { "distribution": "internal", "android": { "buildType": "apk" } }
+    "apk": { "distribution": "internal", "env": { "EXPO_PUBLIC_GAME_URL": "https://shadowtoll.onrender.com" }, "android": { "buildType": "apk" } }
   }
 }

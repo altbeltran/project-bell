@@ -2,12 +2,14 @@ import "../battle.css";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, MouseEvent } from "react";
 import { ELEMENT_NAMES, PLAYER_ID, RESONANCES, describe, encounterById, formatById, isArt, missionById, placeOf, rankOf } from "@bell/content";
-import type { BattleView } from "@bell/contracts";
+import type { BattleView, FightNews } from "@bell/contracts";
 import { RULES, actionOf, blow, comboBonus, coverOf, legalActions, poiseDamage, setupOf, stateOf, timeline, whyNot } from "@bell/engine";
 import type { ActionDef, BattleEvent, BattleSetup, FighterSetup, FighterState, TimelineEntry } from "@bell/engine";
 import { RequestFailed, api } from "../api.ts";
 import { bodyOf, figureOf } from "../art/cast.ts";
+import { playerLook } from "../art/person.ts";
 import { sound } from "../audio/sound.ts";
+import { line, unheard } from "../live.ts";
 import { disciplineOf, displayNames, numberIn, sentence, showEvent, untouched } from "../playback.ts";
 import type { PersonLook } from "../art/person.ts";
 import type { Cast, Place, Stage } from "../stage/stage.ts";
@@ -73,12 +75,14 @@ export function Battle({ game, start, opening, resumed, onLeave }: Props) {
   const team = setup.fighters.length - enemies.length > 1, reach = aheadOf(setup);
   /** In practice by the rules of the arena everybody else is played by the AI, and nobody should take them for people. */
   const arena = formatById(start.encounter) !== undefined;
+  /** Against a person: who they are, and the one who waits for your turn. */
+  const people = start.rivals?.people ?? null, rival = people && enemies[0]!.name;
   /** Your side is always shown on the left, whichever it is for the server. */
   const sideOf = (id: string): 0 | 1 => (setupOf(setup, id).side === you.side ? 0 : 1);
   const names = useMemo(() => displayNames(setup, seat), [setup]);
   const cast = useMemo(() => setup.fighters.map((f): Cast => {
     const discipline = disciplineOf(f);
-    return { id: f.id, side: sideOf(f.id), row: f.row, mine: f.id === seat, elements: f.elements, look: f.id === seat ? { person: heroLook(game.me, game.hero, { discipline: discipline ?? game.hero.discipline, elements: f.elements }) } : bodyOf(f, discipline) };
+    return { id: f.id, side: sideOf(f.id), row: f.row, mine: f.id === seat, elements: f.elements, look: f.id === seat ? { person: heroLook(game.me, game.hero, { discipline: discipline ?? game.hero.discipline, elements: f.elements }) } : people ? { person: playerLook(people[f.id]!.appearance, discipline!, f.elements, people[f.id]!.tier) } : bodyOf(f, discipline) };
   }), [setup]);
   const actions = useMemo(() => {
     const of = (...kinds: ActionDef["kind"][]) => you.actions.filter((a) => kinds.includes(a.kind));
@@ -86,7 +90,12 @@ export function Battle({ game, start, opening, resumed, onLeave }: Props) {
   }, [you]);
 
   /** The server's word on the fight. `shown` trails behind it while events play. */
-  const [battle, setBattle] = useState(start);
+  const [battle, setNow] = useState(start), latest = useRef(start);
+  const setBattle = (next: BattleView) => { latest.current = next; setNow(next); setDue(dueOf(next)); };
+  /** When the time for this turn is up, on the clock of this page. */
+  const [due, setDue] = useState(() => dueOf(start));
+  /** Something is being shown or asked for, so news have to wait. */
+  const working = useRef(true);
   const [shown, setShown] = useState(() => (opening.length ? untouched(setup) : start.state.fighters));
   const [queue, setQueue] = useState<TimelineEntry[]>(() => {
     // Whoever acts before the player's first choice is still on the way when the fight opens
@@ -138,12 +147,14 @@ export function Battle({ game, start, opening, resumed, onLeave }: Props) {
   // ───────────── Showing what happened ─────────────
 
   const show = async (events: readonly BattleEvent[], next: BattleView) => {
+    const before = latest.current;
+    working.current = true;
     setBusy(true);
     setPicked(null);
     setBattle(next);
     const said: string[] = [];
     // Nobody has acted yet when a fight opens
-    let acting = events === opening ? null : battle.state.active;
+    let acting = events === opening ? null : before.state.active;
     const last = events.findLast((e) => e.type === "turn");
     for (const [i, e] of events.entries()) {
       if (gone.current) return;
@@ -175,11 +186,11 @@ export function Battle({ game, start, opening, resumed, onLeave }: Props) {
     }
     if (gone.current) return;
     setSpoken(said.join(" "));
-    settle(next);
+    settle(next, before);
   };
 
   /** Shows a state directly, with nothing left to animate. */
-  const settle = (next: BattleView) => {
+  const settle = (next: BattleView, before = latest.current) => {
     setBattle(next);
     setShown(next.state.fighters);
     setQueue(timeline(setup, next.state, reach));
@@ -190,11 +201,46 @@ export function Battle({ game, start, opening, resumed, onLeave }: Props) {
       // The fight is over, so the village can already be heard. It goes on when they get there
       sound.setMood("village");
       if (next.result.winner !== "draw") sound.play(next.result.winner === you.side ? "won" : "lost");
-    } else {
+    } else if (next.state.active === seat) {
       const full = (b: BattleView) => b.state.fighters.some((f) => f.id === seat && f.gauge >= RULES.gaugeMax);
-      sound.play(full(next) && !full(battle) ? "charged" : "turn");
+      sound.play(full(next) && !full(before) ? "charged" : "turn");
+    }
+    working.current = false;
+    void hear();
+  };
+
+  // ───────────── News from a fight against a person ─────────────
+
+  /** Shows what has arrived in the meantime, one after the other. Nothing is shown twice, and a gap is not pretended away. */
+  const hear = async () => {
+    while (!working.current && !gone.current) {
+      const news = line.inbox.shift(), now = latest.current;
+      if (!news) return;
+      const next = news.battle;
+      if (next.id !== now.id || now.result || (next.turn <= now.turn && !next.result)) continue;
+      if (news.missed) setNotice(late(news));
+      if (news.from === now.turn) await show(news.events, next);
+      else settle(next);
     }
   };
+  /** What happened to somebody whose time was up. */
+  const late = ({ missed, events, battle: { result } }: FightNews) => {
+    const mine = missed === seat, a = events.find((e) => e.type === "action"), did = a && actionOf(setupOf(setup, missed!), a.action).name;
+    if (result?.reason === "left") return mine ? "You missed 3 turns in a row." : `${rival} has left the fight.`;
+    return mine ? `Your time was up. You used ${did}.` : `${rival} ran out of time and used ${did}.`;
+  };
+  useEffect(() => {
+    if (!people) return;
+    line.wake = () => void hear();
+    // News can get lost on the way. Then the fight is asked for, instead of waiting for ever
+    const timer = setInterval(() => {
+      const end = dueOf(latest.current);
+      if (!working.current && !latest.current.result && !document.hidden && (!line.now.connected || (end !== null && lastDue.current !== null && performance.now() > lastDue.current + 5000))) line.refresh().catch(() => {});
+    }, 4000);
+    return () => { line.wake = () => {}; clearInterval(timer); };
+  }, []);
+  const lastDue = useRef(due);
+  lastDue.current = due;
 
   useEffect(() => {
     gone.current = false;
@@ -249,6 +295,7 @@ export function Battle({ game, start, opening, resumed, onLeave }: Props) {
     const at = aimedAt(a);
     if (!usable(a) || !at) return sound.play("deny");
     setBusy(true);
+    working.current = true;
     setNotice(null);
     setQueue(timeline(setup, state, reach, { actor: seat, action: a.id, target: at }));
     // The answer takes a moment. Until then they are seen getting ready, and nothing more
@@ -261,7 +308,9 @@ export function Battle({ game, start, opening, resumed, onLeave }: Props) {
       if (body?.error === "signed_out") return location.reload();
       // Safe to repeat after a lost reply: the server ignores a turn it has already played
       setNotice(body?.battle ? "The fight had already moved on. This is where it stands now." : (e as Error).message);
-      settle(body?.battle ?? battle);
+      // Without an answer nobody knows whether it has arrived. The time goes on in any case
+      if (people && unheard(e)) void line.refresh().catch(() => {});
+      settle(body?.battle ?? latest.current);
     }
   };
   /** The first tap explains an action and the second uses it. A mouse explains by pointing. */
@@ -272,9 +321,10 @@ export function Battle({ game, start, opening, resumed, onLeave }: Props) {
   const giveUp = async () => {
     leaving.current?.close();
     setBusy(true);
+    working.current = true;
     try { settle(await api.forfeit(battle.id)); } catch (e) {
       setNotice((e as Error).message);
-      settle((e instanceof RequestFailed ? e.body?.battle : undefined) ?? battle);
+      settle((e instanceof RequestFailed ? e.body?.battle : undefined) ?? latest.current);
     }
   };
 
@@ -346,14 +396,14 @@ export function Battle({ game, start, opening, resumed, onLeave }: Props) {
   const row = (from: number) => <div className="tiles">{[0, 1].map((i) => { const a = gifts[from + i]; return a ? button(a) : <span key={i} className="socket" aria-hidden="true" />; })}</div>;
 
   return (
-    <main className={`battle${team ? " teams" : ""}`} aria-busy={busy} data-returning={returning || undefined} ref={field}>
+    <main className={`battle${team ? " teams" : ""}${people ? " rivals" : ""}`} aria-busy={busy} data-returning={returning || undefined} ref={field}>
       <StageView cast={cast} setup={setup} place={placeOf(start.encounter, setup.fighters)} onReady={onReady}>
         <div className="plates">
           {team ? setup.fighters.map((f) => (
             <Member key={f.id} setup={f} state={shown.find((x) => x.id === f.id)!} name={names[f.id]!} who={f.id === seat ? "you" : sideOf(f.id) === 0 ? "ally" : "foe"} place={places[f.id]} cover={cover(f.id)} aimed={choosing && f.id === target}
               ghost={expected && f.id === target && selected && usable(selected) ? expected.damage : 0} onAim={() => setAim(f.id)} />
           )) : setup.fighters.map((f) => (
-            <Plate key={f.id} setup={f} state={shown.find((x) => x.id === f.id)!} name={names[f.id]!} mine={f.id === seat} ai={arena && f.controller === "ai"} level={game.hero.level} place={places[f.id]} nth={enemies.indexOf(f)} of={enemies.length} aimed={enemies.length > 1 && f.id === target}
+            <Plate key={f.id} setup={f} state={shown.find((x) => x.id === f.id)!} name={names[f.id]!} mine={f.id === seat} ai={arena && f.controller === "ai"} level={f.id === seat ? game.hero.level : people?.[f.id]?.level ?? null} place={places[f.id]} nth={enemies.indexOf(f)} of={enemies.length} aimed={enemies.length > 1 && f.id === target}
               ghost={expected && f.id === target && selected && usable(selected) ? expected.damage : 0} pressure={f.id === target && selected && usable(selected) ? pressure(selected) : 0}
               threat={(heavy) => blow(setup, { ...state, fighters: shown }, f.id, heavy, seat).damage} onAim={() => setAim(f.id)} />
           ))}
@@ -371,6 +421,7 @@ export function Battle({ game, start, opening, resumed, onLeave }: Props) {
       {me.combo > 1 && <p className="combo" key={me.combo} aria-hidden="true"><b>{me.combo}</b><span>Combo<small>+{me.combo * RULES.combo.step}%</small></span></p>}
 
       <div className="plank purse"><Gold>{game.me.gold}</Gold></div>
+      {people && !over && <Clock due={due} whose={state.active === seat ? "Your turn" : rival!} yours={state.active === seat} />}
       <div className="corner" ref={corner}>
         <img className="mark" src="/art/brand/name.webp" alt="" draggable={false} />
         <div className="tools">
@@ -426,23 +477,32 @@ export function Battle({ game, start, opening, resumed, onLeave }: Props) {
                   </> : null}
               </p>
             </>
-          ) : <p className="idle">{over || !choosing ? log.at(-1)?.lines.at(-1) ?? "" : advice()}</p>}
+          ) : <p className="idle">{people && !over && !busy && !choosing ? `${rival} is choosing. ` : ""}{over || !choosing ? log.at(-1)?.lines.at(-1) ?? "" : advice()}</p>}
         </section>
         <ActionBar entries={ahead} seat={seat} team={team} cast={cast} names={names} preview={ahead !== queue} yours={choosing} laps={laps} racing={racing} />
       </div>
-      {(presenting || parting) && <Versus title={nameOf(start.encounter)} arena={arena} setup={setup} cast={cast} level={game.hero.level} parting={parting} onDone={() => { shut.current = true; presented.current(); }} />}
+      {(presenting || parting) && <Versus title={people ? "Player against player" : nameOf(start.encounter)} arena={arena && !people} people={people} setup={setup} cast={cast} level={game.hero.level} parting={parting} onDone={() => { shut.current = true; presented.current(); }} />}
 
       <p className="sr-only" aria-live="polite">{spoken}</p>
 
       <dialog ref={leaving} aria-labelledby="give-up">
         <h2 id="give-up">Run from this fight?</h2>
-        <p>{missionById(battle.encounter.split("/")[0]!) && battle.encounter.includes("/") ? "It counts as a loss, but the mission stays yours." : "It counts as a loss."} If you only need a break, close the page. The fight waits for 24 hours.</p>
+        <p>{people ? `${rival} wins, and it counts as a loss for you. The clock goes on while you read this.` : <>{missionById(battle.encounter.split("/")[0]!) && battle.encounter.includes("/") ? "It counts as a loss, but the mission stays yours." : "It counts as a loss."} If you only need a break, close the page. The fight waits for 24 hours.</>}</p>
         <div className="row"><button className="button" onClick={() => leaving.current?.close()}>Keep fighting</button><button className="button red" onClick={giveUp}>Run</button></div>
       </dialog>
 
       {over && battle.result && <Result battle={battle} game={game} onLeave={onLeave} />}
     </main>
   );
+}
+
+const dueOf = (b: BattleView): number | null => (b.rivals?.left == null ? null : performance.now() + b.rivals.left);
+/** How long whoever is next still has. It runs out on the server, and this only shows it. */
+function Clock({ due, whose, yours }: { due: number | null; whose: string; yours: boolean }) {
+  const [now, setNow] = useState(() => performance.now());
+  useEffect(() => { const timer = setInterval(() => setNow(performance.now()), 200); return () => clearInterval(timer); }, []);
+  const left = due === null ? null : Math.max(0, Math.ceil((due - now) / 1000));
+  return <span className={`turn-clock${yours ? " yours" : ""}${left !== null && left <= 10 ? " late" : ""}`} role="timer"><Sign id="turn" /><small>{whose}</small><b>{left ?? "–"}</b></span>;
 }
 
 /** The time that the whole bar stands for. Whoever has just acted starts again near its beginning. */
@@ -484,7 +544,7 @@ function ActionBar({ entries, seat, team, cast, names, preview, yours, laps, rac
 const Runner = ({ of }: { of: Cast["look"] }) => { const beast = "person" in of ? null : figureOf(of); return beast ? <img className="beast" src={beast.src} alt="" draggable={false} /> : <Person look={(of as { person: PersonLook }).person} className="runs" />; };
 
 /** Name and health under the feet of a fighter. Pressing the sign of a foe aims at it. */
-function Plate({ setup, state, name, mine, ai, level, place, nth, of, aimed, ghost, pressure, threat, onAim }: { setup: FighterSetup; state: FighterState; name: string; mine: boolean; ai: boolean; level: number; place: Place | undefined; nth: number; of: number; aimed: boolean; ghost: number; pressure: number; threat: (heavy: ActionDef) => number; onAim: () => void }) {
+function Plate({ setup, state, name, mine, ai, level, place, nth, of, aimed, ghost, pressure, threat, onAim }: { setup: FighterSetup; state: FighterState; name: string; mine: boolean; ai: boolean; level: number | null; place: Place | undefined; nth: number; of: number; aimed: boolean; ghost: number; pressure: number; threat: (heavy: ActionDef) => number; onAim: () => void }) {
   const heavy = state.announced ? actionOf(setup, state.announced) : null, heat = setup.boss?.heat, fallen = state.hp <= 0;
   const aim = (e: MouseEvent) => { e.stopPropagation(); sound.play("press"); onAim(); };
   // Without graphics nobody stands anywhere, but the signs still need a place
@@ -493,7 +553,7 @@ function Plate({ setup, state, name, mine, ai, level, place, nth, of, aimed, gho
   const inside = (
     <>
       {heavy && !fallen && <span className="threat">Next: <b>{heavy.name}</b><span>about {threat(heavy)} damage</span></span>}
-      <span className="who"><b>{mine && `Lv${level} `}{setup.name}{!mine && numberIn(name) && ` ${numberIn(name)}`}</b>{ai && <i className="ai">AI</i>}</span>
+      <span className="who"><b>{level !== null && `Lv${level} `}{setup.name}{!mine && numberIn(name) && ` ${numberIn(name)}`}</b>{ai && <i className="ai">AI</i>}</span>
       <Bar kind="hp foe" value={state.hp} max={setup.stats.hp} extra={state.shield} ghost={ghost} label={`${name} health`} />
       {!mine && setup.elements[0] && <span className="gem" style={tint(setup.elements[0])}><ElementMark element={setup.elements[0]} /></span>}
       <small className="left">{fallen ? "Fallen" : state.hp}</small>

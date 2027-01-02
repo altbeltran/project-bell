@@ -33,3 +33,9 @@ export function characterStats(c: Omit<Character, "xp" | "appearance">, items: r
   });
   return statsOf({ ...c, gear: addBonuses(worn) });
 }
+
+/** How fine the weapon in their hand is, from 1 to 3. */
+export function weaponTier(gear: Character["gear"], items: readonly OwnedItem[]): number {
+  const worn = items.find((i) => i.id === gear.weapon), item = worn && itemById(worn.def);
+  return item ? { common: 1, fine: 2, rare: 3 }[item.rarity] : 1;
+}

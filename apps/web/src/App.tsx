@@ -4,7 +4,9 @@ import { ELEMENTS } from "@bell/engine";
 import type { BattleEvent } from "@bell/engine";
 import { RequestFailed, api } from "./api.ts";
 import { sound } from "./audio/sound.ts";
+import { line, useLine } from "./live.ts";
 import { go, useRoute } from "./route.ts";
+import { Chat } from "./ui/Chat.tsx";
 import { Create, Looks } from "./ui/Create.tsx";
 import { Gear } from "./ui/Gear.tsx";
 import { Jutsu } from "./ui/Jutsu.tsx";
@@ -14,6 +16,7 @@ import { Ninja } from "./ui/Ninja.tsx";
 import { Notices } from "./ui/Notices.tsx";
 import type { Game } from "./ui/pieces.tsx";
 import { Settings } from "./ui/Settings.tsx";
+import { Seeking } from "./ui/Seeking.tsx";
 import { ROOMS, Shell } from "./ui/Shell.tsx";
 import type { Room } from "./ui/Shell.tsx";
 import { TITLE_SCENES, Title } from "./ui/Title.tsx";
@@ -46,6 +49,7 @@ export function App() {
       if (battle) await loadBattle();
       // A fight brings its own place
       await Promise.all([battle && screen !== "" ? null : scenes, start]);
+      line.follow(battle);
       setFight(battle && { battle, opening: [], resumed: true });
       setMe(who);
     } catch (e) {
@@ -71,6 +75,18 @@ export function App() {
   useEffect(() => { if (!fighting) sound.setMood(screen === "" ? "title" : "village"); }, [screen === "", fighting]);
   const inside = me?.character != null && screen !== "";
   useEffect(() => { if (inside) loadBattle().catch(() => {}); }, [inside]);
+  // A rival can turn up in any room. Before the first picture nobody has asked for one yet
+  const here = useRef(screen);
+  here.current = screen;
+  const { talking } = useLine(), sworn = me?.character != null;
+  useEffect(() => {
+    if (!sworn) return;
+    line.onFight = (news) => void loadBattle().then(() => {
+      setFight({ battle: news.battle, opening: news.events, resumed: news.events.length === 0 });
+      if (here.current === "") go("training");
+    }, () => {});
+    return line.open();
+  }, [sworn]);
   useEffect(() => {
     if (screen === "") document.title = "Shadowtoll";
     // Nobody can be in the village before they exist, or be created twice
@@ -81,16 +97,19 @@ export function App() {
     await loadBattle();
     try {
       const { battle, events } = await begin();
+      line.follow(battle);
       setFight({ battle, opening: events, resumed: false });
     } catch (e) {
       // Another tab already has a fight open: go to it
       const open = e instanceof RequestFailed && e.body?.error === "already_fighting" ? e.body.battle : undefined;
       if (!open) throw e;
+      line.follow(open);
       setFight({ battle: open, opening: [], resumed: true });
     }
   };
   const leave = async (to: string) => {
     setMe(await api.me());
+    line.follow(null);
     setFight(null);
     go(to);
   };
@@ -119,5 +138,6 @@ export function App() {
       </Shell>
     );
   };
-  return <>{view()}<Settings dialog={settings} guest={me?.character != null} /><Notices /><Turn /></>;
+  const roaming = inside && !fight && !error;
+  return <>{view()}{roaming && !(screen === "training" && (!detail || detail === "pvp")) && <Seeking />}{roaming && talking && <Chat name={me.name} />}<Settings dialog={settings} guest={me?.character != null} /><Notices /><Turn /></>;
 }

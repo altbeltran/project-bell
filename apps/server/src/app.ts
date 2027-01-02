@@ -8,14 +8,17 @@ import Fastify from "fastify";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { sql } from "kysely";
 import { z } from "zod";
-import { AcceptMission, ChangeLooks, ChooseElement, CreateCharacter, Enhance, OpenSession, SetAttributes, StartBattle, StartTeamBattle, TakeTurn, WearItem } from "@bell/contracts";
-import type { ApiErrorBody } from "@bell/contracts";
+import { AcceptMission, ChangeLooks, ChooseElement, CreateCharacter, Enhance, FindRival, OpenSession, Say, SetAttributes, StartBattle, StartTeamBattle, TakeTurn, WearItem } from "@bell/contracts";
+import type { ApiErrorBody, TurnResult } from "@bell/contracts";
 import { SESSION_DAYS, createGuest, describePlayer, findPlayer } from "./accounts.ts";
 import type { Player } from "./accounts.ts";
-import { abandonMission, currentBattle, fightMission, forfeit, startBattle, startTeamBattle, takeTurn } from "./battles.ts";
+import { Arena } from "./arena.ts";
+import { abandonMission, currentBattle, fightMission, forfeit, ownBattle, startBattle, startTeamBattle, takeTurn } from "./battles.ts";
+import { Chat } from "./chat.ts";
 import { changeLooks, chooseElement, createCharacter, enhanceItem, setAttributes, wearItem } from "./characters.ts";
 import type { Db } from "./db.ts";
 import { ApiError } from "./errors.ts";
+import { Live } from "./live.ts";
 import { acceptMission } from "./missions.ts";
 
 const COOKIE = "session";
@@ -73,12 +76,18 @@ export async function buildApp({ db, production, proxies = 0, webRoot, accessCod
     return send(500, { error: "server_error", message: "Something went wrong on our side. Try again." });
   });
 
+  const live = new Live(), chat = new Chat(db, live), arena = new Arena(db, live, (error) => app.log.error(error));
+  // Connections that stay open would otherwise hold up every restart
+  app.addHook("preClose", async () => { live.close(); arena.close(); });
+  app.addHook("onListen", async () => arena.resume());
+
   const playerOf = async (request: FastifyRequest): Promise<Player> => {
     const player = await findPlayer(db, request.cookies[COOKIE]);
     if (!player) throw new ApiError(401, "signed_out", "Your session has ended.");
     return player;
   };
   const idIn = (request: FastifyRequest) => z.object({ id: z.uuid() }).parse(request.params).id;
+  const messageIn = (request: FastifyRequest) => z.object({ id: z.string().regex(/^\d{1,18}$/) }).parse(request.params).id;
 
   app.get("/healthz", async () => {
     await sql`select 1`.execute(db);
@@ -115,13 +124,49 @@ export async function buildApp({ db, production, proxies = 0, webRoot, accessCod
   changes("/api/items/:id/enhance", Enhance, (p, body, request) => enhanceItem(db, p, idIn(request), body));
   changes("/api/missions/accept", AcceptMission, (p, body) => acceptMission(db, p, body));
   changes("/api/missions/abandon", z.unknown(), (p) => abandonMission(db, p));
-  app.post("/api/missions/fight", async (request) => fightMission(db, await playerOf(request)));
 
-  app.get("/api/battles/current", async (request) => ({ battle: await currentBattle(db, await playerOf(request)) }));
-  app.post("/api/battles", async (request) => startBattle(db, await playerOf(request), StartBattle.parse(request.body)));
-  app.post("/api/battles/team", async (request) => startTeamBattle(db, await playerOf(request), StartTeamBattle.parse(request.body)));
-  app.post("/api/battles/:id/turns", async (request) => takeTurn(db, await playerOf(request), idIn(request), TakeTurn.parse(request.body)));
-  app.post("/api/battles/:id/forfeit", async (request) => forfeit(db, await playerOf(request), idIn(request)));
+  // Whoever begins another fight is no longer looking for a rival
+  const fights = (url: string, begin: (player: Player, body: unknown) => Promise<TurnResult>) => app.post(url, async (request) => {
+    const player = await playerOf(request), fight = await begin(player, request.body);
+    arena.cancel(player.characterId);
+    return fight;
+  });
+  fights("/api/missions/fight", (p) => fightMission(db, p));
+  fights("/api/battles", (p, body) => startBattle(db, p, StartBattle.parse(body)));
+  fights("/api/battles/team", (p, body) => startTeamBattle(db, p, StartTeamBattle.parse(body)));
+
+  app.get("/api/battles/current", async (request) => { const battle = await currentBattle(db, await playerOf(request)); return { battle: battle && arena.seen(battle) }; });
+  app.get("/api/battles/:id", async (request) => arena.seen(await ownBattle(db, await playerOf(request), idIn(request))));
+  app.post("/api/battles/:id/turns", async (request) => { const player = await playerOf(request); return arena.deliver(await takeTurn(db, player, idIn(request), TakeTurn.parse(request.body)), player); });
+  app.post("/api/battles/:id/forfeit", async (request) => { const player = await playerOf(request); return arena.deliver(await forfeit(db, player, idIn(request)), player).battle; });
+
+  app.get("/api/arena", async (request) => arena.news(await playerOf(request)));
+  app.post("/api/arena/search", async (request) => ({ fight: await arena.search(await playerOf(request), FindRival.parse(request.body)) }));
+  app.post("/api/arena/cancel", async (request) => { arena.cancel((await playerOf(request)).characterId); return {}; });
+
+  app.get("/api/chat", async (request) => chat.news(await playerOf(request)));
+  app.post("/api/chat", async (request) => {
+    const player = await playerOf(request), { success, data, error } = Say.safeParse(request.body);
+    // What is wrong with a message is worth saying, unlike with requests that no screen of ours sends
+    if (!success) throw new ApiError(400, "bad_request", error.issues[0]!.code === "invalid_type" ? "That request is not valid." : error.issues[0]!.message);
+    return chat.say(player, data.words);
+  });
+  app.post("/api/chat/:id/report", async (request) => { await chat.report(await playerOf(request), messageIn(request)); return {}; });
+  app.post("/api/chat/:id/block", async (request) => chat.block(await playerOf(request), messageIn(request)));
+  app.post("/api/chat/unblock", async (request) => chat.unblock(await playerOf(request), z.strictObject({ name: z.string().max(40) }).parse(request.body).name));
+
+  /** Stays open. The server uses it to speak by itself: about fights, the chat, and how many are here. */
+  app.get("/api/live", async (request, reply) => {
+    const player = await playerOf(request), { sworn_at, active_battle_id, mode } = await db.selectFrom("characters as c").leftJoin("battles as b", "b.id", "c.active_battle_id").select(["c.sworn_at", "c.active_battle_id", "b.mode"]).where("c.id", "=", player.characterId).executeTakeFirstOrThrow();
+    const blocked = await chat.blockedBy(player);
+    // This answer tells a browser not to try again by itself
+    if (!sworn_at || !live.room(player.characterId)) return reply.status(204).send();
+    reply.hijack();
+    // Nothing on the way may collect the words before it passes them on
+    reply.raw.writeHead(200, { ...(reply.getHeaders() as Record<string, string>), "content-type": "text/event-stream", "cache-control": "no-cache, no-transform", "x-accel-buffering": "no", connection: "keep-alive" });
+    live.join(player, blocked, reply.raw);
+    reply.raw.write(Live.word("hello", { ...live.crowd(), searching: arena.searching(player.characterId), fight: mode === "casual" ? active_battle_id : null }));
+  });
 
   if (webRoot && existsSync(webRoot)) {
     // Built files carry a content hash in their name, so browsers may keep them for good

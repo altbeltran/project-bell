@@ -3,7 +3,7 @@ import type { ColumnType, Generated, Transaction } from "kysely";
 import pg from "pg";
 import type { Action, BattleSetup, BattleState, Side } from "@bell/engine";
 import type { Attributes, Character, Discipline } from "@bell/content";
-import type { BattleResult } from "@bell/contracts";
+import type { BattleResult, Contender } from "@bell/contracts";
 
 // Only the tables and columns the code uses so far. The full schema is in migrations/.
 type Json<T> = ColumnType<T, string, string>;
@@ -27,10 +27,13 @@ export interface Database {
   battles: {
     id: Generated<string>; mode: string; encounter_def: string | null; engine_version: string; content_version: string; seed: Buffer;
     setup: Json<BattleSetup>; state: Json<BattleState>; version: Generated<number>; status: Generated<"active" | "finished" | "expired" | "void">;
-    result: Json<BattleResult> | null; mission_run_id: string | null; turn_deadline: Date | null; created_at: Generated<Date>; finished_at: Date | null;
+    result: Json<BattleResult> | null; people: ColumnType<Record<string, Contender> | null, string | undefined, never>; mission_run_id: string | null; turn_deadline: Date | null; created_at: Generated<Date>; finished_at: Date | null;
   };
-  battle_participants: { battle_id: string; character_id: string; side: Side; seat: Generated<string>; controlled: Generated<boolean> };
+  battle_participants: { battle_id: string; character_id: string; side: Side; seat: Generated<string>; controlled: Generated<boolean>; missed: Generated<number> };
   battle_actions: { battle_id: string; seq: number; actor: string; action: Json<Action>; state_hash: Buffer; created_at: Generated<Date> };
+  messages: { id: Generated<string>; channel: string; sender_id: string | null; body: string; created_at: Generated<Date>; hidden_at: ColumnType<Date | null, undefined, Date> };
+  reports: { id: Generated<string>; reporter_id: string | null; target_kind: string; target_id: string; reason: string; status: Generated<"open" | "actioned" | "dismissed">; created_at: Generated<Date> };
+  blocks: { account_id: string; blocked_id: string };
   wallets: { id: Generated<string>; owner_kind: string; owner_id: string | null; system_key: string | null; currency: string; balance: Generated<string> };
   ledger_transactions: { id: Generated<string>; idempotency_key: string; reason: string; ref: Json<object>; created_at: Generated<Date> };
   ledger_entries: { id: Generated<string>; transaction_id: string; wallet_id: string; amount: number };

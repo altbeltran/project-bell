@@ -139,8 +139,6 @@
   .gates a { gap: 0.4rem; padding-inline: 0.55rem; }
   .pvp-poster { grid-template-columns: minmax(0, 0.8fr) minmax(0, 2fr) minmax(0, 0.8fr); }
   .pvp-side p { padding-inline: 0.4rem; font-size: 0.75rem; }
-  /* The gate to it is right above */
-  .ways .button:not(.gold) { display: none; }
   .arena .folder > footer .hint { font-size: 0.75rem; }
   .arena .folder > footer .button { min-width: 7rem; }
   .shuffle { width: 2.75rem; padding: 0; font-size: 0; gap: 0; }

@@ -8,7 +8,7 @@
 
 An original online ninja RPG for the browser, on a phone held sideways or on a computer. Create a ninja, take missions from the village of Kagaribi, win turn-based fights, and grow stronger for the next one. The server decides every result.
 
-**Playable today:** a character creator with 26 kinds of pieces to combine and eight ready-made ninjas, a village seen from above whose buildings are the menu, a world map, 14 missions with a first story chapter and a boss, levels, attributes, a jutsu library, gear that can be strengthened, and an arena with team fights from 1v1 to 5v5, where allies and rivals are played by the AI, and practice against five foes of your choice. **Not there yet:** a login (your ninja lives in one browser), shops, clans and fights between people. See the [roadmap](docs/01-audit-and-roadmap.md#5-roadmap).
+**Playable today:** a character creator with 26 kinds of pieces to combine and eight ready-made ninjas, a village seen from above whose buildings are the menu, a world map, 14 missions with a first story chapter and a boss, levels, attributes, a jutsu library, gear that can be strengthened, and an arena with fights against real people (one against one), team fights from 1v1 to 5v5, where allies and rivals are played by the AI, and practice against five foes of your choice. One chat for everybody. **Not there yet:** a login (your ninja lives in one browser), shops, clans, ranks and teams of real people. See the [roadmap](docs/01-audit-and-roadmap.md#5-roadmap).
 
 ## Run it
 
@@ -26,7 +26,7 @@ Open http://localhost:5173. Your progress is kept in `.data/`; delete that folde
 | `npm run dev` | Game with live reload |
 | `npm run dev -- --lan` | The game for a phone on your network, built as players get it, which is faster than the version for developing. It is built again after every change: load the page to see it. The window says when a device loads the page. Only use it on a network you trust |
 | `cd phone`, `npm install`, `npm start` | A code to scan, which opens the running game full screen in Expo Go. Needs `npm run dev -- --lan` at the same time |
-| `cd phone`, `npm run apk` | An app for Android as one file (`.apk`), built by [Expo](https://expo.dev) in its cloud. Needs an Expo account, and sends only the folder `phone`. The app looks for the running game in the same Wi-Fi, and asks for its address if it finds none. For trying the game out, not for a store |
+| `cd phone`, `npm run apk` | An app for Android as one file (`.apk`), built by [Expo](https://expo.dev) in its cloud. Needs an Expo account, and sends only the folder `phone`. The app opens the game online, at the address in `phone/eas.json`. For trying the game out, not for a store |
 | `npm run preview` | The built client, served as in production |
 | `npm run check` | Everything CI checks except the build, dependency audit and secret scan |
 | `npm test` | Rules, server and database tests |
@@ -63,6 +63,10 @@ Changing something? Read the [combat rules](docs/combat-rules.md), [how to add a
 4. `npm start`. `/healthz` answers when the server can reach its database.
 
 Set `BEHIND_PROXY=true` only if a load balancer or hosting platform sits in front. Otherwise visitors could fake their address and avoid the request limits. If several stand behind each other, give their number instead.
+
+Run one process only. Who is here and who looks for a rival is kept in its memory. What stands in front has to pass on `/api/live` as it comes, without collecting it first.
+
+**The chat needs somebody who looks after it.** Reports wait in the table `reports`, and messages that three people have reported are hidden. There is no page for this yet.
 
 `ACCESS_CODE` is what newcomers have to type while the game is tested. Whoever is in already stays in, also after the code has changed. Without it, everybody can play.
 

@@ -1,6 +1,6 @@
 # What is in the game
 
-Everything that can be played today, read from the code on 2 January 2027. What is not there yet stands [at the end](#8-not-there-yet). How sound works has [a page of its own](sound.md).
+Everything that can be played today, read from the code on 2 January 2027. What is not there yet stands [at the end](#9-not-there-yet). How sound works has [a page of its own](sound.md).
 
 ## 1. The way through the game
 
@@ -49,7 +49,7 @@ The Jutsu Academy shows what is known, what is still ahead, and the exact effect
 | --- | --- |
 | Mission Hall | The mission board of Captain Sae |
 | Jutsu Academy | The jutsu library and the second element |
-| Arena | Three gates: PvP (coming soon), vs AI, and Practice |
+| Arena | Three gates: PvP, vs AI, and Practice |
 | Forge | Gear and strengthening |
 | Hunting Lodge | The hunting missions |
 | Your House | The ninja, alive, with points and looks |
@@ -111,28 +111,58 @@ Before acting, the game shows the damage to expect. There is a fight log. On a c
 
 | Gate | What |
 | --- | --- |
-| **PvP** | The first one. **Not built yet, and it says so:** a poster with *Coming soon*, the five planned sizes, and buttons to the two other gates. It shows no ranks, no waiting players and no date |
+| **PvP** | One against one, against a real person. See [below](#player-against-player). Teams of two to five are not there yet |
 | **vs AI** | 1v1 Solo Duel, 2v2 Duo, 3v3 Squad, 4v4 Tactical, 5v5 Team Battle, against rivals found by the server. The player picks allies, their styles and who stands in front |
 | **Practice** | Five foes to choose from, each shown where they wait: Ash Road, Broken Forge, Moth Lanterns, The Kiln Mother and the Mirror Dojo |
 
 **Allies and rivals are played by the AI, and the game says so.** Everybody fights at full strength, with any style and two elements. *Change style* opens a window for it. Until the page is closed, the arena remembers the last choice. These fights give no rewards.
 
-## 7. Comfort and safety
+### Player against player
+
+| Part | What there is |
+| --- | --- |
+| **Find a rival** | The next person who looks for a fight is the rival. The gate shows how many ninjas are here and how many are looking, and the numbers are real. While you wait you can walk through the village, and a banner counts the time |
+| **Fight a friend** | Both type the same word, and nobody else can join |
+| **A turn** | 30 seconds. Whoever misses it dodges instead. Three missed turns in a row lose the fight |
+| **Lost connection** | The fight goes on. Whoever comes back sees where it stands, also after closing the page |
+| **Same for both** | Full strength. Level and gear do not count. Who begins is decided by chance |
+| **The record** | Fights won and lost, and the last rivals. There is no rating yet, and these fights pay nothing |
+
+**If nobody else is here, nobody is found.** The game says so, and never sends an AI in place of a person.
+
+## 7. The chat
+
+One chat for everybody, behind the speech bubble at the top of every screen outside a fight. The village shows the last message.
+
+| Part | What there is |
+| --- | --- |
+| **Who** | Every ninja with a name. Name and level come from the server |
+| **A message** | At most 200 characters, as plain text. Links, web addresses and e-mail addresses are refused |
+| **Against floods** | One message every 1.5 seconds, 8 a minute, and never the same twice in a row |
+| **Block** | Their messages disappear for you, and you are never matched with each other. It can be undone |
+| **Report** | When three people have reported a message, it disappears for everybody |
+| **How long** | The chat opens with the last 60 messages. After seven days messages are deleted, except those with an open report |
+
+**Somebody has to look after it.** There is no list of forbidden words, and no page for staff yet. Reports wait in the database. Before strangers are let in, [both are needed](multiplayer-roadmap.md#11-decisions-for-the-owner).
+
+## 8. Comfort and safety
 
 - **Settings:** volume for everything, music, voices and effects, and switches for muting all, voices and combat sounds.
 - **Less motion:** whoever asks their device for it gets calmer menus and fights.
 - **Loading screen:** only when the game starts.
 - **If a screen fails,** the game starts again by itself. If that does not help, it says why and offers a way back.
 - **Fair play:** the browser sends only choices. The server checks every one, keeps the random numbers secret, and can repeat every fight to prove its result. Gold moves through a ledger that the game itself cannot rewrite. See [Architecture](05-architecture.md).
-- **On a phone:** `phone/` holds a small Expo app that opens the game full screen for testing. On Android it can be installed (`npm run apk`) and finds the game in the same Wi-Fi by itself.
+- **On a phone:** `phone/` holds a small Expo app that opens the game full screen for testing. On Android it can be installed (`npm run apk`). It then opens the game online, over any connection, and waits while the server wakes up.
 
-## 8. Not there yet
+## 9. Not there yet
 
 | Missing | Note |
 | --- | --- |
 | Login | A ninja lives in one browser. Without its cookies they are lost |
-| Fights between people | The rules for 1v1 to 5v5 are ready. Until then every opponent is the AI |
-| Clans, ratings, cities, territory wars | Planned in seven phases in the [multiplayer plan](multiplayer-roadmap.md). The clan house is closed |
+| Team fights between people | One against one exists. The rules for 2v2 to 5v5 are ready, and until then those teams are played by the AI |
+| Ratings and ranks | Fights between people are only counted as won or lost |
+| Care for the chat | A page for staff, a list of forbidden words, messages to friends only |
+| Clans, cities, territory wars | Planned in seven phases in the [multiplayer plan](multiplayer-roadmap.md). The clan house is closed |
 | Market, materials, random finds | The market is closed. Gear comes from missions |
 | Payments | There are none. Power will never be for sale |
 | Recorded sound effects | The browser calculates them. See [How sound works](sound.md#still-missing) |

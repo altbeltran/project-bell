@@ -1,0 +1,117 @@
+/* The chat, and the search for a rival. Written for a phone on its side; larger windows follow at the end. */
+
+/* ───────────── The chat ───────────── */
+
+/* Lies over the room at the right. Its height follows what the keyboard of a phone leaves free */
+.chat { position: fixed; z-index: 25; top: var(--above, 0px); right: 0; width: min(23rem, 56vw); height: var(--seen, 100dvh); display: grid; grid-template-rows: auto minmax(0, 1fr); grid-auto-rows: auto; padding: 0.35rem calc(0.6rem + env(safe-area-inset-right)) calc(0.4rem + env(safe-area-inset-bottom)) 0.6rem; color: #fff6e0; background: linear-gradient(#3a2136f5, #2b1628f5); border-left: 3px solid var(--ink); box-shadow: inset 2px 0 0 var(--brass), -6px 0 18px rgb(43 16 36 / 0.45); --accent: #ffd166; }
+.chat header { display: flex; align-items: center; gap: 0.5rem; padding-bottom: 0.25rem; border-bottom: 2px solid rgb(255 246 224 / 0.18); }
+.chat header .sign { flex: none; width: 1.3rem; height: 1.3rem; }
+.chat h2 { font-size: 1.1rem; }
+.chat header small { flex: 1; min-width: 0; overflow: hidden; font-size: 0.75rem; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; color: #f3d9b0; }
+.chat header .tool { color: #fff6e0; background: none; border: 0; }
+.chat ol { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0.35rem 0.25rem 0.35rem 0; outline-offset: -2px; }
+.chat li { padding: 0.15rem 0.5rem 0.25rem; margin-bottom: 0.25rem; border-radius: 0.5rem; background: rgb(255 246 224 / 0.08); }
+.chat li.own { background: rgb(77 179 201 / 0.24); }
+.chat li.nothing { background: none; color: #f3d9b0; font-size: 0.875rem; text-align: center; }
+.chat li p { font-size: 0.875rem; line-height: 1.35; overflow-wrap: anywhere; }
+.chat li .from { display: flex; align-items: baseline; gap: 0.4rem; font-size: 0.75rem; }
+.chat .from b, .chat .from button { min-width: 0; padding: 0; overflow: hidden; font: 400 0.875rem/1.5 var(--title); white-space: nowrap; text-overflow: ellipsis; color: var(--accent); background: none; border: 0; cursor: pointer; }
+.chat .own .from b { color: #a9ecff; cursor: default; }
+/* A name is small, but a finger is not */
+.chat .from button { position: relative; overflow: visible; } .chat .from button::after { content: ""; position: absolute; inset: -0.55rem -0.5rem; }
+.chat .from small, .chat .from time { flex: none; font-size: 0.6875rem; color: #e2c7a4; }
+.chat .from time { margin-left: auto; }
+.chat .against { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0.3rem 0 0.2rem; }
+.chat .silenced { display: flex; flex-wrap: wrap; gap: 0 0.6rem; font-size: 0.75rem; color: #e2c7a4; }
+.chat .failure { color: #ffb3a1; }
+.chat form { display: flex; gap: 0.4rem; padding-top: 0.3rem; }
+/* 16px, or a phone zooms into the page */
+.chat input, .friend input { min-width: 0; padding: 0.4rem 0.8rem; font-size: 1rem; font-weight: 700; color: var(--ink); background: var(--cream); border: 2px solid var(--ink); border-radius: 0.6rem; }
+.chat input { flex: 1; }
+.chat form .button { flex: none; min-height: 2.6rem; }
+.chat .care { padding-top: 0.2rem; font-size: 0.6875rem; line-height: 1.25; color: #e2c7a4; }
+/* With the keyboard open, the messages are worth more than the advice */
+@media (max-height: 260px) { .chat .care { display: none; } }
+
+.talk-tool { position: relative; }
+.talk-tool .tally { top: 0; right: 0; color: #fff; }
+
+/* The last thing somebody said, at the foot of the village */
+.chat-line { position: absolute; z-index: 2; left: calc(0.4rem + env(safe-area-inset-left)); bottom: calc(2.85rem + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 0.4rem; max-width: min(19rem, 42cqw); min-height: 2rem; padding: 0.15rem 0.8rem 0.15rem 0.5rem; font: 700 0.8125rem/1.3 var(--plain); text-align: left; color: #fff6e0; background: rgb(43 22 40 / 0.78); border: 2px solid var(--brass); border-radius: 1.1rem; cursor: pointer; --accent: #ffd166; }
+.chat-line::after { content: ""; position: absolute; inset: -0.4rem 0; }
+.chat-line > .sign { flex: none; width: 1.2rem; height: 1.2rem; }
+.chat-line > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.chat-line b { font-weight: 900; color: var(--accent); }
+.chat-line .tally { top: -0.45rem; right: -0.2rem; font-style: normal; color: #fff; }
+
+/* ───────────── Looking for a rival ───────────── */
+
+.seeking { position: fixed; z-index: 24; left: 50%; top: calc(0.3rem + env(safe-area-inset-top)); translate: -50% 0; display: flex; align-items: center; gap: 0.6rem; padding: 0.2rem 0.3rem 0.25rem 0.8rem; font: 400 0.875rem/1.2 var(--title); color: #fff6e0; background: linear-gradient(#ffa63a, #e4572a); border: 2px solid var(--ink); border-radius: 1.4rem; box-shadow: inset 0 2px 0 rgb(255 243 200 / 0.6), 0 3px 0 rgb(43 22 40 / 0.4); --accent: #fff3b8; --hole: #e4572a; }
+.seeking a { display: flex; align-items: center; gap: 0.4rem; min-height: 1.9rem; color: inherit; text-decoration: none; white-space: nowrap; text-shadow: 0 1px 0 #8f2f12; }
+.seeking b { min-width: 2.6em; font-weight: 400; font-variant-numeric: tabular-nums; }
+.seeking .sign { width: 1.2rem; height: 1.2rem; }
+.seeking button { position: relative; padding: 0.2rem 0.8rem 0.25rem; font: inherit; color: var(--ink); background: #fff3d8; border: 2px solid var(--ink); border-radius: 1rem; cursor: pointer; }
+.seeking button::after { content: ""; position: absolute; inset: -0.5rem; }
+
+.pvp-poster .facts { display: grid; gap: 0.15rem; text-align: left; font-size: 0.75rem; line-height: 1.3; }
+.pvp-poster .facts .sign { width: 1.05rem; height: 1.05rem; }
+.pvp-news .ways { flex-wrap: nowrap; }
+.pvp-news .button { min-height: 2.5rem; padding-inline: 0.9rem; white-space: nowrap; }
+.pvp-news .crowd { display: flex; align-items: center; justify-content: center; gap: 0.4rem; font-size: 0.8125rem; line-height: 1.3; }
+.pvp-news .crowd > i { flex: none; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: #b79a8a; border: 1.5px solid var(--ink); } .pvp-news .crowd > i.on { background: #7be06a; box-shadow: 0 0 6px #7be06a; }
+.pvp-news .crowd b { color: #ffd166; }
+.pvp-news .failure { color: #ffc2b0; }
+.pvp-style { position: absolute; bottom: 0; max-width: 100%; display: grid; justify-items: center; padding: 0.1rem 0.8rem 0.2rem; color: #fff6e0; background: rgb(43 22 40 / 0.86); border: 2px solid var(--brass); border-radius: 0.55rem; cursor: pointer; --accent: #ffd166; }
+.pvp-style i { display: flex; gap: 0.25rem; }
+.pvp-style b { display: flex; align-items: center; gap: 0.25rem; font: 400 0.875rem/1.35 var(--title); white-space: nowrap; }
+.pvp-style span:not(.element) { display: flex; align-items: center; gap: 0.25rem; font-size: 0.6875rem; font-weight: 700; color: #ffd166; }
+.pvp-style span .sign { width: 0.85rem; height: 0.85rem; }
+.pvp-style:disabled { cursor: default; } .pvp-style:disabled > span { display: none; }
+.friend { display: grid; gap: 0.35rem; justify-items: center; font-size: 0.8125rem; }
+.friend label { max-width: 19rem; line-height: 1.35; }
+.friend p { display: flex; justify-content: center; gap: 0.4rem; }
+.friend input { width: 10rem; text-align: center; }
+.past { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.1rem 0.7rem; font-size: 0.75rem; color: #f3d9b0; }
+.past ul { display: flex; gap: 0.35rem; min-width: 0; }
+.past li { padding: 0 0.5rem; white-space: nowrap; border-radius: 1rem; background: rgb(43 22 40 / 0.55); border: 1.5px solid #b79a8a; }
+.past .won { border-color: #7be06a; } .past .lost { border-color: #ff8a6a; }
+
+@container game (max-width: 740px) {
+  /* The houses fill the foot of a narrow village, so it hangs in the sky, and below the search while there is one */
+  .chat-line { bottom: auto; top: 0.35rem; left: calc(14rem + env(safe-area-inset-left)); max-width: calc(100cqw - 21.5rem); }
+  #root:has(.seeking) .chat-line { top: 3.1rem; max-width: calc(100cqw - 24.4rem); }
+  .pvp-style { padding-inline: 0.25rem; } .pvp-style b { flex-wrap: wrap; justify-content: center; gap: 0 0.25rem; font-size: 0.8125rem; }
+}
+@container game (max-width: 620px) {
+  .chat-line { left: calc(11.8rem + env(safe-area-inset-left)); max-width: calc(100cqw - 18.9rem); } #root:has(.seeking) .chat-line { max-width: calc(100cqw - 22.2rem); }
+  .pvp-poster .facts { font-size: 0.6875rem; } .pvp-poster .facts .sign { display: none; } .pvp-poster .facts li { justify-content: center; }
+  .pvp-news .crowd, .pvp-news .past { font-size: 0.6875rem; }
+  .pvp-news .button { padding-inline: 0.6rem; font-size: 0.875rem; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .chat { animation: chat-in 0.22s cubic-bezier(0.2, 1, 0.3, 1); }
+  .chat-line > span { animation: said 0.3s ease-out; }
+  .seeking-now .toll { animation: toll 2.4s linear infinite; }
+  .seeking-now .theirs > img { animation: lurk 2.4s ease-in-out infinite alternate; }
+  .turn-clock.yours.late b { animation: beat 0.5s ease-in-out infinite alternate; }
+}
+@keyframes chat-in { from { translate: 100% 0; } }
+@keyframes said { from { opacity: 0; translate: 0 0.5rem; } }
+@keyframes toll { to { rotate: 360deg; } }
+@keyframes lurk { from { opacity: 0.55; } }
+
+@container game (max-width: 740px) { .past li:nth-child(n + 3) { display: none; } .ways .button { padding-inline: 0.8rem; } }
+@container game (max-height: 430px) { .pvp-news .hung-sign { margin-top: 0.5rem; padding-block: 0.15rem 0.3rem; } .pvp-news .hung-sign h2 { font-size: 1.45rem; } }
+@container game (max-height: 345px) { .past ul { display: none; } .pvp-poster .facts li:last-child { display: none; } }
+
+@container game (min-width: 900px) and (min-height: 561px) {
+  .pvp-poster .facts { font-size: 0.9375rem; gap: 0.4rem; }
+  .pvp-news .crowd { font-size: 1rem; } .past { font-size: 0.9375rem; }
+  .pvp-style { padding: 0.35rem 1.3rem 0.45rem; } .pvp-style b { font-size: 1.15rem; } .pvp-style span:not(.element) { font-size: 0.875rem; }
+  .friend { font-size: 1rem; gap: 0.7rem; }
+  /* In the sky beside the board with the name: at the foot hangs the name of the game */
+  .chat-line { bottom: auto; top: 0.7rem; left: 24rem; max-width: min(24rem, calc(100cqw - 42rem)); min-height: 2.6rem; font-size: 0.9375rem; padding-inline: 0.8rem 1.1rem; }
+  .pvp-news .button { min-height: 3.1rem; padding-inline: 1.5rem; } .pvp-poster .facts .sign { width: 1.5rem; height: 1.5rem; }
+}
+@media (min-width: 900px) and (min-height: 561px) { .seeking { top: 4.4rem; font-size: 1.05rem; } .chat { width: 27rem; padding: 0.8rem 1rem 1rem; } .chat h2 { font-size: 1.4rem; } .chat li p { font-size: 0.9375rem; } }

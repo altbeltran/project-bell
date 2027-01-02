@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { ELEMENT_NAMES } from "@bell/content";
 import { setupOf } from "@bell/engine";
+import type { Contender } from "@bell/contracts";
 import type { BattleSetup, FighterSetup } from "@bell/engine";
 import { sound } from "../audio/sound.ts";
 import type { Cast } from "../stage/stage.ts";
@@ -36,6 +37,8 @@ interface Props {
   title: string;
   /** By the rules of the arena: then it says who is played by the AI. */
   arena: boolean;
+  /** Against a person: who everybody is, by their seat. */
+  people: Record<string, Contender> | null;
   setup: BattleSetup;
   cast: readonly Cast[];
   level: number;
@@ -45,7 +48,7 @@ interface Props {
 }
 
 /** Both sides rush in and stop face to face, each in the colours of their element. Then the picture breaks in two, and the field lies behind it. */
-export function Versus({ title, arena, setup, cast, level, parting, onDone }: Props) {
+export function Versus({ title, arena, people, setup, cast, level, parting, onDone }: Props) {
   const done = useRef(onDone), [on, setOn] = useState(false), [late, setLate] = useState(false);
   done.current = onDone;
   const [tip] = useState(() => { const all = TIPS.filter((t) => !t.story || setup.mode === "pve"); return all[Math.floor(Math.random() * all.length)]!.say; });
@@ -72,7 +75,7 @@ export function Versus({ title, arena, setup, cast, level, parting, onDone }: Pr
         {team.map((c, i) => <div key={c.id} className={`vs-fighter${c.mine ? " mine" : ""}${"person" in c.look ? "" : ` beast ${c.look.creature}`}`} style={{ "--i": i } as CSSProperties}>{"person" in c.look ? <Person look={{ ...c.look.person, mood: "focus" }} /> : <Foe of={c.look} />}</div>)}
         <section className="vs-words" aria-label={s ? "The other side" : "Your side"}>
           <h2 className={!(many && arena) && (names.length > 1 || /\S{12}/.test(names[0]!)) ? "long" : ""}>{many && arena ? s ? "Rivals" : "Your team" : names.join(" and ")}{team.length > names.length && !many && ` × ${team.length}`}</h2>
-          <p className="vs-facts">{s ? boss && <b className="vs-boss">Boss</b> : <b>Level {level}</b>}{elements.map((e) => <ElementMark key={e} element={e} label={elements.length < 3} />)}</p>
+          <p className="vs-facts">{s ? boss ? <b className="vs-boss">Boss</b> : people && <b>Level {people[lead.id]!.level}</b> : <b>Level {level}</b>}{elements.map((e) => <ElementMark key={e} element={e} label={elements.length < 3} />)}</p>
           {arena && (s === 1 || many) ? <small>{s ? "Played by AI" : `${listed(who.filter((f) => f.id !== lead.id).map((f) => f.name))}: played by AI`}</small>
             : hurts && <small className={s ? "good" : "bad"}>{s ? "Your" : "Their"} {ELEMENT_NAMES[hurts.e]} hits {names.length > 1 ? hurts.name : s ? "them" : "you"} harder</small>}
         </section>

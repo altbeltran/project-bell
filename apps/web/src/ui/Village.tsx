@@ -11,6 +11,7 @@ import { PLACES } from "../art/kagaribi.ts";
 import type { PersonLook } from "../art/person.ts";
 import { sound } from "../audio/sound.ts";
 import { quietly, report } from "../report.ts";
+import { ChatLine } from "./Chat.tsx";
 import { statusOf } from "./Missions.tsx";
 import { Backdrop, Face, Failure, Gold, Leaves, Medal, Person, at, fetchEarly, heroLook, pointsLeft, useTask } from "./pieces.tsx";
 import type { Game } from "./pieces.tsx";
@@ -109,6 +110,7 @@ export function Village({ game, onSettings }: { game: Game; onSettings: () => vo
         <span className="rested" title={`${RESTED.perDay} more arrive every day`}><Sign id="daily" /><b>{me.rested}</b><small>{me.rested === 1 ? "double reward" : "double rewards"}</small></span>
       </div>
 
+      <ChatLine />
       <nav className="folk" aria-label="People">
         {(["sae", "homare", "doju"] as const).map((p) => <Medal key={p} picture={<Face of={{ person: VILLAGERS[p] }} />} label={PEOPLE[p].name.split(" ")[1]!} onClick={() => talk(p)} badge={waiting === p && <><span className="wants"><Sign id="bell" /></span><span className="sr-only">, has a mission for you</span></>} />)}
       </nav>

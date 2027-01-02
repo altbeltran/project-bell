@@ -37,7 +37,7 @@ flowchart LR
 | Battle stage | PixiJS 8 | A focused 2D renderer that [supports both WebGPU and WebGL](https://pixijs.com/blog/pixi-v8-launches) | Phaser 4: a full framework whose physics, scenes and input we would not use. Unity: large downloads on mobile web |
 | Server | Node 24 + Fastify | The same language as the browser; built-in request validation | NestJS: more structure than one small team needs |
 | Database | PostgreSQL with Kysely and hand-written SQL migrations | Safety rules live in constraints and triggers, which need real SQL | An ORM that hides SQL; MongoDB: weaker fit for money and inventory |
-| Live messages | WebSocket in the same server | Used for chat, friendly duels and notifications | A hosted real-time service: recurring cost per connected player |
+| Live messages | Server-sent events (`GET /api/live`) in the same server | News about fights and the chat flow one way, browsers connect again by themselves, and everything a player does stays an ordinary request | WebSocket: the first plan, more than is needed. A hosted real-time service: recurring cost per connected player |
 | Background jobs | pg-boss (a queue inside PostgreSQL) | No extra system to run; jobs commit together with the data they relate to | Redis queue |
 | Tests | Vitest, fast-check, Playwright, k6 | Unit, randomised, browser and load testing | |
 
@@ -119,6 +119,21 @@ Each fight gets a seed from a cryptographic random source, stored with the fight
 - Passwords use argon2id. Discord and Google sign-in use standard OpenID Connect or OAuth libraries.
 - Staff accounts are separate, need a passkey or authenticator app, and every action goes to an append-only audit log.
 
+## Fights between people
+
+```
+Find a rival      POST /api/arena/search   memory: the next one who waits, or stay and wait
+Both are told     GET  /api/live           an event "fight" to each, seen from their own side
+A turn            POST /api/battles/:id/turns   checked, stored, answered. The other one gets the same news
+Time is up        timer in arena.ts        Dodge, or Charge while Dodge recovers. The third time in a row: lost
+After a gap       GET  /api/battles/:id    the whole fight as it stands now
+```
+
+- Each piece of news names the turn from which it goes on. A browser that is somewhere else asks for the whole fight, so a lost message never matters.
+- Both characters are locked in the order of their ids, then the fight. So two people who press at the same moment cannot block each other.
+- The hidden seed never leaves the server. Which jutsu the other one carries is sent to both, as in fights against the AI.
+- Who is here and who is waiting lives in the memory of the one server process. Everything else is in the database and survives a restart.
+
 ## Security and anti-cheat
 
 | Threat | Defence | Proof |
@@ -132,6 +147,8 @@ Each fight gets a seed from a cryptographic random source, stored with the fight
 | Win trading | Ratings are reviewed for repeated pairings; rewards need varied opponents | |
 | Fake payment messages | Signature check, unique event id, and the order is re-read from the provider | Replay test |
 | Script injection in names and chat | React's escaping, strict content security policy, length limits | Automated security scan |
+| Abuse in the chat | No links or addresses, invisible characters removed, limits on speed, block, report. Name and level come from the server | [Chat tests](../apps/server/test/chat.test.ts) |
+| Leaving a fight that is being lost | A turn ends after 30 seconds, and three missed turns in a row lose the fight | [Tests of fights between people](../apps/server/test/rivals.test.ts) |
 | Stolen or shared secrets | Secrets in the host's vault; none in the repository; scanning in CI | |
 
 Detection leads to review by a person, never an automatic permanent ban. Every ban can be appealed, and lifting one never costs money.

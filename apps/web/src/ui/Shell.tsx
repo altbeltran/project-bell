@@ -5,6 +5,7 @@ import { RULES } from "@bell/engine";
 import { betterGear } from "../advice.ts";
 import type { SignId } from "../art/icons.ts";
 import { Bar } from "./bits.tsx";
+import { ChatTool } from "./Chat.tsx";
 import { Face, Gold, Scene, heroLook, pointsLeft } from "./pieces.tsx";
 import type { Game } from "./pieces.tsx";
 import { Sign } from "./Sign.tsx";
@@ -44,6 +45,7 @@ export function Shell({ game, room, onSettings, children }: { game: Game; room: 
         </div>
         <span className="home"><Sign id="village" /><span><b>{HOME.name}</b><small>{HOME.line}</small></span></span>
         <Gold>{me.gold}</Gold>
+        <ChatTool />
         <button className="tool" onClick={onSettings}><Sign id="settings" /><span className="sr-only">Settings</span></button>
       </header>
       <nav className="rail" aria-label="Village">
